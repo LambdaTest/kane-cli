@@ -39,17 +39,35 @@ kane-cli design tests --use-case uc-checkout   # acceptance criteria → scenari
 
 Each design decision can be replayed later with `kane-cli design explain`. ([Generating tests →](docs/user-guide/assurance/overview.md))
 
-**No requirements document? Start from the app.** Kane Exploration sends an explorer through your web app on HyperExecute, with up to 20 cloud browsers at once. It builds a map of the app's screens, flows and findings, and designs use-cases, scenarios and tests from what it mapped into your Test Manager project. Kane Exploration is part of both Kane CLI and KaneAI, and an exploration started from either one lands in the same project.
+#### No requirements document? Start from your app
+
+> [!TIP]
+> **Kane Exploration** maps your running web app from one URL and designs the tests for you. It is part of both Kane CLI and KaneAI, and an exploration started from either one lands in the same Test Manager project.
+
+| | |
+|---|---|
+| **Input** | The URL of your web app: live, staging or local |
+| **Runs on** | HyperExecute, with up to 20 cloud browsers at once |
+| **Returns** | A map of screens and flows, findings with evidence, and designed use-cases, scenarios and tests |
 
 ```bash
-kane-cli explore run --project <project-id> --url https://staging.example.com \
-  --prompt "Explore sign-up, the cart and checkout" --policy read_only   # map the app on HyperExecute
-kane-cli explore view --project <project-id>                             # open the live map in your browser
-kane-cli explore context status <exploration-id>                         # what the design jobs saved
-kane-cli context pull --project <project-id>                             # bring the designed tests into this folder
+# 1. Explore the app (read_only blocks requests that change data)
+kane-cli explore run --project <project-id> \
+  --url https://staging.example.com \
+  --prompt "Explore sign-up, the cart and checkout" \
+  --policy read_only
+
+# 2. Open the live map in your browser
+kane-cli explore view --project <project-id>
+
+# 3. See what the design jobs saved
+kane-cli explore context status <exploration-id>
+
+# 4. Bring the designed tests into this folder
+kane-cli context pull --project <project-id>
 ```
 
-([Exploration →](docs/user-guide/exploration.md))
+[Exploration guide →](docs/user-guide/exploration.md)
 
 ### 2. Execute
 
