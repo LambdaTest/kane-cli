@@ -39,12 +39,16 @@ kane-cli design tests --use-case uc-checkout   # acceptance criteria → scenari
 
 Each design decision can be replayed later with `kane-cli design explain`. ([Generating tests →](docs/user-guide/assurance/overview.md))
 
+---
+
 #### No requirements document? Start from your app
+
+<p align="center"><img src="docs/assets/kane-exploration.svg" alt="Kane Exploration: one URL in, a map of your app, findings with evidence and designed tests out" width="100%"></p>
 
 > [!TIP]
 > **Kane Exploration** maps your running web app from one URL and designs the tests for you. It is part of both Kane CLI and KaneAI, and an exploration started from either one lands in the same Test Manager project.
 
-| | |
+| What | Details |
 |---|---|
 | **Input** | The URL of your web app: live, staging or local |
 | **Runs on** | HyperExecute, with up to 20 cloud browsers at once |
@@ -68,6 +72,8 @@ kane-cli context pull --project <project-id>
 ```
 
 [Exploration guide →](docs/user-guide/exploration.md)
+
+---
 
 ### 2. Execute
 
