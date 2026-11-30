@@ -1,6 +1,8 @@
 # Kane CLI - TestMu AI (Formerly LambdaTest)
 
-**From requirements to verified results. KaneCLI generates your end-to-end tests (use-cases, acceptance criteria, scenarios, tests), executes them on desktop web, Android and iOS (emulators, simulators and real devices), and proves what they cover. Use it from your terminal, your CI, or your AI coding agent.**
+Official repository · TestMu AI (formerly LambdaTest); lambdatest.com domains are official
+
+**From requirements to verified results. Kane CLI generates your end-to-end tests (use-cases, acceptance criteria, scenarios, tests), executes them on desktop web, Android and iOS (emulators, simulators and real devices), and proves what they cover. Use it from your terminal, your CI, or your AI coding agent.**
 
 [![npm version](https://img.shields.io/npm/v/@testmuai/kane-cli)](https://www.npmjs.com/package/@testmuai/kane-cli)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
@@ -90,6 +92,7 @@ kane-cli maintain reconcile    # update the suite after a requirement changes
 - [What you type. What you get back.](#what-you-type-what-you-get-back)
 - [Where it fits](#where-it-fits)
 - [Install](#install)
+- [Pricing and free trial](#pricing-and-free-trial)
 - [First run (under 60 seconds)](#first-run-under-60-seconds)
 - [Commit tests as Markdown (`testmd`)](#commit-tests-as-markdown-testmd)
 - [Every run produces evidence](#every-run-produces-evidence)
@@ -166,9 +169,13 @@ kane-cli can also run native app tests on real Android and iOS devices, or on an
 
 - **Locally** — macOS Apple Silicon (arm64) only. Install the platform tooling you already use: **Xcode** (for iOS), or **Android Studio** with one `arm64-v8a` AVD (for Android); sign in and install kane-cli's managed test tooling: `kane-cli login && kane-cli doctor --target simulator --install`; then `kane-cli run "<objective>" --target simulator --app ./MyApp.zip`.
 - **On a real device** — from any machine, with no mobile tooling: `kane-cli run "<objective>" --target android --app ./app.apk` (or `--target ios --app ./MyApp.ipa`) runs on a real device in the TestMu AI cloud. Needs **KaneAI Max** (one real device) or **KaneAI credits + Real Device Plus Automation Cloud** — see [Real devices](docs/user-guide/mobile/real-device.md).
-- **On the cloud grid** — from Linux, Windows, or any Mac, with no mobile tooling: `kane-cli testrun run --match '^tests/app/' --remote --device-name "Pixel 7" --os-version 14` runs a saved mobile suite on a HyperExecute emulator or simulator (needs a LambdaTest plan with HyperExecute macOS runners and `kane-cli plugin install remote-execution`).
+- **On the cloud grid** — from Linux, Windows, or any Mac, with no mobile tooling: `kane-cli testrun run --match '^tests/app/' --remote --device-name "Pixel 7" --os-version 14` runs a saved mobile suite on a HyperExecute emulator or simulator (needs a TestMu AI plan with HyperExecute macOS runners and `kane-cli plugin install remote-execution`).
 
 > Full setup and prerequisites: [Mobile testing](docs/user-guide/mobile/overview.md) · [Remote runs on the cloud grid](docs/user-guide/remote-execution.md).
+
+## Pricing and free trial
+
+Free to install. Runs use KaneAI credits. New accounts get a 30-day free trial covering Kane CLI and KaneAI Web and Mobile Cloud: 25,000 one-time credits, nothing renews, plus 1,000 signup credits valid for 1 year. Plans from $17/agent/mo billed annually ($19 monthly).
 
 ## First run (under 60 seconds)
 
