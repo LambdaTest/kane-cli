@@ -50,24 +50,27 @@ Each design decision can be replayed later with `kane-cli design explain`. ([Gen
 
 | What | Details |
 |---|---|
-| **Input** | The URL of your web app: live, staging or local |
-| **Runs on** | HyperExecute, with up to 20 cloud browsers at once |
+| **Input** | The URL of your web app: live, staging, or local through a LambdaTest tunnel (`--tunnel-name`) |
+| **Runs on** | HyperExecute, with up to 20 cloud browsers at once (`--max-parallel`, default 1) |
 | **Returns** | A map of screens and flows, findings with evidence, and designed use-cases, scenarios and tests |
 
 ```bash
-# 1. Explore the app (read_only blocks requests that change data)
+# 1. Start an exploration (it queues on HyperExecute and returns; it prints the exploration id)
+#    read_only changes no data, except the sign-in steps you give in --deps
 kane-cli explore run --project <project-id> \
   --url https://staging.example.com \
   --prompt "Explore sign-up, the cart and checkout" \
   --policy read_only
 
-# 2. Open the live map in your browser
+# 2. Watch the map, in its own terminal: it opens your browser and serves until Ctrl+C
+#    (or use --exploration-id <id>)
 kane-cli explore view --project <project-id>
 
-# 3. See what the design jobs saved
+# 3. See what the design jobs saved (the id is printed by step 1, or run: kane-cli explore list --all)
 kane-cli explore context status <exploration-id>
 
 # 4. Bring the designed tests into this folder
+#    (--project links the folder the first time; after that, plain kane-cli context pull is enough)
 kane-cli context pull --project <project-id>
 ```
 
