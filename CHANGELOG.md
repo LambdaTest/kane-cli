@@ -7,6 +7,39 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.10.13] - 2026-11-30
+
+### Run errors you can act on
+- **Failures say why, in plain words** — a read-back that finds nothing explains what it looked for, and a failed sign-in reports the walk's own error instead of a generic failure.
+- **Every failure carries a re-run command** — shown on the terminal, on the end screen, and in `kane-cli sessions --run`, in the correct form for remote runs and without the command repeating itself.
+- **Errors surface in the explore view** — a failed run shows its error directly on its Activity row, so you don't have to dig into logs to find out what happened.
+- **Out-of-date controller is called out locally** — kane-cli tells you on your machine, naming the release you're on, and never reports it upstream.
+- **Errors arrive with context** — the stop reason and what the worker actually saw are reported as one error code, together with the screenshot from the moment of failure.
+
+### The prompt is the brief
+- **`--focus` is gone** — the prompt you write is the run's brief, and it's printed back at the start of the run so you can see exactly what the run was told to do.
+- **Named sections are hard fences** — call out a section in the prompt and the run stays inside it; prompts without a named section behave exactly as before. The brief tells you which mode you're in.
+
+### Functional findings runs
+- **Runs clean up only after themselves** — cleanup deletes the record the run created, and nothing else.
+- **Create screens are found by URL or heading** — no more guessing which page the form lives on.
+- **No personal data in `run.log`** — values used during a run stay out of the log file.
+- **Form filling follows rules, then reads back** — values are planned from the form's own rules, and the run confirms what it entered before marking the task complete.
+
+### Sessions that hold up
+- **A slow session restore no longer loses the session** — kane-cli waits it out instead of starting over.
+- **Your app's `localStorage` survives the session seed** — state your app stores locally is kept intact.
+- **Landing on a sign-in page is reported as a lost session** — instead of the run quietly continuing as a signed-out user.
+
+### Clicks that land
+- **Vision clicks use the row's real text** — opening an item targets what's actually on screen rather than an assumed label.
+- **Replayed vision clicks re-locate themselves** — a replayed click finds its target again from that step's description, so replays survive small layout shifts.
+
+### Values and secrets
+- **Plain values are only substituted as whole tokens** — a value is never spliced into the middle of a longer string.
+- **Values written plainly in dependencies or the prompt are used as written** — and if setup can't complete with them, the run ends with a clear `setup_failed` instead of continuing in a broken state.
+- **Validation messages never echo your values** — both validators run through a single review gate, and no source value appears in any message.
+
 ## [0.10.12] - 2026-11-30
 
 ### Mobile replay evidence is cleaner
