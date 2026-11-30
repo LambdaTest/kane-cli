@@ -19,6 +19,10 @@ can do both.
 
 Each project has **one exploration of one URL**. Every run adds to that exploration's map.
 
+Kane Exploration is part of both Kane CLI and KaneAI. In KaneAI, in the TestMu AI web app, you start and review an
+exploration from the **Exploration** tab of a Test Manager project. Explorations started from either one belong to the
+same project, so you can start a run in KaneAI and pull the tests it designed with `kane-cli context pull`.
+
 ## Before you start
 
 | You need | Why | How to check |
@@ -45,6 +49,8 @@ kane-cli explore run --project <project-id> \
   a shared project; without `--project` it uses the project kane-cli is configured with, which may not be your
   team's.
 - `--url` is where it starts. The exploration keeps this URL.
+- `--name` labels the exploration when it is created, so it is easy to find later in `explore list` and in exports.
+  A run that retries without `--name` keeps the exploration's existing name.
 - `--prompt` says what to explore and why, in your words. The explorer works within it; the hard limits are
   `--allow-domain` and `--deny` ([below](#keeping-it-in-bounds)).
 - `--policy read_only` blocks write requests and never presses controls such as Delete, Sign out and Pay. The default
@@ -189,6 +195,29 @@ HyperExecute browsers ── LT tunnel ── your machine ── your app
 How many controls it tries per screen (`--depth-caps`), what counts as slow (`--slow-budget`) and whether new findings
 are checked again (`--no-recheck`) are in `kane-cli explore run --help`, with their values and defaults.
 
+## What it checks on every screen
+
+On every screen it reaches, the explorer runs **detectors** and records what they catch as **findings**:
+
+| Detector | Flags |
+|---|---|
+| Console | errors a page logs while the explorer is on it |
+| Network | failed requests, and POSTs to domains outside the run |
+| Broken links | links that lead to no working page |
+| Slow requests | requests slower than the slow budget (`--slow-budget`) |
+| Accessibility | violations found by axe-core |
+
+On later runs, **re-checks** go back to earlier findings and mark each one reproduced or not reproduced, unless you
+pass `--no-recheck`.
+
+**A finding's evidence.** Each finding carries a clip of what happened, **Network** and **Console** tabs,
+before and after screenshots with the control the explorer acted on boxed, the chain of steps that caused it, and a
+verdict. Secret values are masked in all of it.
+
+**A finding's status.** A finding is **open** when found. From the map you can promote it to a **bug**, and it moves
+through **resolving** to **resolved**, or you can mark it **discarded**. Its **History** names who changed what, and
+when, including undos.
+
 ## Watching, stopping, running again
 
 **The map.** Open it in your browser:
@@ -198,6 +227,8 @@ kane-cli explore view --project <project-id>      # or --exploration-id <id>
 ```
 
 It serves the map on your machine until you press Ctrl+C, and follows a live run from anywhere you're signed in.
+While a run is going, **Watch** (on the exploration's card, or in the map) streams each cloud browser's picture live,
+at up to 15 frames a second.
 
 1. **Find your way:** zoom from **areas** of the app, to **screens** and the flows between them, to each screen's
    **details** and controls. Press `/` to search by name or URL.
@@ -262,6 +293,8 @@ kane-cli explore context on <id>         # turn it back on; it catches up from t
   each saved test's Test Manager case, or why it has none yet.)
 - `kane-cli explore run … --no-context` starts a **new** exploration with design jobs off, for a map only. For an
   existing exploration, use `explore context off`. Turning it off doesn't stop a job that's already running.
+- The use-cases it saves file themselves under the project's entities, the same way a session's saved use-cases
+  do, and a new top-level entity is created when none fits.
 - The use-cases it designs were not reviewed by a person, so they show as proposed. Their source is
   `explore-<exploration id>`: in a folder linked to the project, `kane-cli context list` shows it.
 
