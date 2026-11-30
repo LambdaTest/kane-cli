@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.10.12] - 2026-11-30
+
+### Mobile replay evidence is cleaner
+- **One screenshot per step** — each replay step captures its own screenshot instead of bundling several, so evidence lines up one-to-one with what happened.
+- **Asserts no longer duplicate captures** — an assert reuses the screenshot from the step just before it rather than taking a redundant one.
+
+### Knowing which app is on screen
+- **App detection that keeps up with navigation** — the app on screen is read once per replay and re-read whenever the app changes, so evidence is attributed to the right app.
+- **Taps reset stale app names** — after a tap, the previously held app name is discarded instead of being carried over into the next step.
+- **Unknown app on first read is retried** — if the first read comes back empty, kane-cli tries again instead of recording an unknown app.
+- **App name is used only where it belongs** — it feeds the evidence URL and nothing else, so an incorrect read can't affect replay behavior.
+
 ## [0.10.11] - 2026-11-26
 
 ### Use cases file themselves under entities
