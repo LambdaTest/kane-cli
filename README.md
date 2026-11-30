@@ -39,6 +39,18 @@ kane-cli design tests --use-case uc-checkout   # acceptance criteria → scenari
 
 Each design decision can be replayed later with `kane-cli design explain`. ([Generating tests →](docs/user-guide/assurance/overview.md))
 
+**No requirements document? Start from the app.** Kane Exploration sends an explorer through your web app on HyperExecute, with up to 20 cloud browsers at once. It builds a map of the app's screens, flows and findings, and designs use-cases, scenarios and tests from what it mapped into your Test Manager project. Kane Exploration is part of both Kane CLI and KaneAI, and an exploration started from either one lands in the same project.
+
+```bash
+kane-cli explore run --project <project-id> --url https://staging.example.com \
+  --prompt "Explore sign-up, the cart and checkout" --policy read_only   # map the app on HyperExecute
+kane-cli explore view --project <project-id>                             # open the live map in your browser
+kane-cli explore context status <exploration-id>                         # what the design jobs saved
+kane-cli context pull --project <project-id>                             # bring the designed tests into this folder
+```
+
+([Exploration →](docs/user-guide/exploration.md))
+
 ### 2. Execute
 
 The same plain-English tests run on every target:
@@ -81,6 +93,7 @@ kane-cli maintain reconcile    # update the suite after a requirement changes
 - [First run (under 60 seconds)](#first-run-under-60-seconds)
 - [Commit tests as Markdown (`testmd`)](#commit-tests-as-markdown-testmd)
 - [Every run produces evidence](#every-run-produces-evidence)
+- [Kane Exploration](docs/user-guide/exploration.md)
 - [Commands](#commands)
 - [Troubleshooting](#troubleshooting)
 - [Updating](#updating)
@@ -324,6 +337,17 @@ kane-cli design explain <ref>          # Replay why a designed item exists (no A
 kane-cli cover                         # Two-axis coverage: proven by a pack vs owed by the graph.
 kane-cli cover gaps                    # Ranked list of what to design next.
 kane-cli maintain reconcile            # Triage a changed source document into suite updates.
+
+# Kane Exploration (map your app, design tests from it)
+kane-cli explore                       # Pick a project and open its exploration card (run, watch, map, stop, delete).
+kane-cli explore run --project <id> --url <url> [--prompt <text>] [--policy read_only|mutating] [--name <name>]
+                                       # Explore the app on HyperExecute; every run adds to the same map.
+kane-cli explore view --project <id>   # Open the map: areas, screens, flows, findings and their evidence.
+kane-cli explore list                  # Explorations with a run going (--all for every one).
+kane-cli explore sessions <id>         # Runs of an exploration: state, why it stopped, findings, credits.
+kane-cli explore stop <id>             # Stop a queued or running run.
+kane-cli explore context status <id>   # Design jobs: on or off, what the last job designed and saved.
+kane-cli explore delete <id>           # Delete an exploration so the project can explore another URL.
 
 # Authentication
 kane-cli login [--oauth] [--username <u> --access-key <k>] [--profile <name>]
@@ -612,6 +636,7 @@ curl -fsSL https://raw.githubusercontent.com/LambdaTest/kane-cli/main/install.sh
   - [Running tests](docs/user-guide/running-tests.md) · [Configuration](docs/user-guide/configuration.md) · [Variables & context](docs/user-guide/variables-and-context.md)
   - test.md files: [overview](docs/user-guide/testmd/overview.md) · [running](docs/user-guide/testmd/running.md) · [composition](docs/user-guide/testmd/composition.md)
   - [Evidence packs](docs/user-guide/evidence.md) · [Batch runs (testrun)](docs/user-guide/testrun.md)
+  - [Kane Exploration](docs/user-guide/exploration.md): map your app and design tests from it, no requirements document needed
   - Assurance: [overview](docs/user-guide/assurance/overview.md) · [context graph](docs/user-guide/assurance/context.md) · [test design](docs/user-guide/assurance/design.md) · [coverage](docs/user-guide/assurance/coverage.md) · [maintain](docs/user-guide/assurance/maintain.md) · [automation](docs/user-guide/assurance/automation.md)
   - [Test Manager integration](docs/user-guide/test-manager-integration.md) · [CI/CD recipes](docs/user-guide/cicd.md) · [Troubleshooting](docs/user-guide/troubleshooting.md)
 - **Agent setup guide** (deep reference for AI coding agents): [testmuai.com/kane-cli/agents.md](https://testmuai.com/kane-cli/agents.md)
