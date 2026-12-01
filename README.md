@@ -49,7 +49,9 @@ kane-cli explore context status <exploration-id>                         # what 
 kane-cli context pull --project <project-id>                             # bring the designed tests into this folder
 ```
 
-([Exploration →](docs/user-guide/exploration.md))
+On every screen it reaches, the explorer runs five checks: console errors, failed network requests, broken links, slow requests, and accessibility violations found by axe-core. Each finding carries its evidence: screenshots, the steps that led there, and the network and console logs. Every run stops at built-in limits (an hour, 400 actions or 800 model calls) or at `--max-leases`, and `--policy read_only` blocks write requests; the default policy is `mutating`.
+
+([Exploration →](docs/user-guide/exploration.md) · [Kane Exploration overview](https://www.testmuai.com/kane-exploration/))
 
 ### 2. Execute
 
