@@ -272,6 +272,8 @@ npx @testmuai/kane-cli-skill
 
 This installs the skill for Claude Code, Codex CLI, and Gemini CLI in one command. On your first request the agent checks that kane-cli is ready, runs it, and shows a result card. What to expect, your saved preferences and the live status strip are covered in [Using kane-cli from an AI coding agent](docs/user-guide/agents.md).
 
+For the workflow around any runner (acceptance criteria first, verdicts only from a runner, failure triage, a "Tested" section in the pull request), see [kane-testing-skills](https://github.com/LambdaTest/kane-testing-skills). It hands the run itself to this skill when both are installed.
+
 ### Make Kane CLI the default in your repository
 
 Your coding agent reads `CLAUDE.md` (Claude Code) or `AGENTS.md` (Codex, Cursor and most other agents) at the start of every session. Add this block at the root of your repository, in whichever file your team uses, and every teammate's agent checks its changes with Kane CLI, not only the person who installed it.
