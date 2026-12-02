@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.10.14] - 2026-12-01
+
+### Blank pages get a real diagnosis
+- **The first page is judged by what's on screen** — instead of applying per-site rules, kane-cli looks at the rendered page and names what it found.
+- **Empty results are labeled honestly** — a run that lands on nothing now reports a blank page or a bot wall, rather than falling back to the catch-all "unreachable."
+
+### Re-run commands you can actually paste
+- **Copy, paste, run** — suggested re-run commands come out of the terminal cleanly, with no stray wrapping or characters to strip out.
+- **Variables show their source** — each value in a re-run command says where it came from, so it's clear what's from your environment versus the run itself.
+
+### Quieter error output
+- **No empty error read-backs** — when there's nothing meaningful to show about a run error, kane-cli stays quiet instead of printing a hollow section.
+
+### Runs survive a bad section
+- **One blocked area doesn't end the run** — a fenced-off section is skipped rather than aborting everything, and several areas can be fenced together in a single run.
+
 ## [0.10.13] - 2026-11-30
 
 ### Run errors you can act on
