@@ -1,0 +1,68 @@
+{
+  "result": "fail",
+  "exit_code": 1,
+  "evaluated_at": "2026-12-08T09:04:04.000Z",
+  "evaluator": "kane-cli 0.10.14",
+  "pack": {
+    "run_id": "ex_8f2c41d0",
+    "sha256": "a41f…",
+    "contract": "1"
+  },
+  "policy": {
+    "id": "release-gate",
+    "sha256": "3b9e0c…"
+  },
+  "catalog": {
+    "name": "kane-cli",
+    "version": "1"
+  },
+  "error": null,
+  "failed_gates": [
+    "every-test-checks"
+  ],
+  "warnings": [
+    "no-heals"
+  ],
+  "errored_gates": [],
+  "gates": [
+    {
+      "id": "no-failed",
+      "metric": "totals.failed",
+      "op": "equals",
+      "expected": 0,
+      "actual": 0,
+      "severity": "blocking",
+      "status": "pass"
+    },
+    {
+      "id": "checkout-rate",
+      "metric": "pass_rate",
+      "where": "'checkout' in test.tags",
+      "op": "min",
+      "expected": 0.95,
+      "actual": 1.0,
+      "severity": "blocking",
+      "status": "pass"
+    },
+    {
+      "id": "every-test-checks",
+      "metric": "metrics.tests_without_checks",
+      "op": "equals",
+      "expected": 0,
+      "actual": 1,
+      "severity": "blocking",
+      "status": "fail",
+      "message": "1 test has no checks: search_filters_test.md"
+    },
+    {
+      "id": "no-heals",
+      "metric": "metrics.heal.healed_tests",
+      "op": "max",
+      "expected": 0,
+      "actual": 1,
+      "severity": "warning",
+      "status": "warn",
+      "message": "Review the heal: checkout_address_change_test.md (step 4 re-written after a replay failure)"
+    }
+  ]
+}
