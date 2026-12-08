@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.10.15] - 2026-12-07
+
+### Finding the right folder is easier
+- **Nested Test Manager folders show up as a tree** — the folder picker, the folder setting in your config, and the folders list all reflect the real nesting instead of a flat list, so deep structures are navigable.
+
+### More control in mobile runs
+- **Kill and relaunch the app mid-run** — mobile runs can now stop and start the app under test, which makes cold-start flows and post-crash recovery testable end to end.
+
+### Context off no longer changes behavior
+- **A failed check at run start is retried either way** — when the Lattice check fails as a run begins, kane-cli retries it whether or not context is enabled, so runs don't die on a transient startup failure.
+- **Exploration runs still tag unshared projects** — an exploration marks its unshared project correctly even with context off, keeping project state consistent between modes.
+
 ## [0.10.14] - 2026-12-01
 
 ### Blank pages get a real diagnosis
