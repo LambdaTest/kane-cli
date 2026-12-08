@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.10.16] - 2026-12-08
+
+### New timeout defaults
+- **Pages get 60 seconds to load** — the default Playwright navigation timeout is now 60s, so heavy apps, cold starts, and slow staging environments stop failing on the first hop.
+- **Actions get 60 seconds to land** — clicks, typing, and waits for elements now default to a 60s action timeout, which cuts down on flaky failures when a component renders late.
+
 ## [0.10.15] - 2026-12-07
 
 ### Finding the right folder is easier
