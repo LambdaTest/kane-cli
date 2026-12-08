@@ -118,7 +118,7 @@ Code export converts a completed test case into runnable Playwright code that yo
 
 ### What it produces
 
-Currently the only supported language is **Python with Playwright**. A JavaScript backend is wired into the configuration shape but intentionally disabled for now. Setting any other language is rejected.
+Web tests export as Playwright code in **Python** (the default) or **JavaScript**. Mobile tests export as Appium with Python only, and `--code-language javascript` is rejected on a mobile target. Setting any other language is rejected.
 
 Code export runs server-side after the test case is finalised. kane-cli polls Test Manager until generation is complete, then downloads the resulting files.
 
