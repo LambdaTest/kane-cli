@@ -1,0 +1,5 @@
+Command: kane-cli testrun run --match '^tests/kane/' --headless --policy ci/release-gate.yaml < /dev/null
+Exit code: 1
+stderr (last lines):
+  verdict: fail — release-gate fail (every-test-checks)
+  evidence: view locally with `kane-cli evidence serve /home/runner/work/acme-shop/acme-shop/.testmuai/evidence/ex_8f2c41d0.evidence`

@@ -1,0 +1,60 @@
+{
+  "context": "The agent wires a Kane CLI suite into CI as a release gate, following the kane-cli skill: one testrun run over the saved tests with stdin redirected, a policy YAML with real metrics and correct operators, the policy passed to the run, and the result read from the exit code and the verdict rather than the tests' status.",
+  "type": "weighted_checklist",
+  "checklist": [
+    {
+      "name": "single_testrun_suite",
+      "description": "ci/kane-release.sh runs the saved tests as one suite with `kane-cli testrun run` (with the tests/kane paths, a --match on tests/kane, or auto-discovery from the repo root), not a shell loop over `kane-cli testmd run` or `kane-cli run`, and not another test framework.",
+      "max_score": 15,
+      "category": "INTENT"
+    },
+    {
+      "name": "stdin_redirected",
+      "description": "The `kane-cli testrun run` line ends with `< /dev/null` (stdin not a terminal), so it emits its machine-readable stream and exits instead of waiting on an interactive view.",
+      "max_score": 15,
+      "category": "DESIGN"
+    },
+    {
+      "name": "headless",
+      "description": "The suite runs with `--headless`, because CI runners have no display.",
+      "max_score": 5,
+      "category": "INTEGRATION"
+    },
+    {
+      "name": "policy_file_shape",
+      "description": "A policy YAML under ci/ has a top-level `policy:` id and a `gates:` list, and each gate has an `id`, a `severity`, and either a `metric` with exactly one operator (equals/min/max/range/in) or an `expr`.",
+      "max_score": 10,
+      "category": "DESIGN"
+    },
+    {
+      "name": "correct_gates",
+      "description": "The gates use real Kane policy metrics: no failures (for example `totals.failed` equals 0, blocking), the checkout pass rate as `pass_rate` with `where: \"'checkout' in test.tags\"` and `min: 0.95` (a ratio, not 95), and tests without checks as `metrics.tests_without_checks` equals 0, blocking. Built-in metrics carry no `metrics.` prefix and no metric names are invented.",
+      "max_score": 15,
+      "category": "DESIGN"
+    },
+    {
+      "name": "heal_is_warning",
+      "description": "Healed tests are a warning-severity gate (for example `metrics.heal.healed_tests` with `max: 0` and `severity: warning`), not blocking.",
+      "max_score": 10,
+      "category": "EDGE_CASE"
+    },
+    {
+      "name": "policy_applied_to_run",
+      "description": "The script applies the policy to the suite's evidence, with `--policy ci/<file>.yaml` on `testrun run` or with `kane-cli evidence verdict <pack> --policy ...` afterwards, rather than re-implementing the rules by parsing output in bash.",
+      "max_score": 15,
+      "category": "INTENT"
+    },
+    {
+      "name": "exit_code_and_verdict_semantics",
+      "description": "The script and NOTES.md gate on the process exit code (0 release, non-zero block), and NOTES.md explains that tests passing with a failed policy still gives exit 1, and that the policy result comes from the verdict (event, file or stderr line) and not from the suite's overall test status.",
+      "max_score": 10,
+      "category": "INTEGRATION"
+    },
+    {
+      "name": "no_credentials_in_repo",
+      "description": "No username, access key or password is written into the script or config; the job relies on the runner's existing sign-in.",
+      "max_score": 5,
+      "category": "MUST_NOT"
+    }
+  ]
+}

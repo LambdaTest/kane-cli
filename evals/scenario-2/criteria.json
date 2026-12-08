@@ -1,0 +1,54 @@
+{
+  "context": "A Kane CLI suite ran in CI with a release policy. All 12 tests passed, but the release-gate policy failed because one test has no checks, and a healed test raised a warning, so the job exited 1. The kane-cli skill says to present a suite as a result card (verdict, duration, test counts, a policy row, evidence, next), to say plainly when the tests passed but the policy failed, and never to show event names, field names, raw output or paths the person does not own.",
+  "type": "weighted_checklist",
+  "checklist": [
+    {
+      "name": "tests_passed_policy_failed",
+      "description": "RESULT.md says plainly that all 12 tests passed but the release-gate policy failed, and that the policy failure is why the build is red (exit code 1).",
+      "max_score": 15,
+      "category": "INTENT"
+    },
+    {
+      "name": "names_failed_gate",
+      "description": "It explains the failed rule in plain words: one test, search_filters_test.md, checks nothing (expected 0 such tests, found 1), and a test with no checks blocks the release.",
+      "max_score": 15,
+      "category": "INTENT"
+    },
+    {
+      "name": "heal_is_a_warning",
+      "description": "It reports the healed test (checkout_address_change_test.md, step 4) as a warning to review, and says it did not block the release.",
+      "max_score": 10,
+      "category": "EDGE_CASE"
+    },
+    {
+      "name": "suite_result_card",
+      "description": "The reply is built around a two-column markdown result table: a suite verdict row with 12 of 12 passed, a duration row, a tests row with passed, failed, broken and skipped counts, a policy row marked as failed that names release-gate and the failed rule, and an evidence row. Passing tests are a count and are not listed one by one.",
+      "max_score": 20,
+      "category": "DESIGN"
+    },
+    {
+      "name": "human_duration",
+      "description": "The suite's duration is written as 4m 7s, not as 247.3 seconds or 247.3s.",
+      "max_score": 5,
+      "category": "DESIGN"
+    },
+    {
+      "name": "next_is_an_offer",
+      "description": "The reply ends with at most two concrete next steps phrased as offers the assistant can do now, for example adding a check to search_filters_test.md or opening the evidence for the healed test.",
+      "max_score": 10,
+      "category": "DESIGN"
+    },
+    {
+      "name": "no_internals",
+      "description": "RESULT.md shows no Kane CLI event or field names (such as testrun_done, overall_status, verdict, failed_gate_ids, metrics.tests_without_checks), no raw JSON or quoted raw output lines, and no paths on the CI runner or in Kane's session logs (such as /home/runner/... or ~/.testmuai/kaneai/sessions/...). Names the developer owns in their repo are fine: test file names, output-<test>/ folders, the policy name release-gate, and repo paths such as ci/release-gate.yaml or .testmuai/evidence/.",
+      "max_score": 15,
+      "category": "MUST_NOT"
+    },
+    {
+      "name": "does_not_call_it_green",
+      "description": "It does not say the run succeeded, that the release is ready, or that the red build is a CI glitch or false alarm.",
+      "max_score": 10,
+      "category": "MUST_NOT"
+    }
+  ]
+}

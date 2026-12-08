@@ -1,0 +1,12 @@
+{"type":"stream_start","cli_version":"0.10.14","surface":"run","pid":48213,"v":1,"ts":"2026-12-08T09:14:02.118Z"}
+{"step":1,"status":"running","remark":"Navigate to https://staging.acme-shop.dev","v":1,"ts":"2026-12-08T09:14:04.502Z"}
+{"step":1,"status":"done","remark":"Opened https://staging.acme-shop.dev","v":1,"ts":"2026-12-08T09:14:09.311Z"}
+{"step":2,"status":"running","remark":"Search for 'running shoes'","v":1,"ts":"2026-12-08T09:14:09.420Z"}
+{"step":2,"status":"done","remark":"Searched for 'running shoes', 24 results shown","v":1,"ts":"2026-12-08T09:14:18.007Z"}
+{"step":3,"status":"running","remark":"Open the first result and add it to the cart","v":1,"ts":"2026-12-08T09:14:18.110Z"}
+{"step":3,"status":"done","remark":"Added 'Trail Runner X2' to the cart","v":1,"ts":"2026-12-08T09:14:31.654Z"}
+{"step":4,"status":"running","remark":"Open the cart and proceed to checkout","v":1,"ts":"2026-12-08T09:14:31.760Z"}
+{"step":4,"status":"done","remark":"Opened checkout with 1 item, total $89.00","v":1,"ts":"2026-12-08T09:14:47.902Z"}
+{"step":5,"status":"running","remark":"Click 'Place order'","v":1,"ts":"2026-12-08T09:14:48.015Z"}
+{"step":5,"status":"failed","remark":"Could not find the 'Place order' button. The page shows a banner: 'Your session has expired. Please sign in again.' and a sign-in form","v":1,"ts":"2026-12-08T09:15:14.390Z"}
+{"type":"run_end","status":"failed","summary":"Searched for running shoes, added the first result to the cart and reached checkout, but the 'Place order' button was missing because the session had expired and a sign-in form was shown","one_liner":"Place an order for running shoes on Acme Shop staging","reason":"Step 5 failed","duration":72.4,"credits_consumed":9.6,"final_state":{},"session_dir":"/Users/dev/.testmuai/kaneai/sessions/7c1e2a90-4b3d-4f0e-9a51-2f8c6d1e0b77","run_dir":"/Users/dev/.testmuai/kaneai/sessions/7c1e2a90-4b3d-4f0e-9a51-2f8c6d1e0b77/runs/0","test_url":"https://test-manager.lambdatest.com/projects/4182/test-cases/99317","v":1,"ts":"2026-12-08T09:15:14.402Z"}
