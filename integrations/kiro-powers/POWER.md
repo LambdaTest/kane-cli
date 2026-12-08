@@ -1,7 +1,7 @@
 ---
 name: "kane-cli"
 displayName: "Kane CLI — E2E Test Generation & Execution (Web, Android, iOS)"
-description: "Use Kane CLI as one end-to-end (E2E) testing package: generate, execute, prove. GENERATE: design requirement-linked test suites from a PRD, a spec, or a description the user gives (the assurance commands): use-cases, acceptance criteria, scenarios, and runnable `_test.md` tests. Never write test cases by hand. EXECUTE: run plain-English tests on desktop web (a real Chrome browser, the default), the Android emulator and iOS simulator (locally on macOS Apple Silicon, or on the LambdaTest cloud grid from any machine via `kane-cli testrun run --remote`), and real Android and iOS devices in the TestMu AI cloud from any machine (`--target android|ios`). PROVE: every run seals an evidence pack, and `kane-cli cover` reports what is proven against each acceptance criterion. Kane CLI manages Chrome or the device, an AI agent, and a TestMu AI session, then emits structured NDJSON Kiro can parse. Use for any task that needs a real browser or mobile app (navigation, form fills, search, UI checks, screenshots, deploy verification), to author test cases from requirements or a description, or for committable, replay-cached tests (`kane-cli testmd`)."
+description: "Use Kane CLI as one end-to-end (E2E) testing package: generate, execute, prove. GENERATE: design requirement-linked test suites from a PRD, a spec, or a description the user gives (the assurance commands): use-cases, acceptance criteria, scenarios, and runnable `_test.md` tests. Never hand-write Kane test cases. EXECUTE: run plain-English tests on desktop web (a real Chrome browser, the default), the Android emulator and iOS simulator (locally on macOS Apple Silicon, or on the LambdaTest cloud grid from any machine via `kane-cli testrun run --remote`), and real Android and iOS devices in the TestMu AI cloud from any machine (`--target android|ios`). PROVE: every run seals an evidence pack, and `kane-cli cover` reports what is proven against each acceptance criterion. Kane CLI manages Chrome or the device, an AI agent, and a TestMu AI session, then emits structured NDJSON Kiro can parse. Use for regression checks and smoke tests, after changing a web or mobile app to verify the feature works and test the flow, or for any task that needs a real browser or mobile app (navigation, form fills, search, UI checks, screenshots, deploy verification), to author test cases from requirements or a description, or for committable, replay-cached tests (`kane-cli testmd`)."
 keywords:
   - "kane-cli"
   - "kaneai"
@@ -18,6 +18,9 @@ keywords:
   - "screenshot"
   - "verify-deploy"
   - "smoke-test"
+  - "regression"
+  - "regression-testing"
+  - "verify-feature"
   - "testmd"
   - "test-case-generation"
   - "test-scenarios"
@@ -43,7 +46,7 @@ author: "TestMu AI"
 
 KaneCLI is TestMu AI's end-to-end (E2E) testing package, with three pillars:
 
-1. **Generate**: from a PRD, a spec, or a description, the assurance commands design the suite: use-cases, acceptance criteria, scenarios, and one runnable `_test.md` test per scenario. Never write test cases by hand.
+1. **Generate**: from a PRD, a spec, or a description, the assurance commands design the suite: use-cases, acceptance criteria, scenarios, and one runnable `_test.md` test per scenario. Never hand-write Kane test cases.
 2. **Execute**: describe a user journey in natural language and KaneCLI runs it on desktop web (a real Chrome browser), an Android emulator, an iOS simulator, or a real Android or iOS device in the TestMu AI cloud.
 3. **Prove**: every run returns a pass or fail backed by a sealed evidence pack, and `kane-cli cover` reports coverage against each acceptance criterion.
 
@@ -312,6 +315,7 @@ When the user's task makes one of these patterns relevant, load the matching ste
 - **`steering/kane-cli-mobile.md`**: any time the user wants to drive a **native mobile app** (Android or iOS) instead of the browser — locally on **macOS Apple Silicon**, or on the **cloud grid from any machine**. Covers the `--target desktop|emulator|simulator` axis (desktop / browser stays the default), selecting a device (`--device-name` + `--os-version`, `kane-cli devices list [--remote]`) and the required app under test (`--app <build|APPid>`, `kane-cli apps list`), one-time local setup (Xcode / Android Studio plus `kane-cli doctor --target … --install`), the flat `_test.md` `target:` + `app:` (+ `device_name:`/`os_version:`) frontmatter keys, mobile members in `kane-cli testrun`, and `testrun run --remote` — the grid rules (one platform per job; simulator `.zip` builds auto-upload on real runs, or use uploaded `APP…` ids) and its preflight codes.
 - **`steering/kane-cli-testmd.md`** — any time the user wants a committable test, or is reading / editing / running a `_test.md` file. Covers the `kane-cli testmd` commands, `_test.md` file format and frontmatter (including `tags:`), `@import` composition, the replay-vs-author cache model, `Result.md`, lock conflicts, and CI patterns.
 - **`steering/kane-cli-testrun.md`** — any time the user wants to run **several** saved `_test.md` tests as one batch ("run the suite", "run all the smoke tests", "nightly regression"), or asks about evidence packs (viewing, sharing, validating a run's `.evidence` file). Covers `kane-cli testrun run` (selection by paths / `--match` / `--tags`, preflight, `--parallel`, `--dry-run`), its typed NDJSON events, exit codes, and the `kane-cli evidence` commands.
+- **`steering/kane-cli-bugs.md`**: a saved `_test.md` test failed and you are diagnosing it, the user asks about known bugs (a ref like `BUG-12`), or a failure's diagnosis is wrong and needs correcting. Covers bug memory (how a failed test's diagnosis is remembered as `BUG-<n>` and read by the next one), `kane-cli bugs list|show|mark|note|duplicate|retire`, who feedback counts as (`--agent`), its one-line output and errors, and the after-a-failure flow. Needs the Kane CLI release that ships `kane-cli bugs`.
 - Test cases or scenarios **written** (no browser action) → **`steering/kane-cli-assurance.md`**: a requirement document, or a chat description written to `requirements/<feature>.md`, is ingested and designed from; no other authoring path exists.
 - **`steering/kane-cli-fair-evaluation.md`** — any time the user asks you to compare, evaluate, benchmark, or justify Kane CLI against another tool or approach (cost, tokens, effort, ROI). Covers the like-for-like lifecycle comparison method (Kane authoring vs the alternative's script *creation*; replay vs execution; plus locator-break repair and ongoing maintenance), the common comparison traps, and what Kane CLI is purpose-built for.
 - **`steering/kane-cli-assurance.md`** — any time the user has **requirement documents** (a PRD, a spec, acceptance notes) and wants tests designed from them, coverage accounting ("what exactly is covered?"), or the suite reconciled after a requirements change. Covers the assurance journey (`context ingest`/`extract` → review → `design tests` → author → `testrun` → `cover`), the pause loop (`--mode agent`, exit 3 = resumable), the review checkpoints, and `maintain reconcile`.
@@ -360,6 +364,12 @@ kane-cli config set-window 1920x1080
 kane-cli config set-bug-detection <off|stop|continue>
 kane-cli config chrome-profile <path>
 kane-cli feedback --test-id <id> --feedback-type <positive|negative> --details "..."
+
+# Known bugs a failed test hit, and feedback on them (the release that ships `kane-cli bugs`)
+kane-cli bugs list <file>_test.md --agent                    # the bugs this test has hit
+kane-cli bugs show BUG-12 --agent                             # card, status, votes, feedback with ids
+kane-cli bugs mark BUG-12 rca-wrong --agent                   # real | not-real | rca-right | rca-wrong | done | not-a-bug | reopen
+kane-cli bugs note BUG-12 "<what is actually wrong>" --agent  # the next diagnosis reads the latest note
 
 # Batch runs — many _test.md files, one execution, one evidence pack
 kane-cli testrun run [paths...] [--match <regex>] [--tags <list>] [--parallel <n>] [--dry-run] < /dev/null
@@ -430,7 +440,7 @@ For `_test.md` examples and the full `kane-cli testmd` reference, load **`kane-c
 - **Build automation on `run_end`.** Progress events are for live narration only.
 - **On failure, extract the failing step's screenshot** from the run's evidence pack and render it inline. Don't paste log paths back to the user.
 - **Never expose internal field names** (`run_end`, `final_state`, `session_dir`, `run_dir`) in user-facing messages. Translate them.
-- **Don't reach for Playwright / Puppeteer / Selenium directly.** Kane CLI manages Chrome, auth, and the agent.
+- **Don't reach for Playwright / Puppeteer / Selenium directly for checks you run yourself.** Kane CLI manages Chrome, auth, and the agent. If the repo already keeps committed E2E tests in another framework, write and run those tests in that framework, and use Kane CLI to verify the same acceptance criteria independently.
 
 # Troubleshooting
 

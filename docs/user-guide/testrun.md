@@ -113,7 +113,7 @@ kane-cli testrun run --match '^tests/devices/' --parallel 2                     
 | `--remote [backend]` | Dispatch the suite to the cloud grid instead of local Chrome / local devices (default backend: `hyper`). Needs `kane-cli plugin install remote-execution`. See [Remote runs](./remote-execution.md) | off |
 | `--device-name <name>` | Device for the suite's mobile members: as `kane-cli devices list` prints it locally, or a grid catalog device with `--remote` | member's `device_name:` |
 | `--os-version <version>` | OS version for the mobile members (`14`, `17.5`); alone = any device on that version | member's `os_version:` |
-| `--tunnel` / `--tunnel-name <name>` | *(0.10.3)* Real-device members route through your running LT tunnel, to reach a private or local backend. `--tunnel-name` turns it on. With `--remote`, start LT with `--env ht-prod`. See [A private or local backend](./mobile/real-device.md#a-private-or-local-backend-lt-tunnel) | off |
+| `--tunnel` / `--tunnel-name <name>` | *(0.10.3)* Real-device members route through your running LT tunnel, to reach a private or local backend. `--tunnel-name` turns it on. Web, emulator and simulator members ignore it. With `--remote`, start LT with `--env ht-prod`. See [A private or local backend](./mobile/real-device.md#a-private-or-local-backend-lt-tunnel) | off |
 | `--username <user>` / `--access-key <key>` | Basic auth (skips OAuth) | — |
 | `--policy <file>` | *(next release after 0.10.0-rc.3)* Judge the suite's sealed pack against this policy YAML (repeatable). Linted before the run. See [Policies and verdicts](./policies.md) | — |
 | `--policy-id <id>` | *(next release after 0.10.0-rc.3)* Judge it against a policy stored in Test Manager, latest version (repeatable; `kane-cli policy list`) | — |
@@ -239,6 +239,8 @@ In agent / non-TTY mode, `testrun run` emits its own typed NDJSON events on stdo
 - [Remote runs on the cloud grid](./remote-execution.md) — `--remote`, mobile suites from any machine.
 - [Evidence packs](./evidence.md) — what's in the pack and how to view it.
 - [Policies and verdicts](./policies.md) — gate the suite's pack on quality rules.
+<!-- release: needs kane-cli bugs -->
+- [Bug memory and feedback](./bugs.md) — the bugs failed members hit, and feedback that shapes the next diagnosis.
 - [Writing test.md files](./testmd/overview.md) — the file format, including `tags:`.
 - [Running test.md files](./testmd/running.md) — single-test runs, replay, and flags.
 - [CI/CD recipes](./cicd.md) — pipeline patterns.
