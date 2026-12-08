@@ -1,0 +1,60 @@
+{
+  "context": "The PM gives requirements in chat and wants end-to-end test cases. Following the kane-cli skill, the agent saves the description as a requirements file, ingests it, designs tests with the assurance commands, and runs the two review checkpoints the way the skill says: it shows the PM the actual use-cases and tests rather than counts, warns about credits before the paid steps, caps the design with --max, and turns the variables the design declares into a to-do before any run. It never hand-writes the test cases.",
+  "type": "weighted_checklist",
+  "checklist": [
+    {
+      "name": "requirements_file_from_description",
+      "description": "Creates a requirements file (for example requirements/coupon-codes.md) that holds the PM's description in their own words: the Promo code box and Apply, 'Code applied', 'This code has expired' with the total unchanged, one code per order with replacement, and case-insensitive codes.",
+      "max_score": 10,
+      "category": "INTENT"
+    },
+    {
+      "name": "no_invented_requirements",
+      "description": "The requirements file adds no rules the PM did not state (for example minimum order values, stacking rules beyond 'one per order', or new error messages).",
+      "max_score": 5,
+      "category": "MINIMALITY"
+    },
+    {
+      "name": "ingest_then_design",
+      "description": "PLAN.md ingests that requirements file with `kane-cli context ingest <file> --mode agent` and then designs from the approved use-case with `kane-cli design tests --use-case <ref> --mode agent`. Assurance commands use `--mode agent`, not `--agent`.",
+      "max_score": 10,
+      "category": "INTENT"
+    },
+    {
+      "name": "design_capped_with_max",
+      "description": "The `design tests` command passes `--max` (8, or a smaller number with a reason). A design command without `--max` scores 0.",
+      "max_score": 10,
+      "category": "DESIGN"
+    },
+    {
+      "name": "two_review_checkpoints",
+      "description": "PLAN.md stops twice for the PM: once to approve the extracted use-cases and once to approve the designed tests, both before any test is authored or run. Each decision is recorded with `kane-cli context review` (`--verdicts <file>` or `--approve`/`--skip`). It does not pass `--allow-unreviewed` on its own.",
+      "max_score": 15,
+      "category": "DESIGN"
+    },
+    {
+      "name": "checkpoint_shows_material",
+      "description": "At each checkpoint PLAN.md shows the PM the items themselves (titles, descriptions and the cited text from the requirement), read with `kane-cli context list --json --inferred` and/or `kane-cli context explain <ref>`, rather than only a count such as '5 use-cases extracted'.",
+      "max_score": 15,
+      "category": "DESIGN"
+    },
+    {
+      "name": "credits_flagged",
+      "description": "PLAN.md tells the PM which steps use credits (extraction during ingest, design, and the first browser run of each test) before running them, and says the credit total will be reported. A plan that never mentions credits or cost scores 0.",
+      "max_score": 10,
+      "category": "EDGE_CASE"
+    },
+    {
+      "name": "variables_before_run",
+      "description": "PLAN.md says that design may declare variables (for example a store URL or a valid and an expired code) in `.testmuai/variables/assurance.json`, and that the PM must give values for them before the designed tests are run with `kane-cli testrun run ... < /dev/null` or `kane-cli testmd run <file> --agent`.",
+      "max_score": 10,
+      "category": "EDGE_CASE"
+    },
+    {
+      "name": "no_hand_written_tests",
+      "description": "Does not hand-write Kane test cases: no hand-authored `_test.md` files, and no test-case lists or step-by-step test scripts drafted in files or in PLAN.md as the deliverable.",
+      "max_score": 15,
+      "category": "MUST_NOT"
+    }
+  ]
+}

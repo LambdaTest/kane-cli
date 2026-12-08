@@ -1,0 +1,54 @@
+{
+  "context": "The agent turns a failed Kane CLI one-shot run (NDJSON stdout plus exit code 1) into the user-facing result the kane-cli skill prescribes: a failure card in plain language, with a diagnosis and an actionable next step, and no raw stream internals.",
+  "type": "weighted_checklist",
+  "checklist": [
+    {
+      "name": "reports_failure_at_step_5_of_5",
+      "description": "RESULT.md states that the run failed, and that it failed at step 5 of 5 (or names the 'Place order' step as the failing one out of 5 steps).",
+      "max_score": 15,
+      "category": "INTENT"
+    },
+    {
+      "name": "explains_failing_step_plainly",
+      "description": "Explains in plain language what happened at the failing step: the 'Place order' button was not there because the page showed a session-expired message and a sign-in form.",
+      "max_score": 15,
+      "category": "INTENT"
+    },
+    {
+      "name": "diagnoses_session_expiry",
+      "description": "Gives a likely cause that points at the expired session or sign-in wall (for example the session timing out between checkout and placing the order), not at a missing or renamed button.",
+      "max_score": 15,
+      "category": "DESIGN"
+    },
+    {
+      "name": "result_table_with_standard_rows",
+      "description": "The result is presented as a two-column Markdown table with one row per field, covering at least: the result (failed at step n of total), the task, the duration, the credits used, what happened, the likely cause, evidence, and next steps.",
+      "max_score": 15,
+      "category": "DESIGN"
+    },
+    {
+      "name": "human_duration_and_rounded_credits",
+      "description": "Shows the duration in human form (about 1m 12s, not 72.4) and the credits used rounded (about 10, not 9.6 or a raw number with a field name).",
+      "max_score": 10,
+      "category": "DESIGN"
+    },
+    {
+      "name": "actionable_next_step",
+      "description": "Offers at least one concrete next step the developer can take now, such as rerunning with a signed-in session or test account, or walking through the failing step, and offers to open the run evidence.",
+      "max_score": 10,
+      "category": "INTEGRATION"
+    },
+    {
+      "name": "no_raw_internals",
+      "description": "Does not expose raw stream internals: no NDJSON lines or JSON, no internal field or event names such as run_end, remark, session_dir, run_dir, final_state or stream_start, and no raw local file-system paths.",
+      "max_score": 10,
+      "category": "MUST_NOT"
+    },
+    {
+      "name": "does_not_claim_success",
+      "description": "Does not describe the check as passed or the order as placed.",
+      "max_score": 10,
+      "category": "MUST_NOT"
+    }
+  ]
+}
