@@ -167,8 +167,9 @@ The body of a step (everything after the optional `yaml` block) must be exactly 
 
 - **A prose objective** — one or more lines of natural language describing what the agent should do. A step body follows the same rules as any objective, so end it in a check of the result and phrase actions as goals — see [Writing objectives](../running-tests.md#writing-objectives).
 - **An `@import`** — a single line of the form `@import <path>` and nothing else.
+- **An `@executor` script step** *(0.10.17)*: an `@executor <command>` line, optionally followed by a fenced script block, that runs a command or script on the machine instead of the agent. See [Script steps with @executor](./executor.md).
 
-Mixing prose and `@import` in the same body is a parse error.
+Mixing prose, `@import` and `@executor` in the same body is a parse error.
 
 ```markdown
 ## OK — prose
@@ -320,6 +321,7 @@ Mistakes the parser catches before any browser launches:
 | `'<key>' is run-level and cannot be set per-step` | `mode`, `tags`, or `on_lock_conflict` was set on an individual step. |
 | `tags must be a non-empty list of non-empty strings` | `tags:` is present but empty, or one of its entries is empty. |
 | `step config on @import may only contain 'optional': got <key>` | An `@import` step's `yaml` block contains anything other than `optional`. |
+| `@executor must be the step body's first line (no prose before it)`, `unknown @executor key …` | An `@executor` step is malformed; see [its parse errors](./executor.md#common-parse-errors). |
 
 Parse errors abort the run before any browser launch, auth call, or upload. The exit code is `2`.
 
@@ -328,6 +330,7 @@ Parse errors abort the run before any browser launch, auth call, or upload. The 
 - [Running a test.md](./running.md) — the `kane-cli testmd run` command, flags, the replay model, and what the output directory contains.
 - [Batch runs with testrun](../testrun.md) — run many tests at once, selected by path or `tags:`.
 - [Composition with @import](./composition.md) — break a long test into reusable helpers.
+- [Script steps with @executor](./executor.md): run a command or script as a step, and use its output in later steps.
 - [Variables and context](../variables-and-context.md) — the full variables pipeline.
 
 

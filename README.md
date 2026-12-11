@@ -225,10 +225,11 @@ What you get:
 - **Replayable** — passed steps reload from cache on the next run; only edited steps re-author.
 - **Composable** — `@import ./helpers/login.md` lets many tests share a login (or any other) flow. Edit one helper, every test that uses it picks up the change.
 - **Reviewable** — every run writes a human-readable `Result.md` next to the test. Commit `output-<name>/` alongside the test so teammates and CI replay the exact same recordings.
+- **Scriptable** *(0.10.17)*: an `@executor python3` step runs a script or command on your machine as one step (seed data, call an API, read a database), checks its exit code and output, and later steps can use what it printed. ([Script steps →](docs/user-guide/testmd/executor.md))
 - **Recordable from a live session** — `kane-cli run "<objective>" --name my-flow` writes `.testmuai/tests/my-flow_test.md` on exit, ready to move into your repo.
 - **Taggable and batchable** — a `tags: [smoke, checkout]` frontmatter key labels tests; `kane-cli testrun run --tags smoke --parallel 4` runs a whole suite as one execution. ([Batch runs →](docs/user-guide/testrun.md))
 
-> Full reference: [overview](docs/user-guide/testmd/overview.md) (file format) · [running](docs/user-guide/testmd/running.md) (run command, replay, CI) · [composition](docs/user-guide/testmd/composition.md) (`@import` and helpers).
+> Full reference: [overview](docs/user-guide/testmd/overview.md) (file format) · [running](docs/user-guide/testmd/running.md) (run command, replay, CI) · [composition](docs/user-guide/testmd/composition.md) (`@import` and helpers) · [script steps](docs/user-guide/testmd/executor.md) (`@executor`).
 
 ---
 
