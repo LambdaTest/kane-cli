@@ -108,7 +108,7 @@ print("ORDER_ID=7731")
 - `--variables` / `--variables-file`;
 - a value an earlier step stored, for example `Store the order total as {{due}}`.
 
-A local run does not read Test Manager. A name with no value on this machine reaches the script as the literal text `{{name}}`, and kane-cli warns before the run starts (`unresolved_variables`). Give every variable a value locally before the test's first run. See [Variables and context](../variables-and-context.md).
+A local run does not read Test Manager. A name with no value on this machine reaches the script as the literal text `{{name}}` while the step is authored, and as an empty string when it replays; kane-cli warns before the run starts (`unresolved_variables`). Give every variable a value locally before the test's first run. See [Variables and context](../variables-and-context.md).
 
 **A run on HyperExecute** (`kane-cli testrun run --remote`) takes:
 

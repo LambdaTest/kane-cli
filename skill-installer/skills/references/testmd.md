@@ -158,7 +158,7 @@ Rules (each break is a parse error, exit `2`):
 - Runs in the directory kane-cli was started from, with kane-cli's environment plus `env:`. Each step is its own process.
 
 **Variables in `env:`** (the only place `{{name}}` is replaced: never in the command line or the script):
-- Local run (authoring and replay): only values on this machine resolve: the test file's `variables:`, `.testmuai/variables/` / `~/.testmuai/kaneai/variables/`, `--variables`, or a value an earlier step stored. Test Manager is **not** read locally: a name with no local value reaches the script as the literal `{{name}}` (the run warns `unresolved_variables`). Before a first run, make sure every `env:` name has a local value.
+- Local run (authoring and replay): only values on this machine resolve: the test file's `variables:`, `.testmuai/variables/` / `~/.testmuai/kaneai/variables/`, `--variables`, or a value an earlier step stored. Test Manager is **not** read locally: a name with no local value reaches the script as the literal `{{name}}` when authoring and as an empty string on replay (the run warns `unresolved_variables`). Before a first run, make sure every `env:` name has a local value.
 - `testrun run --remote`: file-declared variables travel with the file; secrets from variables files are pushed to HyperExecute Secrets; plain ones are Test Manager globals read on the grid.
 - Never print a secret: nothing masks script output, and it lands in `stdout.log` / `executor-<id>.log` in the evidence pack. `step.json` records env **names** only.
 
