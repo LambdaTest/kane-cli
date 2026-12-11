@@ -181,6 +181,7 @@ When the user's request involves a browser — or writing test cases:
 - A command was refused, or you need the shared-project event and code list → Read `references/agent-contract.md`
 - A single one-shot browser task → build a `kane-cli run --agent` command (§3 + §4)
 - A test they want to save / re-run / commit → Read `references/testmd.md` first, then use `kane-cli testmd`
+- A test needs data set up, an API or database call, or a value computed outside the browser → an `@executor` script step in the `_test.md` (0.10.17+): Read `references/testmd.md` §`@executor` script steps. Page actions stay plain-English steps
 - Run a suite of saved tests (several `_test.md` at once) → Read `references/testrun.md` first, then use `kane-cli testrun run … < /dev/null`
 - Need test cases from a description the user gives in chat, with no document → **don't hand-write them**; write the description to a requirements file and design from it (§6)
 - Has requirement documents (PRD/spec) and wants a designed suite, coverage accounting, or suite upkeep → Read `references/assurance.md` first — the assurance commands (`context`/`design`/`cover`/`maintain reconcile`, kane-cli 0.6.1+; several features need newer releases, up to 0.8.14+ — the reference marks each)

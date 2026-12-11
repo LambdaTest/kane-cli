@@ -177,6 +177,9 @@ One remote run is one HyperExecute job, which allocates **one kind of runtime**.
 | `member_outside_payload` | A test lives outside the dispatched directory | Run from a directory that contains it |
 | `gitignored_inputs` | Required recordings are gitignored | Un-ignore them (e.g. `!output-*/`) or commit them |
 | `on_grid` | Already running on a HyperExecute grid | `--remote` cannot re-dispatch from inside a job |
+| `executor_include_absolute` | An [`@executor`](./testmd/executor.md#remote-runs) step's `include:` path is absolute | Use a path inside the project |
+| `executor_include_escapes_root` | An `include:` path points outside the project | Move the file into the project |
+| `executor_include_missing` | An `include:` path does not exist | Fix the path, or add the file |
 
 Every reason arrives with the offending paths, both in the terminal and as a `remote_error` event for agents.
 

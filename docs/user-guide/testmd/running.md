@@ -330,6 +330,8 @@ kane-cli testmd sync ./tests/checkout_test.md
 | `--username <user>` | Basic-auth username (skips OAuth) |
 | `--access-key <key>` | Basic-auth access key |
 
+A test whose [`@executor`](./executor.md) steps list `include:` files is not pushed: the bundle cannot carry those files yet. It still runs locally and with `--remote`.
+
 You rarely need to run this by hand: after every successful authored commit, kane-cli pushes the same bundle **automatically**. The manual command exists for re-syncing a test whose automatic push failed (for example, a network drop at the end of a run).
 
 ## Next steps
