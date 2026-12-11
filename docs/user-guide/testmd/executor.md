@@ -50,7 +50,7 @@ Every key is optional.
 | Key | Type | Default | What it does |
 |---|---|---|---|
 | `id` | string | from the heading | Names the step's output and its log file (`executor-<id>.log`). Letters, digits, `-`, `_` and `.` only. Without one, the heading is turned into an id (`## Seed an order` becomes `seed_an_order`); give an explicit `id` when later steps refer to this output. |
-| `env` | mapping | none | Environment variables for the command, the script and `pre_setup`. Values may be literals or `{{variables}}` (below). The process also inherits kane-cli's own environment. |
+| `env` | mapping | none | Environment variables for the command, the script and `pre_setup`. Values may be literals or `{{variables}}` ([Passing values in](#passing-values-in)). The process also inherits kane-cli's own environment. |
 | `timeout` | number | `60` | Seconds before the process (and everything it started) is killed and the step fails. `pre_setup` gets its own timeout of the same length. |
 | `assert` | mapping | exit `0` | Checks on the result: `exit` (the expected exit code), `stdout_contains` and `stderr_contains` (text that must appear). Every check must hold for the step to pass. |
 | `setup.pre_setup` | string | none | A shell command run with `bash -c` before the command, on every run and replay, for example `pip install -r requirements.txt`. A non-zero exit fails the step. Keep it safe to run more than once. |
@@ -70,20 +70,57 @@ Without an `assert` block, the step passes when the command exits `0`. With one,
 
 ## Passing values in
 
-`env:` is the only way variables reach a script. Reference any variable the test can see:
+`env:` is the only way a value reaches a script. Write `{{name}}`, alone or inside a longer string, and the script reads an ordinary environment variable (`os.environ["DUE"]`, `$DUE`, `process.env.DUE`):
 
+````markdown
+---
+variables:
+  api_host: "api.staging.example.com"
+  api_token:
+    value: "sk-test-123"
+    secret: true
+---
+
+## Seed an order
 ```yaml
 executor:
-  id: invoice
+  id: seed
   env:
-    API_URL: "https://{{api_host}}/v1"
-    API_TOKEN: "{{api_token}}"
-    DUE: "{{due}}"
+    API_URL: "https://{{api_host}}/v1"   # a variable inside a string
+    API_TOKEN: "{{api_token}}"           # a secret
+    DUE: "{{due}}"                       # stored by an earlier step
 ```
+@executor python3
+```python
+import os
+print("ORDER_ID=7731")
+```
+````
 
-Values resolve the same way they do in a step's objective: test variables, `{{global.<name>}}`, `{{environment.<name>}}` and secrets all work (see [Variables and context](../variables-and-context.md#runtime-namespaces-global-environment-smart)). The script reads them as ordinary environment variables (`os.environ["DUE"]`, `$DUE`, `process.env.DUE`).
+`{{name}}` is replaced only in `env:` values. The command line and the script itself are sent as written: `@executor curl -H "Authorization: {{api_token}}"` sends the literal text. Pass the value through `env:` and read it in the script.
 
-Secrets stay out of the record: the evidence lists only the **names** of the variables passed in, never their values, and exported code keeps the `{{name}}` reference so the value is read at run time.
+### Where a value comes from
+
+**A run on your machine** (authoring and replay) uses only the values on this machine:
+
+- variables declared in the test file (`variables:` in the frontmatter or the step's `yaml` block);
+- your variables files (`.testmuai/variables/` in the project, `~/.testmuai/kaneai/variables/`);
+- `--variables` / `--variables-file`;
+- a value an earlier step stored, for example `Store the order total as {{due}}`.
+
+A local run does not read Test Manager. A name with no value on this machine reaches the script as the literal text `{{name}}`, and kane-cli warns before the run starts (`unresolved_variables`). Give every variable a value locally before the test's first run. See [Variables and context](../variables-and-context.md).
+
+**A run on HyperExecute** (`kane-cli testrun run --remote`) takes:
+
+- variables declared in the test file: they travel with the file;
+- secrets from your variables files: kane-cli pushes them to HyperExecute Secrets before the job starts, and the job reads them from there;
+- plain variables from your variables files: they are Test Manager global variables, and the grid reads their values from Test Manager.
+
+### Secrets
+
+Declare a secret with `secret: true`. The evidence records only the **names** of the variables a step received, never their values, and exported code keeps the `{{name}}` reference, so the value is read when the code runs.
+
+**Do not print a secret.** Nothing masks what the script prints: a secret written to stdout or stderr lands in the log under your temp folder and in `stdout.log` and `executor-<id>.log` inside the evidence pack, where anyone who opens the pack can read it. Print only the values later steps need.
 
 ## Using the output in later steps
 
@@ -148,7 +185,7 @@ Like any step, a failed `@executor` step stops the test unless it is marked `opt
 
 - The grid's runtime comes from the members' `setup.runtime` values (all of them, deduplicated). With none declared, the grid uses Python 3.11.9.
 - Files the script needs must be listed under `include:` as paths inside the project. The pre-run check refuses an absolute path, a path outside the project, or a path that does not exist.
-- Variables travel to the grid the same way they do for other steps, through the names in `env:`.
+- Values reach the grid as described in [Where a value comes from](#where-a-value-comes-from): secrets through HyperExecute Secrets, plain variables from Test Manager.
 
 ## Test Manager and code export
 

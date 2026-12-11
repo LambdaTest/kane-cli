@@ -302,7 +302,7 @@ executor:
   id: seed                  # names the output + log (executor-seed.log); letters, digits, - _ .
   env:                      # the ONLY way variables reach the script
     REGION: "eu-west"
-    API_TOKEN: "{{api_token}}"
+    API_TOKEN: "{{api_token}}"       # must have a value on this machine for a local run
   timeout: 30               # seconds, default 60; pre_setup gets the same again
   assert:                   # exit (default 0), stdout_contains, stderr_contains
     exit: 0
@@ -325,6 +325,11 @@ Rules (each break is a parse error, exit `2`):
 - The command line is split like shell words but **not run through a shell**: no pipes, `&&`, or `$VAR` there. Put shell logic in a `bash` script block.
 - `executor:` keys are only `id`, `env`, `timeout`, `assert`, `setup` (`pre_setup`, `runtime`), `include`. `optional: true` sits beside `executor:`, not under it.
 - Runs in the directory kane-cli was started from, with kane-cli's environment plus `env:`. Each step is its own process.
+
+**Variables in `env:`** (the only place `{{name}}` is replaced: never in the command line or the script):
+- Local run (authoring and replay): only values on this machine resolve: the test file's `variables:`, `.testmuai/variables/` / `~/.testmuai/kaneai/variables/`, `--variables`, or a value an earlier step stored. Test Manager is **not** read locally: a name with no local value reaches the script as the literal `{{name}}` (the run warns `unresolved_variables`). Before a first run, make sure every `env:` name has a local value.
+- `testrun run --remote`: file-declared variables travel with the file; secrets from variables files are pushed to HyperExecute Secrets; plain ones are Test Manager globals read on the grid.
+- Never print a secret: nothing masks script output, and it lands in `stdout.log` / `executor-<id>.log` in the evidence pack. `step.json` records env **names** only.
 
 **Using the output later**: print `NAME=value` lines, then a plain-English step after it reads them, naming the script by `id`: `Store the ORDER_ID from the seed script output as {{order_id}}`, or `Assert the TOTAL from the invoice script output is 118.00`. Give every executor an explicit `id` when a test has more than one. The default id is the heading slug (`## Seed an order` → `seed_an_order`).
 
