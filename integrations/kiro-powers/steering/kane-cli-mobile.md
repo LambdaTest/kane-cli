@@ -207,21 +207,31 @@ kane-cli testmd run tests/login_test.md --agent --target android   # override th
 
 ## A private or local backend (LT tunnel)
 
-When the app's backend is on `localhost` or a private network, the cloud device reaches it through a LambdaTest tunnel (LT) the user runs on their own machine, with `--tunnel` / `--tunnel-name <name>` on `run`, `testmd run` or `testrun run` (local and `--remote`). kane-cli never starts the tunnel, and you never handle the user's key: ask them to start it in their own terminal.
+When the app's backend is on `localhost` or a private network, the cloud device or browser reaches it through a LambdaTest tunnel (LT) the user runs on their own machine, with `--tunnel` / `--tunnel-name <name>` on `run`, `testmd run`, `testrun run` (local and `--remote`) or `explore run`. kane-cli never starts the tunnel, and you never handle the user's key: ask them to start it in their own terminal.
 
-| The run | The user starts LT with |
-|---|---|
-| From this machine (`run`, `testmd run`, `testrun run`) | `LT --user "$LT_USERNAME" --key "$LT_ACCESS_KEY" --tunnelName <name>` (**no `--env`**) |
-| `testrun run --remote` | `LT --user "$LT_USERNAME" --key "$LT_ACCESS_KEY" --env ht-prod --tunnelName <name>` |
+**Where the run happens decides the `--env`.** From this machine: LT with **no `--env`**. On HyperExecute (`--remote`, explorations): LT with **`--env ht-prod`**.
+
+| What runs | From this machine | On HyperExecute (`--remote`) |
+|---|---|---|
+| Real device (`--target android\|ios`) | LT, no `--env` | LT `--env ht-prod` |
+| Web (Chrome) | not needed: the local Chrome reaches the machine (the flag only warns) | LT `--env ht-prod` |
+| Emulator / simulator | not needed: the device runs on the Mac | not supported |
+| Exploration (`explore run`) | `--local-orchestration --browser remote`: LT `--env ht-prod`; with local Chrome `--tunnel` is refused | LT `--env ht-prod` |
+
+```bash
+LT --user "$LT_USERNAME" --key "$LT_ACCESS_KEY" --tunnelName <name>                 # from this machine
+LT --user "$LT_USERNAME" --key "$LT_ACCESS_KEY" --env ht-prod --tunnelName <name>   # --remote / exploration
+```
 
 ```bash
 kane-cli run "<objective>" --agent --target android --app ./builds/app-debug.apk --tunnel-name <name>
 kane-cli testrun run --match '^tests/devices/' --remote --tunnel-name <name> < /dev/null
+kane-cli testrun run --tags smoke --remote --tunnel-name <name> --override-start-url http://localhost:3000 < /dev/null   # a web suite
 ```
 
 - `--tunnel-name` must match LT's `--tunnelName` and implies `--tunnel`; `--tunnel` alone takes the user's one running tunnel. stderr confirms it: `Connecting to a real Android device through LT tunnel <name>…`.
-- On `testrun`, every real-device member uses it. On `--remote`, a refused tunnel is `remote_error` `tunnel_refused`, with the steps in `detail`.
-- Real devices only: ignored on `desktop`, `emulator` and `simulator`. Pass it on every run; it isn't saved. The tunnel and the user's machine must stay up until the run ends.
+- On `testrun`, every real-device member uses it, and on `--remote` every web member too. On `--remote` with a name, HyperExecute checks the tunnel before the job starts; a refused tunnel is `remote_error` `tunnel_refused`, with the steps in `detail`.
+- Ignored on a local `desktop` run (with a warning), and on `emulator` and `simulator`. On `--remote` and `explore run` pass it on every run; `config set-tunnel` saves it for real devices run from this machine only. The tunnel and the user's machine must stay up until the run ends.
 
 ## Limits
 
