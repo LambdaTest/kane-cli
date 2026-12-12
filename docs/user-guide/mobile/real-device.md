@@ -141,7 +141,7 @@ Android and iOS real-device members can share one job. A job can't mix real-devi
 
 ## A private or local backend (LT tunnel)
 
-> Requires kane-cli 0.10.3 or later.
+> Requires kane-cli 0.10.3 or later. Which tunnel every kind of run needs (real device, web, exploration): [Reaching localhost or a private app](../tunnel.md).
 
 A device in the cloud can't reach `localhost` or your private network on its own. If your app talks to a backend that
 only your machine (or your VPN) can reach, route the device's traffic through a LambdaTest tunnel (LT) running on

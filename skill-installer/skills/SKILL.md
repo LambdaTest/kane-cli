@@ -377,6 +377,7 @@ A draft in chat cannot be run, and a hand-written `_test.md` carries no requirem
 | Run a suite of saved `_test.md` tests as one batch | `references/testrun.md` |
 | Run a suite on the cloud grid (`--remote`), incl. mobile suites from any machine | `references/testrun.md` §Remote + `references/mobile.md` §Remote |
 | Run on a real Android/iOS device (`--target android\|ios`), its plan requirements, an LT tunnel to a private backend, or a hub session error | `references/mobile.md` §Real devices |
+| The app is on `localhost` or a private network and a cloud browser or device must reach it (an LT tunnel: which `--env` each kind of run needs) | `references/tunnel.md` |
 | A team, a Test Manager project, a linked folder (`.testmuai/assurance.json`), a teammate's or exploration's tests | `references/shared-projects.md` |
 | This folder's shared project and its id (for a teammate, or a dashboard) | `references/shared-projects.md` §2, "This folder's project id" |
 | A shared-project refusal code, event or exit code | `references/agent-contract.md` |
