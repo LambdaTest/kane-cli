@@ -7,6 +7,50 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.10.17] - 2026-12-12
+
+### Run shell commands as a real test step
+- **`@executor` is a first-class testmd step** — authored, parsed, resolved and run deterministically alongside your browser steps, on web and mobile.
+- **Runs wherever your test runs** — the interactive terminal path, the runner, and `--remote` grid sessions all dispatch `@executor` steps, and env variables reach the grid intact.
+- **Replay actually re-runs it** — a pure replay executes the `@executor` step instead of silently marking it passed, and a replayed step gets the variables its `env` block names.
+- **Env sees what earlier steps stored** — values captured by previous steps are visible to an `@executor` command's environment.
+- **Tapes are lossless** — `pre_setup` and assertions survive replay and export, and a mobile `@executor` step now exports instead of vanishing.
+
+### When an executor step goes wrong, you can tell why
+- **Clear failures instead of silent passes** — an unparseable, empty, or unstartable command fails the step, and a non-zero `pre_setup` exit fails it too.
+- **Evidence you can read** — each step gets an `stdout.log`, an executor block with outcome, per-check results and timeout output; failed steps stay in the authored execution blob.
+- **Tape errors explain themselves** — an `@executor` tape error states why the step failed.
+- **Timeouts clean up after themselves** — a timed-out command takes its child processes with it.
+- **Logs never collide** — each runner process keeps its executor logs in its own directory, and a crashed replay keeps its log.
+- **Correctly labeled** — `@executor` steps show up as *executor*, not *import*, in `Result.md` and events.
+
+### Safer executor configuration
+- **Include paths can't escape your repo** — an `@executor` include that points outside the repo root is refused.
+- **Sync tells you up front** — testmd sync refuses a test whose `@executor` steps need included files; the refusal belongs to sync, so `--remote` still runs the test.
+- **Executor ids stay ids** — an id that isn't a plain name can never be turned into a log path.
+
+### Locators that hold up
+- **Clicks land on the right element** — a ref on a child of a button clicks that child, and a retargeted click is scoped to the child only if the child actually takes it.
+
+### One-time codes are treated as secrets
+- **`{{totp.x}}` is minted at type time** — `kane-cli explore` types a freshly generated code and keeps only the reference on the tape.
+- **Never typed into a pop-up fill** — a one-time code is a secret, so pop-up fills won't type it.
+- **Missing seed stops the run** — an exploration with `{{totp.x}}` and no seed halts as `secrets_missing` instead of typing garbage.
+- **Passed through as written** — `{{totp.x}}` in `--deps` and `--prompt` goes through unmodified.
+
+### Confluence and Jira on self-hosted
+- **No more scraped sign-in pages** — a failed self-hosted lookup is refused outright, an Atlassian sign-in page is never saved, and Jira reads no longer report as "not connected".
+- **Links resolve correctly** — a Confluence link's reader is decided before its id, self-hosted attachments keep their route in linked folders, and a page re-read stays unchanged.
+- **Reconcile names the real page** — a `/display` refusal points at the page's `/pages/<id>` link.
+
+### Smaller behavior changes you'll notice
+- **Continue mode continues** — with `--assertion-failure-mode continue`, `kane-cli testmd` keeps authoring past a failed assertion, including a failed final check. Replay still stops at the first failure.
+- **Scheme-less URLs open** — a navigation URL held in a variable with no scheme now opens.
+- **Lighthouse on grid sessions** — a replayed web `/scan` step requests Lighthouse when running on the grid.
+- **Network queries match by URL pattern** — a network query step now honors the URL pattern you give it.
+- **iOS scrolling is more precise** — a window scroll targets only a list that names itself.
+- **Clearer unrunnable tests** — Test Manager now shows when a test can't run in classic mode.
+
 ## [0.10.16] - 2026-12-08
 
 ### New timeout defaults
