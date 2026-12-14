@@ -88,6 +88,7 @@ Walk the plan later with `--apply <path>` — or bare `--apply`. *(0.7.2)* If a 
 ```bash
 kane-cli maintain reconcile --from https://<your-site>/browse/PROJ-123 --plan
 kane-cli maintain reconcile --from https://<site>/wiki/spaces/<KEY>/pages/<id>/…
+kane-cli maintain reconcile --from https://<your-confluence>/spaces/<KEY>/pages/<id>/…
 kane-cli maintain reconcile --from https://linear.app/<workspace>/issue/ENG-42
 kane-cli maintain reconcile --from https://docs.example.com/guide
 ```
@@ -95,6 +96,7 @@ kane-cli maintain reconcile --from https://docs.example.com/guide
 Remote-specific rules:
 
 - **The id comes from the URL** (`proj-123` or `eng-42` for an issue, `page-<id>` for a Confluence page, `doc-<id>` for a Linear document, a slug plus short hash for a web page), so `--source-id` is optional. Passing one that contradicts the URL's own identity refuses — reconcile never adopts a URL under a different id. A source you ingested under a custom id (`context ingest --as`) is maintained by re-running that ingest with the same `--as`.
+- **A self-hosted Confluence page** *(0.10.17)* reconciles from its `…/spaces/<KEY>/pages/<id>` or `…/pages/viewpage.action?pageId=<id>` link. A `…/display/<KEY>/<Title>` link names the page by its title, so its id isn't known before it's read: reconcile refuses it and tells you to use the page's `…/pages/<id>` link.
 - **Kind continuity, both ways.** A URL can't version a file-backed source that happens to share its id, and a file can't version a remote source — each refuses and names the correct `--from`. The same check runs when a stored plan replays, so a stale plan can never overwrite a source whose backing changed hands.
 - **Stored plans remember the URL** and recompute by re-fetching it — the same way a file plan re-reads its file.
 - **After an upgrade**, the first reconcile of a Jira issue ingested before 0.7.2 may report a head move that isn't a content edit — that's the source's one-time re-version (see [Accepted media](./context.md#accepted-media)), not a change to review.
