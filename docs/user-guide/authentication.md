@@ -5,6 +5,8 @@ kane-cli authenticates against your TestmuAI account before it can run tests, up
 - **OAuth** — recommended for everyday local use. Opens a browser, you approve once, and tokens are stored on your machine.
 - **Basic auth** — your TestmuAI username and access key. Use this in CI and other non-interactive environments where no browser is available.
 
+No account yet? `kane-cli --help --free-onboarding` lists the steps to start without one. If you already have an account, sign in with it instead.
+
 ## OAuth login
 
 ```bash
