@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.10.19] - 2026-12-15
+
+### Start without an account
+- **Free one-hour trial** — `kane-cli --help --free-onboarding` explains how to get one.
+- **Sign in with the trial token** — use `kane-cli login --token <token> --identity <name>`, or set `KANE_CLI_ACCESS_TOKEN` and `KANE_CLI_IDENTITY` to use the trial without saving it.
+- **Your own login stays safe** — a trial is saved to its own `trial` profile. Signing in to your account later replaces the trial.
+- **See where your trial stands** — the terminal shows that you're on a trial and reminds you 10 and 2 minutes before it ends. After that, no new run starts.
+
+### Saved tests replay more reliably
+- **Clicks that open a new tab** — the switch to the new tab is now saved with the test, so replays and exported code continue on the right page.
+- **Values that change** — when a test stores a value from the page, it now finds it by its label, so a later run picks up the new value instead of a wrong one.
+
+### Lighter long tests
+- **No more repeated history** — long tests no longer send the same earlier results again and again, which made each step cost more as the test grew.
+
 ## [0.10.18] - 2026-12-15
 
 ### Remote web tests run on cloud browsers
