@@ -9,18 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.10.18] - 2026-12-15
 
-### Changed
-- clear a grid, --ws-endpoint or --cft browser before a heal retry too
-- ask for reset_browser only from a runner that answers it; test the reset
-- --remote web jobs on linux, playwright pre-install, ht- tunnel
-- --remote web jobs on LT grid browsers, with tunnel support
-- auto-accept, live through the web session's server
-- log when auto-accept is used
-- POST /auto-accept in a web session
-- a web session's log says when auto-accept is turned on or off
+### Remote web tests run on LambdaTest browsers
+- **Cloud browsers for `--remote`** — `kane-cli testrun run --remote` now runs web tests on LambdaTest's cloud browsers, from a Linux machine.
+- **Reach localhost and private apps** — `--tunnel` and `--tunnel-name` now work for web tests with `--remote`, as they already did for real devices. Start your LambdaTest tunnel with `--env ht-prod` first.
 
-### Fixed
-- clear the browser before a testrun member's heal retry
+### Retries start with a clean browser
+- **Nothing carries over from the failed attempt** — when kane-cli heals a failed web test and tries again, it first clears the browser's cookies, storage and open tabs. This now covers `testrun` tests, LambdaTest cloud browsers and `--ws-endpoint`.
+- **Your own Chrome is left alone** — a browser you connect with `--cdp-endpoint` keeps its cookies and tabs.
 
 ## [0.10.17] - 2026-12-12
 
