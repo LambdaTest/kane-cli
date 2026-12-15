@@ -2,10 +2,10 @@
 <package xmlns="http://schemas.microsoft.com/packaging/2015/06/nuspec.xsd">
   <metadata>
     <id>kane-cli</id>
-    <version>0.10.5</version>
+    <version>0.10.17</version>
     <title>Kane CLI</title>
     <authors>TestMu AI</authors>
-    <owners>TestMu AI</owners>
+    <owners>TestMu-AI</owners>
     <projectUrl>https://www.testmuai.com/kane-cli/</projectUrl>
     <packageSourceUrl>https://github.com/LambdaTest/kane-cli/tree/main/integrations/chocolatey</packageSourceUrl>
     <projectSourceUrl>https://github.com/LambdaTest/kane-cli</projectSourceUrl>

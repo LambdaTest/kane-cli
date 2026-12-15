@@ -1,6 +1,6 @@
 $ErrorActionPreference = 'Stop'
 
-$version = '0.10.5'
+$version = '0.10.17'
 
 Update-SessionEnvironment
 $npm = (Get-Command npm.cmd).Path
