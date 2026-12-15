@@ -130,6 +130,8 @@ kane-cli login --oauth
 
 **Never ask for an access key or password in chat.** It would land in the transcript. Sign-in is the browser flow Kiro starts, or a command the user runs themselves.
 
+**No account yet**, and the user wants to try Kane CLI without one: run `kane-cli --help --free-onboarding --agent` and follow the steps it prints. Ask the user before you start. Never use it when they have an account: sign them in to it instead. If `kane-cli` doesn't know the flag, it is too old: offer `npm install -g @testmuai/kane-cli@latest`.
+
 Verify:
 
 ```bash
