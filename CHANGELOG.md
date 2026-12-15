@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.10.18] - 2026-12-15
+
+### Changed
+- clear a grid, --ws-endpoint or --cft browser before a heal retry too
+- ask for reset_browser only from a runner that answers it; test the reset
+- --remote web jobs on linux, playwright pre-install, ht- tunnel
+- --remote web jobs on LT grid browsers, with tunnel support
+- auto-accept, live through the web session's server
+- log when auto-accept is used
+- POST /auto-accept in a web session
+- a web session's log says when auto-accept is turned on or off
+
+### Fixed
+- clear the browser before a testrun member's heal retry
+
 ## [0.10.17] - 2026-12-12
 
 ### Run shell commands as a real test step
