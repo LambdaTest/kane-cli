@@ -141,6 +141,7 @@ kane-cli install skill <version>    # exactly that version, e.g. one your team's
 - **Default:** offer to open the sign-in page, then run `kane-cli login --oauth` yourself with a generous timeout. It opens the browser, waits for the person to finish, and returns. It works without a TTY.
 - **No display** (`ssh=yes`, or `display=no`): the browser cannot open here. Ask the person to run `kane-cli login` in their own terminal. In Claude Code they can type `! kane-cli login`.
 - **Never ask for an access key or password in chat.** It would land in the transcript. Sign-in is the browser flow you start, or a command the person runs themselves.
+- **No account yet**, and the person wants to try kane-cli without one: run `kane-cli --help --free-onboarding --agent` and follow the steps it prints. Ask the person before you start. Never use it when they have an account: sign them in to it instead. If kane-cli doesn't know the flag, it is too old: offer `npm install -g @testmuai/kane-cli@latest`.
 - After sign-in, run the preflight again and show the card.
 
 ## 6. No human present
