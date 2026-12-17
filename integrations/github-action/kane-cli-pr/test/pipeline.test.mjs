@@ -80,7 +80,8 @@ function world({ cfg = config(), kane = {}, comments = [] } = {}) {
   };
   let t = 0;
   // processList: no other kane-cli runs (the real `ps` would see this machine's own sessions)
-  const deps = { github, converse, now: () => t, log: (l) => logs.push(l), kaneEnv: { ...process.env, FAKE_KANE_DIR: fake }, processList: async () => [] };
+  // publishViewer: no network in tests; the viewer tests cover the real one
+  const deps = { github, converse, now: () => t, log: (l) => logs.push(l), kaneEnv: { ...process.env, FAKE_KANE_DIR: fake }, processList: async () => [], publishViewer: async () => null };
   return { pr, ws, fake, github, requests, logs, env, deps, output, stateDir, runnerTemp, tick: (ms) => (t += ms), setNow: (fn) => (deps.now = fn) };
 }
 
@@ -709,4 +710,21 @@ test("with no fileless matches the note is absent; impact-only answers drop them
   const body = kaneComments(a.github).at(-1).body;
   assert.doesNotMatch(body, /Not in this folder/);
   assert.match(body, /<sub>1 more matched test isn't in this repository, so it wasn't run\.<\/sub>/);
+});
+
+test("report: the evidence viewer artifact is linked when published, and its failure never blocks the result", async (t) => {
+  for (const [name, publish, wantLink] of [
+    ["published", async ({ number, packPath }) => (packPath.endsWith(".evidence") ? `https://github.com/${REPO}/pull/${number}/artifacts/7` : null), true],
+    ["failed", async () => { throw new Error("GitHub PUT → 404"); }, false],
+  ]) {
+    await t.test(name, async () => {
+      const w = world();
+      w.deps.publishViewer = publish;
+      await job(w, human("@kane-cli check this"));
+      const body = kaneComments(w.github)[0].body;
+      assert.equal(body.includes(`(https://github.com/${REPO}/pull/1/artifacts/7)`), wantLink);
+      assert.ok(body.includes("(https://evidence.lambdatest.com/?pack=gh-artifact:octo-org/shop/4242)"), "the pack link stays");
+      if (!wantLink) assert.ok(w.logs.some((l) => /evidence viewer not published: GitHub PUT → 404/.test(l)));
+    });
+  }
 });

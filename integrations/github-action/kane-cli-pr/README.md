@@ -113,6 +113,10 @@ Who may ask and who may run is set by `access` in `.github/kane-cli.yml`. Anyone
 | `evidence-path` | `run` phase: the sealed evidence pack of the turn that ran tests, for `actions/upload-artifact`. Empty when nothing ran |
 | `logs-path` | `run` phase: kane-cli's raw `testrun` NDJSON for that turn. Empty when nothing ran |
 
+## Evidence viewer artifact
+
+The report step also publishes the evidence pack to the pull request's Artifacts tab (a GitHub preview feature): the Evidence Viewer from evidence.lambdatest.com, fetched when the job runs, with the pack built in, so reviewers open it without downloading anything. It is skipped when the page would be over 9.5 MB, and a failure there never blocks the result comment. The comment links it next to the evidence pack.
+
 ## Checks
 
 | Check | Conclusion |

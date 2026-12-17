@@ -14,6 +14,7 @@ import { buildRequest } from "./converse-request.mjs";
 import { GitHub } from "./github.mjs";
 import { converse as postConverse, basicAuth, fallbackWarning } from "./converse-client.mjs";
 import { exchangeTokens, withTokens } from "./oidc.mjs";
+import { publishViewer } from "./viewer.mjs";
 import { PipelineError } from "./kane.mjs";
 import { makePipeline, pipelineTurn, knownNames, writePending, homesOf, PIPELINE_ACTIONS, THROTTLE_MS, BUSY, PENDING, TESTS_CHECK, POLICY_CHECK } from "./pipeline.mjs";
 import { policyLine } from "./report.mjs";
@@ -555,7 +556,14 @@ export async function report(env, deps) {
   if (pend.phase === "running") return reportStopped(ctx, pend);
   // the name kane.yml gives the upload: kane-evidence-<run id>-<attempt>
   const artifactName = env.KANE_ARTIFACT_NAME || (env.GITHUB_RUN_ID ? `kane-evidence-${env.GITHUB_RUN_ID}-${env.GITHUB_RUN_ATTEMPT || 1}` : null);
-  const evidence = { path: pend.evidencePath, repo: env.GITHUB_REPOSITORY ?? "", artifactId: env.KANE_ARTIFACT_ID || null, artifactName };
+  const evidence = { path: pend.evidencePath, repo: env.GITHUB_REPOSITORY ?? "", artifactId: env.KANE_ARTIFACT_ID || null, artifactName, viewerUrl: null };
+  if (pend.evidencePath && existsSync(pend.evidencePath)) {
+    try {
+      evidence.viewerUrl = await (deps.publishViewer ?? publishViewer)({ github, number: pend.number, headSha: pend.headTested ?? pend.head, packPath: pend.evidencePath, server: env.GITHUB_SERVER_URL, log });
+    } catch (e) {
+      log(`kane: #${pend.number} evidence viewer not published: ${e.message}`);
+    }
+  }
   const repo = env.GITHUB_REPOSITORY ?? "";
   const runUrl = env.GITHUB_RUN_ID ? `${env.GITHUB_SERVER_URL || "https://github.com"}/${repo}/actions/runs/${env.GITHUB_RUN_ID}` : repo ? `https://github.com/${repo}/actions` : null;
   const md = renderRunReport({
