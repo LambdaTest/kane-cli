@@ -56,14 +56,16 @@ test("exchange: refusals and missing setup fail with a message that names the fi
   }
 });
 
-test("withTokens: the App token replaces GITHUB_TOKEN; an explicit bot-login input wins", () => {
+test("withTokens: the App token replaces GITHUB_TOKEN; the App's login replaces the default bot-login", () => {
   const t = { githubToken: "ghs_app", ltToken: "lt_tok", ltExpiresIn: 1800, botLogin: "lambdatest-ai-cloud[bot]" };
   const env = withTokens({ GITHUB_TOKEN: "workflow-token" }, t);
   assert.equal(env.GITHUB_TOKEN, "ghs_app");
   assert.equal(env.KANE_LT_TOKEN, "lt_tok");
   assert.equal(env.KANE_LT_EXPIRES_IN, "1800");
   assert.equal(env.KANE_BOT_LOGIN, "lambdatest-ai-cloud[bot]");
-  assert.equal(withTokens({ KANE_BOT_LOGIN: "custom[bot]" }, t).KANE_BOT_LOGIN, "custom[bot]");
+  // the input defaults to github-actions[bot]; with the App token kane's own replies come from the App
+  assert.equal(withTokens({ KANE_BOT_LOGIN: "github-actions[bot]" }, t).KANE_BOT_LOGIN, "lambdatest-ai-cloud[bot]");
+  assert.equal(withTokens({ KANE_BOT_LOGIN: "github-actions[bot]" }, { ...t, botLogin: null }).KANE_BOT_LOGIN, "github-actions[bot]");
 });
 
 test("writeTokenProfile: kane-cli's profile files, owner-only, expiry from now", () => {

@@ -41,9 +41,12 @@ export async function exchangeTokens(env, { fetchImpl = fetch, mask = (v) => con
   return { githubToken, ltToken, ltExpiresIn: Number(body.lt_token_expires_in) || 3600, botLogin: body.bot_login || null };
 }
 
-/** The env the phases run with in oidc mode: the App token for GitHub, the TestMu token for kane. */
+/**
+ * The env the phases run with in oidc mode: the App token for GitHub, the TestMu token for kane. Replies are
+ * posted with the App token, so the App's own login is the bot login (the input's default is github-actions[bot]).
+ */
 export function withTokens(env, t) {
-  return { ...env, GITHUB_TOKEN: t.githubToken, KANE_LT_TOKEN: t.ltToken, KANE_LT_EXPIRES_IN: String(t.ltExpiresIn), KANE_BOT_LOGIN: env.KANE_BOT_LOGIN || t.botLogin || "" };
+  return { ...env, GITHUB_TOKEN: t.githubToken, KANE_LT_TOKEN: t.ltToken, KANE_LT_EXPIRES_IN: String(t.ltExpiresIn), KANE_BOT_LOGIN: t.botLogin || env.KANE_BOT_LOGIN || "" };
 }
 
 /**
