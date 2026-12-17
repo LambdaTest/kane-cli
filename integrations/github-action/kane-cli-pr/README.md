@@ -88,7 +88,7 @@ Who may ask and who may run is set by `access` in `.github/kane-cli.yml`. Anyone
 | Input | Required | Default | Description |
 |---|---|---|---|
 | `auth` | no | `secrets` | `secrets`: sign in with `username` and `access-key`. `oidc`: no secrets, see Setup step 1 |
-| `exchange-url` | with `oidc` | | The Kane exchange; the App's setup PR writes it |
+| `exchange-url` | no | | The Kane exchange for `oidc`; empty uses the one for `kane-env` |
 | `username` | with `secrets` | | TestMu username (`secrets.LT_USERNAME`) |
 | `access-key` | with `secrets` | | TestMu access key (`secrets.LT_ACCESS_KEY`) |
 | `phase` | no | `run` | `run` answers the comment, checks impact and runs tests. `report` posts a run's result and completes the checks; call it after uploading the evidence pack so the result can link to it |
