@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { exchangeTokens, withTokens, writeTokenProfile, OIDC_AUDIENCE } from "../src/oidc.mjs";
+import { exchangeTokens, withTokens, writeTokenProfile, makeRefresher, expiryOf, OIDC_AUDIENCE, REFRESH_MARGIN_MS, RETRY_MS } from "../src/oidc.mjs";
 import { makePipeline } from "../src/pipeline.mjs";
 
 const ENV = {
@@ -29,7 +29,7 @@ test("exchange: asks GitHub for a kane-cli token, sends it as Bearer, masks all 
   const { impl, calls } = fakeFetch();
   const masked = [];
   const t = await exchangeTokens(ENV, { fetchImpl: impl, mask: (v) => masked.push(v) });
-  assert.deepEqual(t, { githubToken: "ghs_app", ltToken: "lt_tok", ltExpiresIn: 3600, botLogin: "lambdatest-ai-cloud[bot]" });
+  assert.deepEqual(t, { githubToken: "ghs_app", ltToken: "lt_tok", ltExpiresIn: 3600, githubExpiresAt: null, botLogin: "lambdatest-ai-cloud[bot]" });
   const id = new URL(calls[0].url);
   assert.equal(id.searchParams.get("audience"), OIDC_AUDIENCE);
   assert.equal(id.searchParams.get("api-version"), "2.0", "keeps GitHub's own query");
@@ -85,4 +85,103 @@ test("pipeline sign-in: with a TestMu token it writes the profile and never runs
   await p.ready();
   const creds = JSON.parse(readFileSync(join(p.homes.kane, ".testmuai", "kaneai", "profiles", "kane-app", "prod", "credentials"), "utf8"));
   assert.equal(creds.access_token, "lt_tok");
+});
+
+test("exchange: the App token's own expiry is read when the exchange sends it", async () => {
+  const { impl } = fakeFetch({ exchangeBody: { github_token: "ghs_app", lt_token: "lt_tok", lt_token_expires_in: 3600, github_token_expires_at: "2026-12-18T10:30:00Z" } });
+  const t = await exchangeTokens(ENV, { fetchImpl: impl, mask: () => {} });
+  assert.equal(t.githubExpiresAt, Date.parse("2026-12-18T10:30:00Z"));
+});
+
+test("expiryOf: the earlier of the TestMu token's and the App token's expiry", () => {
+  const now = 1_000_000;
+  assert.equal(expiryOf({ ltExpiresIn: 3600, githubExpiresAt: null }, now), now + 3600_000, "no App expiry: the TestMu one");
+  assert.equal(expiryOf({ ltExpiresIn: 3600, githubExpiresAt: now + 600_000 }, now), now + 600_000, "the App token ends first");
+  assert.equal(expiryOf({ ltExpiresIn: 600, githubExpiresAt: now + 3600_000 }, now), now + 600_000, "the TestMu token ends first");
+});
+
+const TOKENS = (n, ltExpiresIn = 3600) => ({ githubToken: `ghs_${n}`, ltToken: `lt_${n}`, ltExpiresIn, githubExpiresAt: null, botLogin: null });
+
+/** A refresher on a fake clock whose exchange hands out ghs_2, ghs_3, ... */
+function refresherAt({ fail = false } = {}) {
+  let t = 0;
+  let n = 1;
+  const exchanged = [];
+  const logs = [];
+  const r = makeRefresher({
+    env: ENV,
+    tokens: TOKENS(n),
+    now: () => t,
+    log: (l) => logs.push(l),
+    exchange: async (env) => {
+      exchanged.push(env);
+      if (fail) throw new Error("the Kane exchange refused this run (403).");
+      return TOKENS(++n);
+    },
+  });
+  return { r, exchanged, logs, setNow: (v) => (t = v) };
+}
+
+test("refresher: re-exchanges only when less than 5 minutes are left", async (t) => {
+  const hour = 3600_000;
+  for (const [name, at, want] of [
+    ["fresh", 0, 0],
+    ["10 minutes left", hour - 10 * 60_000, 0],
+    ["exactly 5 minutes left", hour - REFRESH_MARGIN_MS, 0],
+    ["just under 5 minutes left", hour - REFRESH_MARGIN_MS + 1, 1],
+    ["expired", hour + 1, 1],
+  ]) {
+    await t.test(name, async () => {
+      const { r, exchanged, setNow } = refresherAt();
+      const seen = [];
+      r.onRefresh((tok) => seen.push(tok.githubToken));
+      setNow(at);
+      await r.ensure();
+      assert.equal(exchanged.length, want);
+      assert.equal(r.tokens.githubToken, want ? "ghs_2" : "ghs_1");
+      assert.deepEqual(seen, want ? ["ghs_2"] : []);
+    });
+  }
+});
+
+test("refresher: concurrent callers share one exchange; the new tokens start a new hour", async () => {
+  const { r, exchanged, setNow } = refresherAt();
+  setNow(3600_000 - 60_000);
+  await Promise.all([r.ensure(), r.ensure(), r.ensure()]);
+  assert.equal(exchanged.length, 1, "one fresh OIDC token, one exchange");
+  await r.ensure();
+  assert.equal(exchanged.length, 1, "the refreshed tokens are good for another hour");
+});
+
+test("refresher: a failed refresh keeps the current tokens and retries a minute later", async () => {
+  const { r, exchanged, logs, setNow } = refresherAt({ fail: true });
+  const seen = [];
+  r.onRefresh((tok) => seen.push(tok));
+  setNow(3600_000 - 60_000);
+  await r.ensure();
+  assert.equal(r.tokens.githubToken, "ghs_1");
+  assert.deepEqual(seen, []);
+  assert.match(logs[0], /couldn't refresh the oidc tokens, keeping the current ones: the Kane exchange refused/);
+  await r.ensure();
+  assert.equal(exchanged.length, 1, "no retry storm on every request");
+  setNow(3600_000 - 60_000 + RETRY_MS);
+  await r.ensure();
+  assert.equal(exchanged.length, 2);
+});
+
+test("pipeline: kane-cli's profile is rewritten with the refreshed token before the next kane-cli call", async () => {
+  const temp = mkdtempSync(join(tmpdir(), "runner-temp-"));
+  const env = { KANE_PIPELINE: "true", RUNNER_TEMP: temp, KANE_STATE_DIR: join(temp, "state"), KANE_LT_TOKEN: "lt_1", KANE_LT_EXPIRES_IN: "3600", KANE_CLI_CMD: "true" };
+  const { r, exchanged, setNow } = refresherAt();
+  const p = makePipeline(env, { kaneEnv: {}, refresher: r });
+  const creds = () => JSON.parse(readFileSync(join(p.homes.kane, ".testmuai", "kaneai", "profiles", "kane-app", "prod", "credentials"), "utf8"));
+  await p.ready();
+  assert.equal(creds().access_token, "lt_1");
+  await p.kane.exec(["--version"]);
+  assert.equal(exchanged.length, 0, "a fresh token isn't exchanged again");
+  setNow(3600_000 - 60_000);
+  await p.kane.exec(["--version"]);
+  assert.equal(exchanged.length, 1);
+  assert.equal(creds().access_token, "lt_2");
+  assert.ok(Math.abs(creds().expires_at - (Math.floor(Date.now() / 1000) + 3600)) <= 5, "the new token's hour");
 });

@@ -13,7 +13,7 @@ import { decide } from "./decide.mjs";
 import { buildRequest } from "./converse-request.mjs";
 import { GitHub } from "./github.mjs";
 import { converse as postConverse, basicAuth, fallbackWarning } from "./converse-client.mjs";
-import { exchangeTokens, withTokens } from "./oidc.mjs";
+import { exchangeTokens, withTokens, makeRefresher, NO_REFRESH } from "./oidc.mjs";
 import { publishViewer } from "./viewer.mjs";
 import { PipelineError } from "./kane.mjs";
 import { makePipeline, pipelineTurn, knownNames, writePending, homesOf, PIPELINE_ACTIONS, THROTTLE_MS, BUSY, PENDING, TESTS_CHECK, POLICY_CHECK } from "./pipeline.mjs";
@@ -468,8 +468,13 @@ export async function run(event, env, deps) {
     notify: notifyOnResult,
     isKane,
     isPR: review || Boolean(event.issue?.pull_request),
-    ask: (request) => {
-      if (url && auth) return converse(url, auth, request, { log });
+    ask: async (request) => {
+      if (url && auth) {
+        // a sweep can run after a long test run: use the current oidc token
+        await deps.refresher?.ensure();
+        const lt = deps.refresher?.tokens?.ltToken;
+        return converse(url, lt ? `Bearer ${lt}` : auth, request, { log });
+      }
       log("converse: fallback (no-config)");
       if (!warnedNoConfig) log(fallbackWarning("no-config"));
       warnedNoConfig = true;
@@ -623,12 +628,29 @@ async function reportStopped(ctx, pend) {
   if (failure) throw failure;
 }
 
-async function main() {
-  let env = process.env;
+/**
+ * The env, GitHub client and token refresher a phase runs with. auth: oidc trades the job's OIDC token
+ * for both tokens, and the refresher re-exchanges them before GitHub requests and kane-cli calls once
+ * they are near expiry. secrets mode never refreshes.
+ */
+export async function setup(env, { exchange = exchangeTokens, now = Date.now, log = () => {} } = {}) {
   // the always-step only stops the app; it needs no tokens
-  if (env.KANE_AUTH === "oidc" && env.KANE_PHASE !== "stop-app") env = withTokens(env, await exchangeTokens(env));
-  const github = new GitHub(env.GITHUB_TOKEN, env.GITHUB_REPOSITORY, env.GITHUB_API_URL || undefined);
-  const deps = { github, converse: postConverse, now: Date.now, log: (m) => console.log(m) };
+  if (env.KANE_AUTH !== "oidc" || env.KANE_PHASE === "stop-app") {
+    return { env, github: new GitHub(env.GITHUB_TOKEN, env.GITHUB_REPOSITORY, env.GITHUB_API_URL || undefined), refresher: NO_REFRESH };
+  }
+  const tokens = await exchange(env);
+  const refresher = makeRefresher({ env, tokens, exchange, now, log });
+  const github = new GitHub(tokens.githubToken, env.GITHUB_REPOSITORY, env.GITHUB_API_URL || undefined, { beforeRequest: () => refresher.ensure() });
+  refresher.onRefresh((t) => {
+    github.token = t.githubToken;
+  });
+  return { env: withTokens(env, tokens), github, refresher };
+}
+
+async function main() {
+  const log = (m) => console.log(m);
+  const { env, github, refresher } = await setup(process.env, { log });
+  const deps = { github, refresher, converse: postConverse, now: Date.now, log };
   if (env.KANE_PHASE === "report") return report(env, deps);
   // the always-step's safety net: stop the PR's app if a crash left it running
   if (env.KANE_PHASE === "stop-app") return stopPhase(env, deps);

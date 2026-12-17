@@ -2,6 +2,8 @@ import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { GitHub } from "../src/github.mjs";
+import { setup } from "../src/main.mjs";
+import { NO_REFRESH } from "../src/oidc.mjs";
 
 const seen = [];
 let handler = () => {};
@@ -118,4 +120,38 @@ test("createCheckRun posts a check on the head sha; updateCheckRun patches it", 
   await gh.updateCheckRun(77, { status: "completed", conclusion: "failure", output: { title: "1 failing", summary: "x" } });
   assert.deepEqual([seen[1].method, seen[1].path], ["PATCH", "/repos/o/r/check-runs/77"]);
   assert.equal(seen[1].body.conclusion, "failure");
+});
+
+test("auth oidc: after a refresh every GitHub request carries the new App token", async () => {
+  seen.length = 0;
+  handler = (req, res) => send(res, 200, { id: 1 });
+  let t = 0;
+  let n = 0;
+  const exchange = async () => ({ githubToken: `ghs_${++n}`, ltToken: `lt_${n}`, ltExpiresIn: 3600, githubExpiresAt: null, botLogin: "kane[bot]" });
+  const s = await setup({ KANE_AUTH: "oidc", KANE_PHASE: "run", GITHUB_TOKEN: "workflow-token", GITHUB_REPOSITORY: "o/r", GITHUB_API_URL: api }, { exchange, now: () => t });
+  assert.equal(s.env.GITHUB_TOKEN, "ghs_1");
+  await s.github.getPull(1);
+  t = 3600_000 - 60_000;
+  await s.github.getPull(1);
+  await s.github.createComment(1, "x");
+  assert.deepEqual(seen.map((r) => r.headers.authorization), ["Bearer ghs_1", "Bearer ghs_2", "Bearer ghs_2"]);
+  assert.equal(n, 2);
+});
+
+test("auth secrets (and the stop-app step): no exchange, no refresh, the workflow token throughout", async (t) => {
+  for (const env of [{ GITHUB_TOKEN: "workflow-token" }, { KANE_AUTH: "oidc", KANE_PHASE: "stop-app", GITHUB_TOKEN: "workflow-token" }]) {
+    await t.test(JSON.stringify(env), async () => {
+      seen.length = 0;
+      handler = (req, res) => send(res, 200, { id: 1 });
+      let now = 0;
+      const exchange = async () => assert.fail("secrets mode never exchanges");
+      const s = await setup({ ...env, GITHUB_REPOSITORY: "o/r", GITHUB_API_URL: api }, { exchange, now: () => now });
+      assert.equal(s.refresher, NO_REFRESH);
+      await s.github.getPull(1);
+      now = 10 * 3600_000;
+      await s.refresher.ensure();
+      await s.github.getPull(1);
+      assert.deepEqual(seen.map((r) => r.headers.authorization), ["Bearer workflow-token", "Bearer workflow-token"]);
+    });
+  }
 });

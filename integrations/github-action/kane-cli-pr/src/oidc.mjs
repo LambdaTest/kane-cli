@@ -38,8 +38,68 @@ export async function exchangeTokens(env, { fetchImpl = fetch, mask = (v) => con
   if (!githubToken || !ltToken) throw new Error("the Kane exchange answered without the tokens.");
   mask(githubToken);
   mask(ltToken);
-  return { githubToken, ltToken, ltExpiresIn: Number(body.lt_token_expires_in) || 3600, botLogin: body.bot_login || null };
+  const githubExpiresAt = Date.parse(body.github_token_expires_at ?? "");
+  return {
+    githubToken,
+    ltToken,
+    ltExpiresIn: Number(body.lt_token_expires_in) || 3600,
+    githubExpiresAt: Number.isFinite(githubExpiresAt) ? githubExpiresAt : null,
+    botLogin: body.bot_login || null,
+  };
 }
+
+/** Refresh when less than this is left on either token. */
+export const REFRESH_MARGIN_MS = 5 * 60 * 1000;
+/** After a failed refresh, wait this long before the next try. */
+export const RETRY_MS = 60 * 1000;
+
+/** When the first of the two tokens expires (ms): the TestMu token, or the App token if it ends sooner. */
+export function expiryOf(t, now) {
+  const lt = now + Number(t.ltExpiresIn) * 1000;
+  return t.githubExpiresAt != null ? Math.min(lt, t.githubExpiresAt) : lt;
+}
+
+/**
+ * Keeps the oidc tokens fresh for a long job: ensure() re-exchanges (with a new OIDC token, the exchange
+ * refuses a reused one) when less than REFRESH_MARGIN_MS is left, then tells each onRefresh listener.
+ * A failed refresh is logged and the current tokens stay; they may still be valid for a few minutes.
+ */
+export function makeRefresher({ env, tokens, exchange = exchangeTokens, now = Date.now, log = () => {} }) {
+  let current = tokens;
+  let expiresAt = expiryOf(tokens, now());
+  let retryAt = 0;
+  let inflight = null;
+  const listeners = [];
+  const refresh = async () => {
+    try {
+      const t = await exchange(env);
+      current = t;
+      expiresAt = expiryOf(t, now());
+      for (const fn of listeners) fn(t);
+      log("kane: refreshed the oidc tokens");
+    } catch (e) {
+      retryAt = now() + RETRY_MS;
+      log(`kane: couldn't refresh the oidc tokens, keeping the current ones: ${e.message}`);
+    } finally {
+      inflight = null;
+    }
+  };
+  return {
+    get tokens() {
+      return current;
+    },
+    onRefresh(fn) {
+      listeners.push(fn);
+    },
+    async ensure() {
+      if (expiresAt - now() >= REFRESH_MARGIN_MS || now() < retryAt) return;
+      await (inflight ??= refresh());
+    },
+  };
+}
+
+/** secrets mode: nothing expires during the job. */
+export const NO_REFRESH = Object.freeze({ tokens: null, onRefresh() {}, async ensure() {} });
 
 /**
  * The env the phases run with in oidc mode: the App token for GitHub, the TestMu token for kane. Replies are

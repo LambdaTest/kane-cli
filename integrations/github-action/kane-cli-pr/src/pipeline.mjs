@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { basename, dirname, join, resolve, sep } from "node:path";
 import { splitCommand } from "./argv.mjs";
 import { kaneRunner, login, PipelineError } from "./kane.mjs";
-import { writeTokenProfile } from "./oidc.mjs";
+import { writeTokenProfile, NO_REFRESH } from "./oidc.mjs";
 import { runImpact, splitByBase, headline, prDiff } from "./impact.mjs";
 import { runTestrun, testrunArgs, supportsPolicy, progressLines } from "./testrun.mjs";
 import { startApp } from "./app.mjs";
@@ -83,8 +83,21 @@ export function makePipeline(env, deps = {}) {
       throw new PipelineError(`kane can't run kane-cli: ${e.message}.`);
     }
     mkdirSync(homes.kane, { recursive: true, mode: 0o700 });
-    return (kane = kaneRunner({ cmd, env: { ...childEnv(deps.kaneEnv ?? process.env), HOME: homes.kane } }));
+    kane = kaneRunner({ cmd, env: { ...childEnv(deps.kaneEnv ?? process.env), HOME: homes.kane } });
+    // a long job's oidc tokens are refreshed before each kane-cli call
+    const exec = kane.exec;
+    kane.exec = async (...args) => {
+      await refresher.ensure();
+      return exec(...args);
+    };
+    return kane;
   };
+  const refresher = deps.refresher ?? NO_REFRESH;
+  const writeProfile = () => {
+    const t = refresher.tokens;
+    writeTokenProfile(homes.kane, { token: t?.ltToken ?? env.KANE_LT_TOKEN, expiresIn: t?.ltExpiresIn ?? (env.KANE_LT_EXPIRES_IN || 3600), env: env.KANE_ENV || "prod" });
+  };
+  if (env.KANE_LT_TOKEN) refresher.onRefresh(writeProfile);
   const p = {
     workspace,
     cwd,
@@ -103,8 +116,7 @@ export function makePipeline(env, deps = {}) {
     },
     ready: memo(async () => {
       if (!env.KANE_LT_TOKEN) return login(kaneOf(), { username: env.LT_USERNAME, accessKey: env.LT_ACCESS_KEY, env: env.KANE_ENV || "prod" });
-      kaneOf();
-      writeTokenProfile(homes.kane, { token: env.KANE_LT_TOKEN, expiresIn: env.KANE_LT_EXPIRES_IN || 3600, env: env.KANE_ENV || "prod" });
+      writeProfile();
     }),
     policySupported: memo(() => supportsPolicy(kaneOf(), cwd)),
     headTested: memo(async () => {

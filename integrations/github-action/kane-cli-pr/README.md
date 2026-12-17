@@ -41,6 +41,36 @@ kane-cli · ran on e9e1bf7 in 2 m 05 s · run log · next: @kane-cli rerun the f
 
 With the Kane GitHub App installed, set the repository up from the TestMu integrations page instead: the App opens a PR with the three files below and a workflow that uses `auth: oidc`, so the repository needs no secrets. Each kane step then trades the job's GitHub OIDC token (`permissions: id-token: write`) at the Kane exchange for a Kane App token scoped to this repository and a TestMu token that lasts an hour. Replies and checks come from the Kane App.
 
+With `auth: oidc` the workflow differs from [examples/kane.yml](examples/kane.yml) in its permissions and in `auth: oidc` on both kane steps. Both steps need it, because each one exchanges its own tokens:
+
+```yaml
+permissions:
+  contents: read
+  id-token: write
+
+# ...
+      - name: kane-cli
+        id: kane
+        uses: LambdaTest/kane-cli/integrations/github-action/kane-cli-pr@main
+        with:
+          phase: run
+          auth: oidc
+          # exchange-url is optional; empty uses the exchange for kane-env
+          pr-path: pr
+
+# ... the two upload steps, unchanged
+
+      - name: kane-cli report
+        if: always()
+        uses: LambdaTest/kane-cli/integrations/github-action/kane-cli-pr@main
+        with:
+          phase: report
+          auth: oidc
+          artifact-id: ${{ steps.evidence.outputs.artifact-id }}
+```
+
+The Kane App token does the GitHub writes, so the workflow token only needs `contents: read`. With `auth: oidc` the bot login comes from the exchange (the `bot-login` input is ignored). Both tokens last about an hour, and a long run exchanges new ones before they expire.
+
 Without the App:
 Add `LT_USERNAME` and `LT_ACCESS_KEY` as repository secrets (TestMu dashboard, Settings > Keys). The action signs kane-cli in with `kane-cli login --username … --access-key …` in a per-job home directory and removes that login when the job ends.
 
