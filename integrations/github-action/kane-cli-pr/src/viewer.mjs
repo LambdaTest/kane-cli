@@ -8,6 +8,11 @@ import { EVIDENCE_VIEWER } from "./final.mjs";
 export const MAX_VIEWER_BYTES = 9.5 * 1024 * 1024;
 export const VIEWER_ARTIFACT = "kane-evidence-viewer";
 
+/** One artifact per workflow run: kane-evidence-viewer-<run id>-<attempt>. */
+export function viewerArtifactName({ runId, attempt } = {}) {
+  return /^\d+$/.test(String(runId ?? "")) ? `${VIEWER_ARTIFACT}-${runId}-${/^\d+$/.test(String(attempt ?? "")) ? attempt : 1}` : VIEWER_ARTIFACT;
+}
+
 // The artifact runs the page in a sandboxed srcdoc frame with a null origin: storage throws, blob:
 // URLs don't load and history calls throw. Each gets a working stand-in before the viewer starts.
 const SHIM = `(()=>{
@@ -29,7 +34,7 @@ URL.revokeObjectURL=()=>{};
 const loader = (name) => `(()=>{
 const bin=atob(document.getElementById("kane-pack").textContent.trim()),u=new Uint8Array(bin.length);
 for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);
-const file=new File([u],${JSON.stringify(name)},{type:"application/zip"});
+const file=new File([u],${inlineSafe(JSON.stringify(name))},{type:"application/zip"});
 let tries=0;const t=setInterval(()=>{
 const input=document.querySelector('input[type="file"]');
 if(!input&&tries++<150)return;clearInterval(t);if(!input)return;
@@ -40,7 +45,13 @@ input.dispatchEvent(new Event("change",{bubbles:true}));
 
 const SCRIPT = /<script defer="defer" src="([^"]+)"><\/script>/g;
 const STYLE = /<link href="([^"]+\.css)" rel="stylesheet">/g;
-const inlineSafe = (text) => text.replace(/<\/(script|style)/gi, "<\\/$1");
+// A closing tag or a comment opener inside inlined code would end or change the element around it.
+const inlineSafe = (text) => text.replace(/<\/(script|style)/gi, "<\\/$1").replace(/<!--/g, "<\\!--");
+const assetOf = (assets, href) => {
+  const text = assets.get(href);
+  if (typeof text !== "string") throw new Error(`the evidence viewer's ${href} wasn't fetched`);
+  return inlineSafe(text);
+};
 
 /** The viewer's index page, scripts and stylesheets from its site: {index, assets: Map(href → text)}. */
 export async function fetchViewer({ base = EVIDENCE_VIEWER, fetchImpl = fetch } = {}) {
@@ -59,13 +70,15 @@ export async function fetchViewer({ base = EVIDENCE_VIEWER, fetchImpl = fetch } 
 
 /** One self-contained page: an outer page with no script and the viewer plus pack in a srcdoc frame. */
 export function viewerPage({ index, assets }, pack, packName) {
-  const scripts = [...index.matchAll(SCRIPT)].map((m) => `<script>${inlineSafe(assets.get(m[1]))}</script>`).join("");
+  const scripts = [...index.matchAll(SCRIPT)].map((m) => `<script>${assetOf(assets, m[1])}</script>`).join("");
   const inner = index
     .replace(/<link[^>]+rel="(icon|apple-touch-icon|manifest)"[^>]*>/g, "")
     .replace(SCRIPT, "")
-    .replace(STYLE, (_, href) => `<style>${inlineSafe(assets.get(href))}</style>`)
+    .replace(STYLE, (_, href) => `<style>${assetOf(assets, href)}</style>`)
     .replace("<head>", () => `<head><script>${SHIM}</script>`)
     .replace("</body>", () => `<script type="text/plain" id="kane-pack">${pack.toString("base64")}</script>${scripts}<script>${loader(packName)}</script></body>`);
+  // the frame can't load anything from the viewer's site: a stylesheet left as a link would be missing
+  if (/<link\b[^>]*\brel=["']?stylesheet/i.test(inner)) throw new Error("the evidence viewer page has a stylesheet that wasn't inlined");
   const attr = inner.replace(/&/g, "&amp;").replace(/"/g, "&quot;");
   return `<!doctype html><html><head><meta charset="utf-8"><title>Kane CLI evidence</title><style>html,body{margin:0;height:100%}iframe{display:block;width:100%;height:100vh;min-height:900px;border:0}</style></head><body><iframe title="Kane CLI evidence" srcdoc="${attr}"></iframe></body></html>`;
 }
@@ -74,15 +87,17 @@ export function viewerPage({ index, assets }, pack, packName) {
  * Publishes the pack as the PR's evidence viewer artifact and returns its page URL, or null when the
  * page would be too big. Any failure throws; the caller keeps the result without the viewer link.
  */
-export async function publishViewer({ github, number, headSha, packPath, server = "https://github.com", fetchViewerImpl = fetchViewer, log = () => {} }) {
+export async function publishViewer({ github, number, headSha, packPath, runId, runAttempt, server = "https://github.com", fetchViewerImpl = fetchViewer, log = () => {} }) {
   const page = viewerPage(await fetchViewerImpl(), readFileSync(packPath), basename(packPath));
-  const bytes = Buffer.byteLength(page);
+  const body = { type: "embedded_html", body: page, ...(/^[0-9a-f]{40}([0-9a-f]{24})?$/.test(headSha ?? "") ? { commit_oid: headSha } : {}) };
+  // the limit is on the request GitHub receives: the page JSON-escaped inside the body
+  const bytes = Buffer.byteLength(JSON.stringify(body));
   if (bytes > MAX_VIEWER_BYTES) {
     log(`kane: #${number} evidence viewer skipped: ${(bytes / 1048576).toFixed(1)} MB is over the artifact limit`);
     return null;
   }
-  const body = { type: "embedded_html", body: page, ...(/^[0-9a-f]{40}([0-9a-f]{24})?$/.test(headSha ?? "") ? { commit_oid: headSha } : {}) };
-  const { data } = await github.request("PUT", `/repos/${github.repo}/pulls/${number}/artifacts/${VIEWER_ARTIFACT}`, { body });
+  const name = viewerArtifactName({ runId, attempt: runAttempt });
+  const { data } = await github.request("PUT", `/repos/${github.repo}/pulls/${number}/artifacts/${name}`, { body });
   if (data?.number == null) throw new Error("GitHub returned no artifact number");
   return `${server.replace(/\/$/, "")}/${github.repo}/pull/${number}/artifacts/${data.number}`;
 }

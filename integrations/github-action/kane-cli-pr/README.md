@@ -145,7 +145,7 @@ Who may ask and who may run is set by `access` in `.github/kane-cli.yml`. Anyone
 
 ## Evidence viewer artifact
 
-The report step also publishes the evidence pack to the pull request's Artifacts tab (a GitHub preview feature): the Evidence Viewer from evidence.lambdatest.com, fetched when the job runs, with the pack built in, so reviewers open it without downloading anything. It is skipped when the page would be over 9.5 MB, and a failure there never blocks the result comment. The comment links it next to the evidence pack.
+The report step also publishes the evidence pack to the pull request's Artifacts tab (a GitHub preview feature): the Evidence Viewer from evidence.lambdatest.com, fetched when the job runs, with the pack built in, so reviewers open it without downloading anything. It is skipped when the upload would be over 9.5 MB. The result comment is posted first and gains a link to the viewer, next to the evidence pack, once it is published; if publishing fails the comment stays as it is. Each workflow run publishes its own viewer, named `kane-evidence-viewer-<run id>-<attempt>`.
 
 ## Checks
 

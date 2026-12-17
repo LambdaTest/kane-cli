@@ -562,33 +562,46 @@ export async function report(env, deps) {
   // the name kane.yml gives the upload: kane-evidence-<run id>-<attempt>
   const artifactName = env.KANE_ARTIFACT_NAME || (env.GITHUB_RUN_ID ? `kane-evidence-${env.GITHUB_RUN_ID}-${env.GITHUB_RUN_ATTEMPT || 1}` : null);
   const evidence = { path: pend.evidencePath, repo: env.GITHUB_REPOSITORY ?? "", artifactId: env.KANE_ARTIFACT_ID || null, artifactName, viewerUrl: null };
-  if (pend.evidencePath && existsSync(pend.evidencePath)) {
-    try {
-      evidence.viewerUrl = await (deps.publishViewer ?? publishViewer)({ github, number: pend.number, headSha: pend.headTested ?? pend.head, packPath: pend.evidencePath, server: env.GITHUB_SERVER_URL, log });
-    } catch (e) {
-      log(`kane: #${pend.number} evidence viewer not published: ${e.message}`);
-    }
-  }
   const repo = env.GITHUB_REPOSITORY ?? "";
   const runUrl = env.GITHUB_RUN_ID ? `${env.GITHUB_SERVER_URL || "https://github.com"}/${repo}/actions/runs/${env.GITHUB_RUN_ID}` : repo ? `https://github.com/${repo}/actions` : null;
-  const md = renderRunReport({
-    rows: pend.rows, results: pend.results, ran: true, mention: pend.mention, evidence, policy: pend.policy, verdict: pend.verdict,
-    policyDoc: pend.policyDoc, runError: pend.runError, files: pend.files ?? [], fileless: pend.fileless ?? 0, sha: pend.headTested ?? pend.head,
-    durationS: pend.durationS, runUrl, repo, defaultBranch: pend.defaultBranch || "main", runId: env.GITHUB_RUN_ID || null,
-  });
+  const render = () =>
+    renderRunReport({
+      rows: pend.rows, results: pend.results, ran: true, mention: pend.mention, evidence, policy: pend.policy, verdict: pend.verdict,
+      policyDoc: pend.policyDoc, runError: pend.runError, files: pend.files ?? [], fileless: pend.fileless ?? 0, sha: pend.headTested ?? pend.head,
+      durationS: pend.durationS, runUrl, repo, defaultBranch: pend.defaultBranch || "main", runId: env.GITHUB_RUN_ID || null,
+    });
+  let md = render();
   const members = new Map((pend.results ?? []).map((r) => [r.test, { status: r.verdict }]));
   const title = String(pend.picture ?? "").replace(/^for \S+ · /, "");
 
   let failure = null;
+  let posted = null;
+  let bodyOf = null;
   try {
     const found = readState(await github.listComments(pend.number), pend.botLogin);
     const state = finalState(found?.state ?? emptyState(pend.head), pend);
     const working = pend.workingId ? { id: pend.workingId } : null;
-    await postResult(ctx, working, resultBody(ctx, pend.asker, { latest: { asked: pend.asked, reply: pend.reply }, picture: pend.picture, state, fallback: pend.fallback, report: md }));
+    bodyOf = (report) => resultBody(ctx, pend.asker, { latest: { asked: pend.asked, reply: pend.reply }, picture: pend.picture, state, fallback: pend.fallback, report });
+    posted = await postResult(ctx, working, bodyOf(md));
     await github.addReaction(pend.kind, pend.commentId, pend.runError ? "confused" : "rocket");
     if (pend.eyes != null) await github.deleteReaction(pend.kind, pend.commentId, pend.eyes).catch(() => {});
   } catch (e) {
     failure = e;
+  }
+  // the result is already posted: the viewer link is added by an edit, and a failure leaves the comment as it is
+  if (posted?.id != null && pend.evidencePath && existsSync(pend.evidencePath)) {
+    try {
+      evidence.viewerUrl = await (deps.publishViewer ?? publishViewer)({
+        github, number: pend.number, headSha: pend.headTested ?? pend.head, packPath: pend.evidencePath,
+        runId: env.GITHUB_RUN_ID, runAttempt: env.GITHUB_RUN_ATTEMPT, server: env.GITHUB_SERVER_URL, log,
+      });
+      if (evidence.viewerUrl) {
+        md = render();
+        await github.updateComment(posted.id, bodyOf(md));
+      }
+    } catch (e) {
+      log(`kane: #${pend.number} evidence viewer not published: ${e.message}`);
+    }
   }
   // the checks are completed even when the comment couldn't be posted
   if (pend.checkId) {
