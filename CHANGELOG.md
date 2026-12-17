@@ -7,6 +7,38 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.10.20] - 2026-12-17
+
+### Email testing with Test Inbox
+- **Tests can use a real email address** — write `{{inbox.signup}}` in a step and kane-cli resolves it to a live session address. No unresolved-variable warning, and the address becomes a run variable other steps can reuse.
+- **The agent can make its own inbox** — steps can call `list_inboxes` and `create_inbox`, and an address the agent picks mid-run is available to every step after it. Reusing an inbox gives the run a fresh address, and the name check runs while authoring.
+- **Phones get Test Inbox too** — phone sessions can create and read inboxes, and a phone step typing `{{inbox.x}}` reaches the executor correctly. A retried phone step types its own address instead of the failed attempt's.
+- **Email reads are bounded and predictable** — a read waits at most 60 seconds, polls for the newest messages, and the email tool tells the agent to open the message before reading it.
+- **Opt-in** — Test Inbox sits behind a config switch, is never enabled for explore runs, and the session's inbox is released when the session ends.
+- **Clearer failures** — a network error on an inbox call now surfaces as an `InboxError` instead of crashing the run, and an email rule with no sender and no subject is asked about again rather than silently accepted.
+
+### Replaying email steps
+- **Email reads replay deterministically** — the recorded rule is reused on replay, email elements carry stable test ids so no healing is needed, and a phone tape replays its email read on the email browser.
+- **Replay only claims an email once the read passes** — no more runs that look successful on an email step that never actually matched.
+- **Replay fails clearly on email steps it can't handle** — including `vision_query` reads, instead of failing in a confusing way.
+- **Fixed inboxes behave sensibly** — a fixed inbox is accepted on replay and refused while authoring, and replay outputs no longer leak a Test Inbox address.
+- **The email page uses the right browser** — device runs launch the Chrome on the local machine for the email page, and only when that executable actually exists.
+
+### Android live view in frame sessions
+- **Android keeps its live view inside frame sessions** — the scrcpy v3 stream keeps the device visible instead of going dark.
+- **Frame screenshots explain themselves** — screenshots accept `1`, require an explicit target, and tell you why Android live view is off when it is.
+- **Rollout is controlled** — a frame-stream flag gates the new behavior, so Android live view can be switched off independently.
+
+### Better evidence when a run fails
+- **A failed `@executor` step leaves a trail** — you get a `failure.yaml` plus a root-cause analysis instead of just a stack trace.
+- **Every `@if` / `@while` check is recorded** — the evidence now shows which conditions were evaluated and what they resolved to.
+- **Failed runs are marked failed** — the evidence result is sealed as a failure rather than reporting an ambiguous outcome.
+- **Fewer flaky replay screenshots** — the pre-step replay screenshot is retried when it times out.
+
+### Database steps you can inspect
+- **DB query steps record where they ran** — the step now captures which database it executed against.
+- **Results are attached to the run** — the query result shows up in the uploaded blob, and mobile DB query steps record their result as JSON.
+
 ## [0.10.19] - 2026-12-15
 
 ### Start without an account
