@@ -13,6 +13,7 @@ import { decide } from "./decide.mjs";
 import { buildRequest } from "./converse-request.mjs";
 import { GitHub } from "./github.mjs";
 import { converse as postConverse, basicAuth, fallbackWarning } from "./converse-client.mjs";
+import { exchangeTokens, withTokens } from "./oidc.mjs";
 import { PipelineError } from "./kane.mjs";
 import { makePipeline, pipelineTurn, knownNames, writePending, homesOf, PIPELINE_ACTIONS, THROTTLE_MS, BUSY, PENDING, TESTS_CHECK, POLICY_CHECK } from "./pipeline.mjs";
 import { policyLine } from "./report.mjs";
@@ -446,7 +447,8 @@ export async function run(event, env, deps) {
   if (number == null) return;
   const mention = /^@[A-Za-z0-9_-]+$/.test(env.KANE_MENTION ?? "") ? env.KANE_MENTION : DEFAULT_MENTION;
   const url = env.KANE_CONVERSE_URL;
-  const auth = env.LT_USERNAME && env.LT_ACCESS_KEY ? basicAuth(env.LT_USERNAME, env.LT_ACCESS_KEY) : null;
+  let auth = env.LT_USERNAME && env.LT_ACCESS_KEY ? basicAuth(env.LT_USERNAME, env.LT_ACCESS_KEY) : null;
+  if (env.KANE_LT_TOKEN) auth = `Bearer ${env.KANE_LT_TOKEN}`;
 
   let warnedNoConfig = false;
   const ctx = {
@@ -614,7 +616,9 @@ async function reportStopped(ctx, pend) {
 }
 
 async function main() {
-  const env = process.env;
+  let env = process.env;
+  // the always-step only stops the app; it needs no tokens
+  if (env.KANE_AUTH === "oidc" && env.KANE_PHASE !== "stop-app") env = withTokens(env, await exchangeTokens(env));
   const github = new GitHub(env.GITHUB_TOKEN, env.GITHUB_REPOSITORY, env.GITHUB_API_URL || undefined);
   const deps = { github, converse: postConverse, now: Date.now, log: (m) => console.log(m) };
   if (env.KANE_PHASE === "report") return report(env, deps);

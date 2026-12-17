@@ -37,8 +37,11 @@ kane-cli · ran on e9e1bf7 in 2 m 05 s · run log · next: @kane-cli rerun the f
 
 ## Setup
 
-### 1. Secrets
+### 1. Secrets, or the Kane GitHub App
 
+With the Kane GitHub App installed, set the repository up from the TestMu integrations page instead: the App opens a PR with the three files below and a workflow that uses `auth: oidc`, so the repository needs no secrets. Each kane step then trades the job's GitHub OIDC token (`permissions: id-token: write`) at the Kane exchange for a Kane App token scoped to this repository and a TestMu token that lasts an hour. Replies and checks come from the Kane App.
+
+Without the App:
 Add `LT_USERNAME` and `LT_ACCESS_KEY` as repository secrets (TestMu dashboard, Settings > Keys). The action signs kane-cli in with `kane-cli login --username … --access-key …` in a per-job home directory and removes that login when the job ends.
 
 ### 2. Tests in a linked folder
@@ -84,8 +87,10 @@ Who may ask and who may run is set by `access` in `.github/kane-cli.yml`. Anyone
 
 | Input | Required | Default | Description |
 |---|---|---|---|
-| `username` | yes | | TestMu username (`secrets.LT_USERNAME`) |
-| `access-key` | yes | | TestMu access key (`secrets.LT_ACCESS_KEY`) |
+| `auth` | no | `secrets` | `secrets`: sign in with `username` and `access-key`. `oidc`: no secrets, see Setup step 1 |
+| `exchange-url` | with `oidc` | | The Kane exchange; the App's setup PR writes it |
+| `username` | with `secrets` | | TestMu username (`secrets.LT_USERNAME`) |
+| `access-key` | with `secrets` | | TestMu access key (`secrets.LT_ACCESS_KEY`) |
 | `phase` | no | `run` | `run` answers the comment, checks impact and runs tests. `report` posts a run's result and completes the checks; call it after uploading the evidence pack so the result can link to it |
 | `github-token` | no | `github.token` | Token for reading the PR and writing comments, reactions and checks |
 | `kane-cli-version` | no | `latest` | Version of `@testmuai/kane-cli` to install. Ignored when `kane-cli` is set |

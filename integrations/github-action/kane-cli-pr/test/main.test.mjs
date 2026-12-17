@@ -753,3 +753,12 @@ test("a listed association never costs a permission lookup; write+ lifts ask-onl
   await run(issueEvent(c2), ENV, s2.deps);
   assert.deepEqual(s2.requests[0].request.author.may, ["ask", "run"]);
 });
+
+test("auth oidc: the converse call carries the TestMu token as Bearer, not the access key", async () => {
+  const c = human("@kane-cli how does this PR affect checkout?");
+  const { requests, deps } = setup({ comments: [c] });
+  const env = { GITHUB_EVENT_NAME: "issue_comment", KANE_CONVERSE_URL: ENV.KANE_CONVERSE_URL, KANE_LT_TOKEN: "lt-short-token" };
+  await run(issueEvent(c), env, deps);
+  assert.equal(requests.length, 1);
+  assert.equal(requests[0].auth, "Bearer lt-short-token");
+});

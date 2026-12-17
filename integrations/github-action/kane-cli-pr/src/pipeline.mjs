@@ -7,6 +7,7 @@ import { tmpdir } from "node:os";
 import { basename, dirname, join, resolve, sep } from "node:path";
 import { splitCommand } from "./argv.mjs";
 import { kaneRunner, login, PipelineError } from "./kane.mjs";
+import { writeTokenProfile } from "./oidc.mjs";
 import { runImpact, splitByBase, headline, prDiff } from "./impact.mjs";
 import { runTestrun, testrunArgs, supportsPolicy, progressLines } from "./testrun.mjs";
 import { startApp } from "./app.mjs";
@@ -34,7 +35,7 @@ const git = (cwd, ...args) => new Promise((res, rej) => execFile("git", args, { 
 const stem = (p) => basename(String(p ?? "")).replace(/_test\.md$/, "");
 
 /** Names never passed to kane-cli or the PR's app (which runs the PR's own code). */
-const SECRET = /^(GITHUB_TOKEN|GH_TOKEN|LT_USERNAME|LT_ACCESS_KEY|KANE_CONVERSE_URL|ACTIONS_RUNTIME_TOKEN|ACTIONS_ID_TOKEN_REQUEST_TOKEN|INPUT_.*)$/;
+const SECRET = /^(GITHUB_TOKEN|GH_TOKEN|LT_USERNAME|LT_ACCESS_KEY|KANE_LT_TOKEN|KANE_CONVERSE_URL|ACTIONS_RUNTIME_TOKEN|ACTIONS_ID_TOKEN_REQUEST_TOKEN|INPUT_.*)$/;
 
 /** `env` without the secrets: kane-cli signs in from login's flags, and reads no LT_* env. */
 export function childEnv(env) {
@@ -100,7 +101,11 @@ export function makePipeline(env, deps = {}) {
     get kane() {
       return kaneOf();
     },
-    ready: memo(() => login(kaneOf(), { username: env.LT_USERNAME, accessKey: env.LT_ACCESS_KEY, env: env.KANE_ENV || "prod" })),
+    ready: memo(async () => {
+      if (!env.KANE_LT_TOKEN) return login(kaneOf(), { username: env.LT_USERNAME, accessKey: env.LT_ACCESS_KEY, env: env.KANE_ENV || "prod" });
+      kaneOf();
+      writeTokenProfile(homes.kane, { token: env.KANE_LT_TOKEN, expiresIn: env.KANE_LT_EXPIRES_IN || 3600, env: env.KANE_ENV || "prod" });
+    }),
     policySupported: memo(() => supportsPolicy(kaneOf(), cwd)),
     headTested: memo(async () => {
       if (!existsSync(cwd)) throw new PipelineError(`kane found no PR checkout at ${cwd}; the workflow checks out refs/pull/<n>/head there.`);
