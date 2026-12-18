@@ -47,6 +47,7 @@ With `auth: oidc` the workflow differs from [examples/kane.yml](examples/kane.ym
 permissions:
   contents: read
   id-token: write
+  issues: write # only to tell the PR when kane-cli can't sign in
 
 # ...
       - name: kane-cli
@@ -69,7 +70,7 @@ permissions:
           artifact-id: ${{ steps.evidence.outputs.artifact-id }}
 ```
 
-The Kane App token does the GitHub writes, so the workflow token only needs `contents: read`. With `auth: oidc` the bot login comes from the exchange (the `bot-login` input is ignored). Both tokens last about an hour, and a long run exchanges new ones before they expire.
+The Kane App token does the GitHub writes. The workflow token needs `contents: read`, plus `issues: write` for one case: when the exchange refuses a step's sign-in, kane-cli posts the reason on the PR with the workflow token, since there is no App token to post with. A network error, a 429 or a 5xx from the exchange is retried once first. With `auth: oidc` the bot login comes from the exchange (the `bot-login` input is ignored). Both tokens last about an hour, and a long run exchanges new ones before they expire.
 
 Without the App:
 Add `LT_USERNAME` and `LT_ACCESS_KEY` as repository secrets (TestMu dashboard, Settings > Keys). The action signs kane-cli in with `kane-cli login --username … --access-key …` in a per-job home directory and removes that login when the job ends.

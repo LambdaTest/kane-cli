@@ -5,17 +5,53 @@ import { join } from "node:path";
 export const OIDC_AUDIENCE = "kane-cli";
 const PROFILE = "kane-app";
 
+/** The longest Retry-After the one retry honours, and the wait when the exchange gives none. */
+export const MAX_RETRY_WAIT_MS = 10_000;
+export const DEFAULT_RETRY_WAIT_MS = 2_000;
+
+/** A failed exchange: `status` is the HTTP status (null for a network error), `reason` the exchange's own message. */
+export class ExchangeError extends Error {
+  constructor(message, { status = null, reason = null, retryAfterMs = null } = {}) {
+    super(message);
+    this.status = status;
+    this.reason = reason;
+    this.retryAfterMs = retryAfterMs;
+  }
+
+  get retryable() {
+    return this.status == null || this.status === 429 || this.status >= 500;
+  }
+}
+
+function retryAfterMs(res, now) {
+  const v = res.headers?.get?.("retry-after");
+  if (!v) return null;
+  const ms = /^\d+$/.test(v.trim()) ? Number(v) * 1000 : Date.parse(v) - now();
+  return Number.isFinite(ms) ? Math.max(0, ms) : null;
+}
+
 /**
  * auth: oidc. Trades the job's GitHub OIDC token at the Kane exchange for a Kane App token
  * (this repository only) and a short-lived TestMu token. Needs `permissions: id-token: write`.
- * Both tokens are masked before anything else can print them.
+ * Both tokens are masked before anything else can print them. A network error, 429 or 5xx is
+ * retried once, with a fresh OIDC token because the exchange refuses a reused one.
  */
-export async function exchangeTokens(env, { fetchImpl = fetch, mask = (v) => console.log(`::add-mask::${v}`) } = {}) {
+export async function exchangeTokens(env, { fetchImpl = fetch, mask = (v) => console.log(`::add-mask::${v}`), sleep = (ms) => new Promise((r) => setTimeout(r, ms)), now = Date.now } = {}) {
   const url = env.KANE_EXCHANGE_URL;
   if (!url) throw new Error("auth is oidc but the exchange-url input is empty.");
   if (!env.ACTIONS_ID_TOKEN_REQUEST_URL || !env.ACTIONS_ID_TOKEN_REQUEST_TOKEN) {
     throw new Error("auth is oidc but the job can't request an OIDC token: add `id-token: write` to the workflow's permissions.");
   }
+  try {
+    return await exchangeOnce(env, url, { fetchImpl, mask, now });
+  } catch (e) {
+    if (!(e instanceof ExchangeError) || !e.retryable) throw e;
+    await sleep(Math.min(e.retryAfterMs ?? DEFAULT_RETRY_WAIT_MS, MAX_RETRY_WAIT_MS));
+    return exchangeOnce(env, url, { fetchImpl, mask, now });
+  }
+}
+
+async function exchangeOnce(env, url, { fetchImpl, mask, now }) {
   const idUrl = new URL(env.ACTIONS_ID_TOKEN_REQUEST_URL);
   idUrl.searchParams.set("audience", OIDC_AUDIENCE);
   const idRes = await fetchImpl(idUrl, { headers: { Authorization: `bearer ${env.ACTIONS_ID_TOKEN_REQUEST_TOKEN}` } });
@@ -24,14 +60,19 @@ export async function exchangeTokens(env, { fetchImpl = fetch, mask = (v) => con
   if (!oidc) throw new Error("GitHub returned no OIDC token.");
   mask(oidc);
 
-  const res = await fetchImpl(url, { method: "POST", headers: { Authorization: `Bearer ${oidc}`, Accept: "application/json" } });
+  let res;
+  try {
+    res = await fetchImpl(url, { method: "POST", headers: { Authorization: `Bearer ${oidc}`, Accept: "application/json" } });
+  } catch (e) {
+    throw new ExchangeError(`couldn't reach the Kane exchange (${e?.cause?.code ?? e?.message ?? "network error"}).`);
+  }
   let body = {};
   try {
     body = await res.json();
   } catch {}
   if (!res.ok) {
-    const reason = typeof body?.error === "string" ? body.error : body?.message;
-    throw new Error(`the Kane exchange refused this run (${res.status}${reason ? `: ${reason}` : ""}).`);
+    const reason = typeof body?.error === "string" ? body.error : typeof body?.message === "string" ? body.message : null;
+    throw new ExchangeError(`the Kane exchange refused this run (${res.status}${reason ? `: ${reason}` : ""}).`, { status: res.status, reason, retryAfterMs: retryAfterMs(res, now) });
   }
   const githubToken = body.github_token;
   const ltToken = body.lt_token;
@@ -46,6 +87,23 @@ export async function exchangeTokens(env, { fetchImpl = fetch, mask = (v) => con
     githubExpiresAt: Number.isFinite(githubExpiresAt) ? githubExpiresAt : null,
     botLogin: body.bot_login || null,
   };
+}
+
+const TOKEN_LIKE = /\beyJ[\w-]+\.[\w-]+\.[\w-]*|\bgh[pousr]_\w+/g;
+
+/** Why sign-in failed, in plain words for the PR: the exchange's own message when it gave one, never a token. */
+export function signInProblem(e) {
+  if (!(e instanceof ExchangeError)) return e.message;
+  const { status } = e;
+  const reason = e.reason ? oneLineReason(e.reason) : null;
+  if (status == null) return "the Kane exchange couldn't be reached. Ask again in a few minutes.";
+  if (status === 429) return "the Kane exchange is rate limiting sign-ins right now (429). Ask again in a few minutes.";
+  if (status >= 500) return `the Kane exchange is unavailable right now (${status}). Ask again in a few minutes.`;
+  return reason ? `${reason.replace(/\.$/, "")} (${status}).` : `the Kane exchange refused this run (${status}).`;
+}
+
+function oneLineReason(text) {
+  return String(text).replace(TOKEN_LIKE, "[redacted]").replace(/\s+/g, " ").trim().slice(0, 300);
 }
 
 /** Refresh when less than this is left on either token. */

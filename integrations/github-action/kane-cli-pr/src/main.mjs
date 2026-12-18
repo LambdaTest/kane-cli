@@ -13,7 +13,7 @@ import { decide } from "./decide.mjs";
 import { buildRequest } from "./converse-request.mjs";
 import { GitHub } from "./github.mjs";
 import { converse as postConverse, basicAuth, fallbackWarning } from "./converse-client.mjs";
-import { exchangeTokens, withTokens, makeRefresher, NO_REFRESH } from "./oidc.mjs";
+import { exchangeTokens, withTokens, makeRefresher, signInProblem, NO_REFRESH } from "./oidc.mjs";
 import { publishViewer } from "./viewer.mjs";
 import { PipelineError } from "./kane.mjs";
 import { makePipeline, pipelineTurn, knownNames, writePending, homesOf, PIPELINE_ACTIONS, THROTTLE_MS, BUSY, PENDING, TESTS_CHECK, POLICY_CHECK } from "./pipeline.mjs";
@@ -41,6 +41,7 @@ export const FORK = "kane doesn't answer on pull requests from forks: the workfl
 const askRefusal = (ask) => `Only ${ask.join(", ")} can ask kane here.`;
 
 const isBot = (user) => user?.type === "Bot" || /\[bot\]$/.test(user?.login ?? "");
+const mentionOf = (env) => (/^@[A-Za-z0-9_-]+$/.test(env.KANE_MENTION ?? "") ? env.KANE_MENTION : DEFAULT_MENTION);
 
 /** Repo permissions that count as MEMBER when the comment's association isn't listed. */
 export const WRITE_PLUS = ["admin", "maintain", "write"];
@@ -446,7 +447,7 @@ export async function run(event, env, deps) {
   const review = env.GITHUB_EVENT_NAME === "pull_request_review_comment";
   const number = review ? event.pull_request?.number : event.issue?.number;
   if (number == null) return;
-  const mention = /^@[A-Za-z0-9_-]+$/.test(env.KANE_MENTION ?? "") ? env.KANE_MENTION : DEFAULT_MENTION;
+  const mention = mentionOf(env);
   const url = env.KANE_CONVERSE_URL;
   let auth = env.LT_USERNAME && env.LT_ACCESS_KEY ? basicAuth(env.LT_USERNAME, env.LT_ACCESS_KEY) : null;
   if (env.KANE_LT_TOKEN) auth = `Bearer ${env.KANE_LT_TOKEN}`;
@@ -651,13 +652,53 @@ export async function setup(env, { exchange = exchangeTokens, now = Date.now, lo
   if (env.KANE_AUTH !== "oidc" || env.KANE_PHASE === "stop-app") {
     return { env, github: new GitHub(env.GITHUB_TOKEN, env.GITHUB_REPOSITORY, env.GITHUB_API_URL || undefined), refresher: NO_REFRESH };
   }
-  const tokens = await exchange(env);
+  let tokens;
+  try {
+    tokens = await exchange(env);
+  } catch (e) {
+    await postSignInFailure(env, e, log);
+    throw e;
+  }
   const refresher = makeRefresher({ env, tokens, exchange, now, log });
   const github = new GitHub(tokens.githubToken, env.GITHUB_REPOSITORY, env.GITHUB_API_URL || undefined, { beforeRequest: () => refresher.ensure() });
   refresher.onRefresh((t) => {
     github.token = t.githubToken;
   });
   return { env: withTokens(env, tokens), github, refresher };
+}
+
+/**
+ * Who is waiting on this step: the run step's mention, or in the report step the run it would report.
+ * The run step leaves that only after its own sign-in worked, so one failure gets one comment.
+ */
+async function signInWaiter(env) {
+  if (env.KANE_PHASE === "report") {
+    const file = pendingFile(makePipeline({ ...env, KANE_PIPELINE: "true" }).stateDir);
+    if (!existsSync(file)) return null;
+    const pend = JSON.parse(readFileSync(file, "utf8"));
+    return { number: pend.number, asker: pend.asker };
+  }
+  const event = JSON.parse(await readFile(env.GITHUB_EVENT_PATH, "utf8"));
+  const comment = event?.comment;
+  if (!comment || isBot(comment.user) || isBot(event.sender) || extractMention(comment.body, mentionOf(env)) === null) return null;
+  const number = env.GITHUB_EVENT_NAME === "pull_request_review_comment" ? event.pull_request?.number : event.issue?.number;
+  return number == null ? null : { number, asker: comment.user?.login };
+}
+
+/** The sign-in failure, posted with the workflow's own token (the App token never came); a failed post only warns. */
+async function postSignInFailure(env, error, log) {
+  try {
+    const waiter = await signInWaiter(env);
+    if (!waiter) return;
+    const runUrl = env.GITHUB_RUN_ID ? `${env.GITHUB_SERVER_URL || "https://github.com"}/${env.GITHUB_REPOSITORY}/actions/runs/${env.GITHUB_RUN_ID}` : null;
+    const body = [
+      `${waiter.asker ? `@${waiter.asker} ` : ""}kane-cli couldn't sign in: ${signInProblem(error)}`,
+      ...(runUrl ? ["", `Details are in the [workflow run](${runUrl}).`] : []),
+    ].join("\n");
+    await new GitHub(env.GITHUB_TOKEN, env.GITHUB_REPOSITORY, env.GITHUB_API_URL || undefined).createComment(waiter.number, body);
+  } catch (e) {
+    log(`::warning::kane-cli couldn't post the sign-in failure on the PR (the workflow token needs issues: write): ${e.message}`);
+  }
 }
 
 async function main() {

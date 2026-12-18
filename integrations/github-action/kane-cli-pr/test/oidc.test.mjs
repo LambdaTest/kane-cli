@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { exchangeTokens, withTokens, writeTokenProfile, makeRefresher, expiryOf, OIDC_AUDIENCE, REFRESH_MARGIN_MS, RETRY_MS } from "../src/oidc.mjs";
+import { exchangeTokens, withTokens, writeTokenProfile, makeRefresher, expiryOf, signInProblem, ExchangeError, OIDC_AUDIENCE, REFRESH_MARGIN_MS, RETRY_MS } from "../src/oidc.mjs";
 import { makePipeline } from "../src/pipeline.mjs";
 
 const ENV = {
@@ -54,6 +54,79 @@ test("exchange: refusals and missing setup fail with a message that names the fi
       await assert.rejects(exchangeTokens(c.env, { fetchImpl: impl, mask: () => {} }), c.want);
     });
   }
+});
+
+const EXCHANGED = { github_token: "ghs_app", lt_token: "lt_tok", lt_token_expires_in: 3600 };
+
+/** A fetch whose exchange answers come from `answers` in order: {status, body?, retryAfter?} or "network". Each OIDC token is new. */
+function scriptedFetch(answers) {
+  const calls = [];
+  let ids = 0;
+  const impl = async (url, init = {}) => {
+    calls.push({ url: String(url), init });
+    if (String(url).startsWith("https://pipelines.test/")) return { ok: true, status: 200, json: async () => ({ value: `oidc-${++ids}` }) };
+    const a = answers.shift();
+    if (a === "network") throw new TypeError("fetch failed", { cause: { code: "ECONNRESET" } });
+    const headers = new Map(a.retryAfter != null ? [["retry-after", String(a.retryAfter)]] : []);
+    return { ok: a.status === 200, status: a.status, headers, json: async () => a.body ?? (a.status === 200 ? EXCHANGED : {}) };
+  };
+  const exchanges = () => calls.filter((c) => c.url === ENV.KANE_EXCHANGE_URL);
+  return { impl, exchanges };
+}
+
+test("exchange retry: a 503, 429 or network error is retried once with a fresh OIDC token", async (t) => {
+  const cases = [
+    { name: "503, no Retry-After", first: { status: 503 }, wait: 2000 },
+    { name: "429 with Retry-After: 3", first: { status: 429, retryAfter: 3 }, wait: 3000 },
+    { name: "502 with a long Retry-After is capped", first: { status: 502, retryAfter: 60 }, wait: 10_000 },
+    { name: "network error", first: "network", wait: 2000 },
+  ];
+  for (const c of cases) {
+    await t.test(c.name, async () => {
+      const { impl, exchanges } = scriptedFetch([c.first, { status: 200 }]);
+      const waits = [];
+      const tok = await exchangeTokens(ENV, { fetchImpl: impl, mask: () => {}, sleep: async (ms) => waits.push(ms) });
+      assert.equal(tok.githubToken, "ghs_app");
+      assert.deepEqual(waits, [c.wait]);
+      assert.deepEqual(exchanges().map((x) => x.init.headers.Authorization), ["Bearer oidc-1", "Bearer oidc-2"], "the retry sends a new OIDC token");
+    });
+  }
+});
+
+test("exchange retry: a 403 (or other 4xx) is not retried", async (t) => {
+  for (const status of [400, 401, 403, 404]) {
+    await t.test(String(status), async () => {
+      const { impl, exchanges } = scriptedFetch([{ status, body: { message: "no" } }, { status: 200 }]);
+      const waits = [];
+      await assert.rejects(exchangeTokens(ENV, { fetchImpl: impl, mask: () => {}, sleep: async (ms) => waits.push(ms) }), (e) => e instanceof ExchangeError && e.status === status);
+      assert.equal(exchanges().length, 1);
+      assert.deepEqual(waits, []);
+    });
+  }
+});
+
+test("exchange retry: at most one retry; the second failure is the error", async (t) => {
+  for (const [name, answers, status] of [["503 twice", [{ status: 503 }, { status: 503 }, { status: 200 }], 503], ["network then 500", ["network", { status: 500 }, { status: 200 }], 500], ["network twice", ["network", "network", { status: 200 }], null]]) {
+    await t.test(name, async () => {
+      const { impl, exchanges } = scriptedFetch(answers);
+      const waits = [];
+      await assert.rejects(exchangeTokens(ENV, { fetchImpl: impl, mask: () => {}, sleep: async (ms) => waits.push(ms) }), (e) => e instanceof ExchangeError && e.status === status);
+      assert.equal(exchanges().length, 2);
+      assert.equal(waits.length, 1);
+    });
+  }
+});
+
+test("signInProblem: plain words per status, the exchange's message for refusals, never a token", () => {
+  const ex = (status, reason = null) => new ExchangeError("x", { status, reason });
+  assert.equal(signInProblem(ex(403, "the Kane App isn't connected to a LambdaTest account for this repository.")), "the Kane App isn't connected to a LambdaTest account for this repository (403).");
+  assert.equal(signInProblem(ex(401)), "the Kane exchange refused this run (401).");
+  assert.equal(signInProblem(ex(429)), "the Kane exchange is rate limiting sign-ins right now (429). Ask again in a few minutes.");
+  assert.equal(signInProblem(ex(503, "upstream down")), "the Kane exchange is unavailable right now (503). Ask again in a few minutes.");
+  assert.equal(signInProblem(ex(null)), "the Kane exchange couldn't be reached. Ask again in a few minutes.");
+  const leaky = signInProblem(ex(403, "bad token eyJhbGciOi.eyJzdWIiOi.c2ln for\nghs_secret123"));
+  assert.equal(leaky, "bad token [redacted] for [redacted] (403).");
+  assert.match(signInProblem(new Error("auth is oidc but the job can't request an OIDC token: add `id-token: write`")), /id-token: write/);
 });
 
 test("withTokens: the App token replaces GITHUB_TOKEN; the App's login replaces the default bot-login", () => {

@@ -1,9 +1,13 @@
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { GitHub } from "../src/github.mjs";
 import { setup } from "../src/main.mjs";
-import { NO_REFRESH } from "../src/oidc.mjs";
+import { NO_REFRESH, ExchangeError } from "../src/oidc.mjs";
+import { PENDING } from "../src/pipeline.mjs";
 
 const seen = [];
 let handler = () => {};
@@ -154,4 +158,89 @@ test("auth secrets (and the stop-app step): no exchange, no refresh, the workflo
       assert.deepEqual(seen.map((r) => r.headers.authorization), ["Bearer workflow-token", "Bearer workflow-token"]);
     });
   }
+});
+
+/** The env of an oidc step whose exchange refuses, with the event (run) or pending result (report) on disk. */
+function failedSignIn({ phase = "run", event = null, pending = null } = {}) {
+  const dir = mkdtempSync(join(tmpdir(), "kane-signin-"));
+  const env = { KANE_AUTH: "oidc", KANE_PHASE: phase, GITHUB_TOKEN: "workflow-token", GITHUB_REPOSITORY: "o/r", GITHUB_API_URL: api, KANE_STATE_DIR: dir, GITHUB_RUN_ID: "42", GITHUB_EVENT_NAME: "issue_comment" };
+  if (event) {
+    env.GITHUB_EVENT_PATH = join(dir, "event.json");
+    writeFileSync(env.GITHUB_EVENT_PATH, JSON.stringify(event));
+  }
+  if (pending) writeFileSync(join(dir, PENDING), JSON.stringify(pending));
+  return env;
+}
+const ASK = { comment: { id: 5, body: "@kane-cli run the tests", user: { login: "maria", type: "User" } }, issue: { number: 7, pull_request: {} }, sender: { login: "maria", type: "User" } };
+const REFUSED = new ExchangeError("the Kane exchange refused this run (403: the Kane App isn't connected to a LambdaTest account for this repository).", { status: 403, reason: "the Kane App isn't connected to a LambdaTest account for this repository." });
+
+test("auth oidc: a refused sign-in in the run step is posted once on the PR with the workflow token, then still fails", async () => {
+  seen.length = 0;
+  handler = (req, res) => send(res, 201, { id: 1 });
+  const logs = [];
+  const exchange = async () => {
+    throw REFUSED;
+  };
+  await assert.rejects(setup(failedSignIn({ event: ASK }), { exchange, log: (m) => logs.push(m) }), (e) => e === REFUSED);
+  assert.equal(seen.length, 1);
+  assert.deepEqual([seen[0].method, seen[0].path, seen[0].headers.authorization], ["POST", "/repos/o/r/issues/7/comments", "Bearer workflow-token"]);
+  assert.equal(seen[0].body.body, "@maria kane-cli couldn't sign in: the Kane App isn't connected to a LambdaTest account for this repository (403).\n\nDetails are in the [workflow run](https://github.com/o/r/actions/runs/42).");
+  assert.doesNotMatch(seen[0].body.body, /workflow-token|ghs_|eyJ/);
+  assert.deepEqual(logs, []);
+});
+
+test("auth oidc: a 503 sign-in failure says the exchange is unavailable", async () => {
+  seen.length = 0;
+  handler = (req, res) => send(res, 201, { id: 1 });
+  const exchange = async () => {
+    throw new ExchangeError("x", { status: 503 });
+  };
+  await assert.rejects(setup(failedSignIn({ event: ASK }), { exchange }));
+  assert.match(seen[0].body.body, /kane-cli couldn't sign in: the Kane exchange is unavailable right now \(503\)\. Ask again in a few minutes\./);
+});
+
+test("auth oidc: when the failure comment can't be posted, it only warns and the step fails with the sign-in error", async () => {
+  seen.length = 0;
+  handler = (req, res) => send(res, 403, { message: "Resource not accessible by integration" });
+  const logs = [];
+  const exchange = async () => {
+    throw REFUSED;
+  };
+  await assert.rejects(setup(failedSignIn({ event: ASK }), { exchange, log: (m) => logs.push(m) }), (e) => e === REFUSED);
+  assert.equal(seen.length, 1);
+  assert.equal(logs.length, 1);
+  assert.match(logs[0], /^::warning::kane-cli couldn't post the sign-in failure on the PR .*403/);
+});
+
+test("auth oidc: no failure comment when nobody asked (no mention, a bot's comment)", async (t) => {
+  const cases = [
+    { name: "no mention", event: { ...ASK, comment: { ...ASK.comment, body: "looks good" } } },
+    { name: "bot comment", event: { ...ASK, comment: { ...ASK.comment, user: { login: "kane[bot]", type: "Bot" } }, sender: { login: "kane[bot]", type: "Bot" } } },
+  ];
+  for (const c of cases) {
+    await t.test(c.name, async () => {
+      seen.length = 0;
+      handler = (req, res) => send(res, 201, { id: 1 });
+      await assert.rejects(setup(failedSignIn({ event: c.event }), { exchange: async () => { throw REFUSED; } }), (e) => e === REFUSED);
+      assert.equal(seen.length, 0);
+    });
+  }
+});
+
+test("auth oidc: the report step posts a sign-in failure only for a run it would report", async (t) => {
+  await t.test("a pending run: posted to its PR, mentioning its asker", async () => {
+    seen.length = 0;
+    handler = (req, res) => send(res, 201, { id: 1 });
+    const env = failedSignIn({ phase: "report", pending: { number: 9, asker: "ana", phase: "done" } });
+    await assert.rejects(setup(env, { exchange: async () => { throw new ExchangeError("x", { status: 429 }); } }));
+    assert.equal(seen.length, 1);
+    assert.equal(seen[0].path, "/repos/o/r/issues/9/comments");
+    assert.match(seen[0].body.body, /^@ana kane-cli couldn't sign in: the Kane exchange is rate limiting sign-ins right now \(429\)/);
+  });
+  await t.test("no pending run (the run step failed and already posted, or ran no tests): nothing posted", async () => {
+    seen.length = 0;
+    handler = (req, res) => send(res, 201, { id: 1 });
+    await assert.rejects(setup(failedSignIn({ phase: "report" }), { exchange: async () => { throw REFUSED; } }), (e) => e === REFUSED);
+    assert.equal(seen.length, 0);
+  });
 });
