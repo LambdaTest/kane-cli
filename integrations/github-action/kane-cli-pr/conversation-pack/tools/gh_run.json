@@ -1,0 +1,52 @@
+{
+  "name": "gh_run",
+  "version": 1,
+  "summary": "Run tests against this PR's own build: the impacted ones, the ones that failed last time, or tests by id.",
+  "description": "Run tests against the PR's head. It runs after this turn ends, as a task: this call only says whether it was accepted and which tests it will run. When the run finishes, a new turn reports the results. selection=impacted: the tests the impact check found (it checks first when there is no check for this head). selection=failed: the tests that failed in the last run. selection=ids: the tests named in ids, by the id gh_tests_list gives or a project test's assurance id. A project test that is not in the checkout is pulled from the project first: name its use case in use_case (like uc-3). policy: a policy named in the repository's settings, or null for the default. Only someone allowed to run tests may ask, and one run at a time.",
+  "label": "Starting a test run",
+  "deferred": false,
+  "schema": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "selection",
+      "ids",
+      "use_case",
+      "policy"
+    ],
+    "properties": {
+      "selection": {
+        "type": "string",
+        "enum": [
+          "impacted",
+          "failed",
+          "ids"
+        ]
+      },
+      "ids": {
+        "type": [
+          "array",
+          "null"
+        ],
+        "items": {
+          "type": "string"
+        },
+        "description": "With selection=ids, the tests to run; otherwise null."
+      },
+      "use_case": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "With selection=ids: the project use case to pull tests from when some are not in the checkout; otherwise null."
+      },
+      "policy": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "A policy name from the repository's settings; null for the default."
+      }
+    }
+  }
+}

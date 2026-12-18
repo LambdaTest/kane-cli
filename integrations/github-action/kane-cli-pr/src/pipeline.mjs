@@ -35,7 +35,7 @@ const git = (cwd, ...args) => new Promise((res, rej) => execFile("git", args, { 
 const stem = (p) => basename(String(p ?? "")).replace(/_test\.md$/, "");
 
 /** Names never passed to kane-cli or the PR's app (which runs the PR's own code). */
-const SECRET = /^(GITHUB_TOKEN|GH_TOKEN|LT_USERNAME|LT_ACCESS_KEY|KANE_LT_TOKEN|KANE_CONVERSE_URL|ACTIONS_RUNTIME_TOKEN|ACTIONS_ID_TOKEN_REQUEST_TOKEN|INPUT_.*)$/;
+const SECRET = /^(GITHUB_TOKEN|GH_TOKEN|LT_USERNAME|LT_ACCESS_KEY|KANE_LT_TOKEN|KANE_CONVERSATION_URL|ACTIONS_RUNTIME_TOKEN|ACTIONS_ID_TOKEN_REQUEST_TOKEN|INPUT_.*)$/;
 
 /** `env` without the secrets: kane-cli signs in from login's flags, and reads no LT_* env. */
 export function childEnv(env) {
@@ -174,6 +174,22 @@ function resolveNames(names, prev, cwd) {
   });
 }
 
+/** A use case id as kane-cli names one (uc-3): nothing else ever reaches its argv. */
+export const USE_CASE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
+
+/**
+ * Brings a use case's tests from the linked project into the PR checkout (kane-cli context pull
+ * --use-case), so a project test that the branch doesn't carry can run on the PR's build.
+ */
+export async function pullUseCase(p, useCase) {
+  if (!USE_CASE.test(useCase)) throw new PipelineError(`kane can't pull ${JSON.stringify(String(useCase).slice(0, 64))}: that isn't a use case id.`);
+  const { code, events } = await p.kane.exec(["context", "pull", "--use-case", useCase, "--mode", "agent"], { cwd: p.cwd });
+  if (code !== 0) {
+    const e = events.find((x) => x.type === "error" || x.code);
+    throw new PipelineError(`kane couldn't pull ${useCase}'s tests from the project${e?.message ? `: ${String(e.message).slice(0, 200)}` : "."}`);
+  }
+}
+
 /** The b/ paths a unified diff changes. */
 export const filesOf = (diff) => [...new Set([...String(diff ?? "").matchAll(/^diff --git a\/.+? b\/(.+)$/gm)].map((m) => m[1]))];
 
@@ -273,6 +289,10 @@ export async function pipelineTurn(ctx, t) {
         { cwd: p.cwd, baseSha: t.pull.base?.sha },
       );
     } else {
+      if (t.pullUseCase) {
+        await t.progress([`Pulling ${t.pullUseCase}'s tests from the project…`], { force: true });
+        await pullUseCase(p, t.pullUseCase);
+      }
       rows = await splitByBase(resolveNames(tests, prev, p.cwd), { cwd: p.cwd, baseSha: t.pull.base?.sha });
     }
     const selection = rows.filter((r) => r.path);

@@ -49,13 +49,14 @@ test("the example config parses, and its policy path is one of the named policie
   assert.equal(config.heal, true);
 });
 
-test("an empty converse-url defaults to the kane controller for kane-env", () => {
+test("an empty conversation-url defaults to the kane controller for kane-env", () => {
   const step = action.runs.steps.find((s) => s.id === "kane");
-  const expr = step.env.KANE_CONVERSE_URL;
-  assert.ok(expr.includes("inputs.converse-url != '' && inputs.converse-url"));
-  assert.ok(expr.includes("'https://kaneai-api.lambdatest.com/v16-controller/v1/integration/github/converse'"));
-  assert.ok(expr.includes("inputs.kane-env == 'stage' && 'https://auteur-stage-automind.lambdatestinternal.com/v16-controller/v1/integration/github/converse'"));
-  assert.equal(action.inputs["converse-url"].default, "");
+  const expr = step.env.KANE_CONVERSATION_URL;
+  assert.ok(expr.includes("inputs.conversation-url != '' && inputs.conversation-url"));
+  assert.ok(expr.includes("'https://kaneai-api.lambdatest.com/v16-controller/v1'"));
+  assert.ok(expr.includes("inputs.kane-env == 'stage' && 'https://auteur-stage-automind.lambdatestinternal.com/v16-controller/v1'"));
+  assert.equal(action.inputs["conversation-url"].default, "");
+  assert.equal(action.inputs["converse-url"], undefined, "the old one-shot endpoint is gone");
 });
 
 test("an empty exchange-url defaults to the Kane exchange for kane-env", () => {

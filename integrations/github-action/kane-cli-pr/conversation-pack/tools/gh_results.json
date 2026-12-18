@@ -1,0 +1,14 @@
+{
+  "name": "gh_results",
+  "version": 1,
+  "summary": "The last test run on this PR: each test's verdict and why, and the impacted tests.",
+  "description": "What the action recorded on this PR: the tests the last impact check found (with why each was picked), and the last run's results per test (verdict, reason), the commit it ran on and whether the PR's head has moved since. Nothing here is live: a new run needs gh_run.",
+  "label": "Reading the last run",
+  "deferred": false,
+  "schema": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [],
+    "properties": {}
+  }
+}

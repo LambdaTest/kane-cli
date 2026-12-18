@@ -30,19 +30,22 @@ export const oneLine = (text, max, mention) => {
 
 const quote = (text, mention) => safe(text, mention).trim().split(/\r?\n/).map((l) => `> ${l}`).join("\n");
 
-/** Said under the reply when the converse endpoint gave nothing and the word rules answered. */
+/** Said under the reply when the conversation could not answer and the word rules did. */
 export const FALLBACK_NOTE = "<sub>kane's reader was unavailable; matched by keywords.</sub>";
 
 /** How much of the ask a progress line may quote. */
 export const MAX_WORKING = 120;
 
 /**
- * A request's working comment: the header, the quoted ask, "Working on it" and the progress
+ * A request's working comment: the header, the quoted ask, kane's answer so far, "Working on it" and the progress
  * list (one line per test while tests run), then the hidden state (copied forward). It mentions
  * nobody: the result is what notifies.
  */
-export function renderWorking({ asked, progress = [], state, mention = "@kane-cli" }) {
-  const parts = [HEADER, "", "**You asked**", quote(asked, mention), "", "**Working on it…**"];
+export function renderWorking({ asked, progress = [], state, mention = "@kane-cli", answer = null }) {
+  const parts = [HEADER, "", "**You asked**", quote(asked, mention), ""];
+  // kane's answer so far (a task it started): what it said it would do, above the live progress
+  if (answer && String(answer).trim()) parts.push(safe(answer, mention).trim(), "");
+  parts.push("**Working on it…**");
   for (const l of progress) if (String(l ?? "").trim()) parts.push(`- ${oneLine(l, 300, mention)}`);
   parts.push("", MARKER, writeState(state));
   return parts.join("\n");
