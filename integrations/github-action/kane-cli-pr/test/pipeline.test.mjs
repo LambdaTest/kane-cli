@@ -428,6 +428,13 @@ test("kane-cli and the PR's app never inherit the GitHub token or the LT keys", 
   assert.deepEqual(env, { PATH: "/bin", HOME: "/h" });
 });
 
+test("kane-cli's project commands use the stage controller when kane-env is stage", async () => {
+  const { kaneEnvOf } = await import("../src/pipeline.mjs");
+  assert.deepEqual(kaneEnvOf({ PATH: "/bin", GITHUB_TOKEN: "g" }, "/k", "stage"), { PATH: "/bin", HOME: "/k", TESTMUAI_ENV: "stage" });
+  assert.deepEqual(kaneEnvOf({ PATH: "/bin" }, "/k", "prod"), { PATH: "/bin", HOME: "/k" });
+  assert.deepEqual(kaneEnvOf({ PATH: "/bin", TESTMUAI_ENV: "x" }, "/k", undefined), { PATH: "/bin", TESTMUAI_ENV: "x", HOME: "/k" });
+});
+
 // --- review fix round 1 ------------------------------------------------------------------
 
 test("fix 1: kane-cli runs with HOME=$RUNNER_TEMP/kane-home, created before login; the always-step removes it", async () => {
