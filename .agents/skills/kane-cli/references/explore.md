@@ -81,7 +81,7 @@ Add these to `explore run` only when the person's request needs them:
 
 ### An app on `localhost` or a private network
 
-The cloud's browsers can't reach it on their own: they reach it through a LambdaTest tunnel (LT) running on the person's
+(Which tunnel every kind of run needs: `references/tunnel.md`.) The cloud's browsers can't reach it on their own: they reach it through a LambdaTest tunnel (LT) running on the person's
 machine. kane-cli never starts or stops the tunnel; the person does, in their own terminal, so their key never comes
 into chat.
 

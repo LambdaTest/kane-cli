@@ -187,6 +187,8 @@ kane-cli testmd run tests/login_test.md --agent --target android   # override th
 
 ### A private or local backend (LT tunnel, 0.10.3+)
 
+Which tunnel every kind of run needs (real device, web, exploration; this machine or HyperExecute) is one table in `references/tunnel.md`.
+
 When the app under test talks to a backend on `localhost`, a staging host behind a VPN, or anything else only the person's machine reaches, the cloud device can't reach it on its own. It reaches it through a LambdaTest tunnel (LT) on the person's machine, with `--tunnel` / `--tunnel-name <name>` on `run`, `testmd run` or `testrun run` (local and `--remote`). kane-cli never starts or stops the tunnel; the person does, in their own terminal, so their key never comes through you.
 
 1. **LT installed?** Have the person run `LT --version`. If it's missing, they download it and put it on their PATH:

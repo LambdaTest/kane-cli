@@ -50,6 +50,7 @@ Every page below is standalone — start wherever your job starts.
 - test.md files: [overview](./testmd/overview.md) (the file format) · [running](./testmd/running.md) (replay, caching, CI) · [composition](./testmd/composition.md) (`@import` and shared helpers) · [script steps](./testmd/executor.md) (`@executor`: run a command or script as a step).
 - [Batch runs (testrun)](./testrun.md) — many tests, one execution, one evidence pack.
 - [Remote runs (`--remote`)](./remote-execution.md) — the same suite as one HyperExecute job: grid browsers, grid emulators/simulators, and real devices from any machine.
+- [Reaching localhost or a private app](./tunnel.md) — the LT tunnel each kind of run needs, from your machine or on HyperExecute.
 
 ### Mobile
 

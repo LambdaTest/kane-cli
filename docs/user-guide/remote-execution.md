@@ -4,7 +4,7 @@
 
 Remote runs cover both kinds of test:
 
-- **Web suites** run on **Chrome on a HyperExecute macOS runner** — no Chrome on your machine or CI runner, headless by construction, and `--parallel N` spreads the members across N grid runners.
+- **Web suites** run on **LambdaTest grid browsers, from a HyperExecute Linux runner** (earlier releases: Chrome on a macOS runner) — no Chrome on your machine or CI runner, and `--parallel N` spreads the members across N grid runners. With an LT tunnel, they reach `localhost` and your private network ([below](#web-tests-through-a-tunnel)).
 - **Mobile suites** (`target: emulator` / `target: simulator`) run on a **virtual Android emulator or iOS simulator on a HyperExecute macOS host** — so you can author and run mobile tests **from any machine**: Linux, Windows, Intel Macs, or a Mac without Xcode or Android Studio. The [macOS Apple Silicon requirement](./mobile/overview.md) applies only to *local* emulator and simulator runs.
 - **Real-device suites** (`target: android` / `target: ios`) run on **real devices in the TestMu AI cloud**, driven from a **HyperExecute Linux runner**. See [Real-device suites](#real-device-suites-on-the-grid).
 
@@ -22,7 +22,7 @@ kane-cli testrun run --match '^tests/devices/' --remote --parallel 2            
 
 | You need | Why | How to check |
 |---|---|---|
-| A LambdaTest plan that includes **HyperExecute** — with **macOS runner concurrency** for web, emulator, and simulator suites, or **Linux runner concurrency** for real-device suites | Every remote run is a HyperExecute job | Ask your LambdaTest account owner, or open the HyperExecute dashboard for your org |
+| A LambdaTest plan that includes **HyperExecute** — with **Linux runner concurrency** for web and real-device suites, or **macOS runner concurrency** for emulator and simulator suites (web suites on releases before the grid browsers used macOS) | Every remote run is a HyperExecute job | Ask your LambdaTest account owner, or open the HyperExecute dashboard for your org |
 | For real-device suites: **KaneAI Max** (one real device) or **KaneAI credits + Real Device Plus Automation Cloud** | The devices come from your real-device plan | See [Real devices → Plan requirements](./mobile/real-device.md#plan-requirements) |
 | The `remote-execution` plugin | It owns the HyperExecute binary kane-cli dispatches with | `kane-cli plugin install remote-execution`, then `kane-cli plugin doctor remote-execution` |
 | A LambdaTest **username + access key** | HyperExecute authenticates with basic auth. An OAuth profile is exchanged for them automatically; otherwise pass `--username` / `--access-key` | `kane-cli whoami` |
@@ -35,7 +35,7 @@ The project and folder the run uploads to are the ones configured on your profil
 
 1. **Preflight, then remote preflight.** The normal `testrun` plan is built (one org, one project — see [Batch runs](./testrun.md#preflight)); then kane-cli checks the selection can be **one grid job** ([What one job can hold](#what-one-job-can-hold)) and, for mobile, resolves the device against the grid catalog. Anything wrong stops here, nothing is dispatched, exit `2`.
 2. **Payload.** The current directory is zipped (respecting `.gitignore`) and uploaded with a generated job definition. The dispatch leaves `.hyperexecute/`, `hyperexecute-cli.log`, and `.updatedhyperexecute.yaml` in that directory — add them to `.gitignore`; they are not inputs.
-3. **On the grid** (a macOS runner): a pre-step installs kane-cli and logs in with your credentials and project; for mobile it installs the device tooling and boots the device. Then **each member runs as its own `kane-cli testmd run`**, headless, exactly as it would locally — a member with recordings replays them, a member without authors on the grid.
+3. **On the grid** (a Linux runner for web and real-device suites, a macOS runner for emulators and simulators): a pre-step installs kane-cli and logs in with your credentials and project; for mobile it installs the device tooling and boots the device. Then **each member runs as its own `kane-cli testmd run`**, headless, exactly as it would locally — a member with recordings replays them, a member without authors on the grid.
 4. **Back to you.** The job streams progress and the dashboard link to your terminal. When it ends, the members' `output-<stem>/` recordings and the sealed evidence pack are downloaded into your project, the pack is published to Test Manager, and the suite summary and exit code are the same as a local `testrun`.
 
 Allow a few minutes on top of the tests' own time: in practice about 15 seconds of setup for a web job, and a minute or more for a mobile job (device boot, app install). A wall-clock timeout of 10 minutes is a safe starting point in CI.
@@ -66,7 +66,7 @@ job 24fc58b2-… dispatched → https://hyperexecute.lambdatest.com/hyperexecute
 
 ## Web suites on the grid
 
-A web suite needs nothing beyond the prerequisites: the grid runner has Chrome, kane-cli finds it and runs each member headless. Use it when the runner cannot have Chrome, when you want the suite off your laptop, or when you want more parallelism than one machine gives you.
+A web suite needs nothing beyond the prerequisites: each member opens a LambdaTest grid browser from the Linux runner. Use it when the runner cannot have Chrome, when you want the suite off your laptop, or when you want more parallelism than one machine gives you.
 
 ```bash
 kane-cli plugin install remote-execution
@@ -76,6 +76,23 @@ kane-cli testrun run --match '^tests/web/' --remote --parallel 4
 What you see back is a normal `testrun` summary; the only extra lines are the dispatch and the job link. A member that authors on the grid comes back with its `output-<stem>/` recordings, so the next run — local or remote — replays them. Commit those recordings as you would after a local run.
 
 A web selection cannot share a job with device members (`mobile_remote_mixed`) — run the two suites separately.
+
+### Web tests through a tunnel
+
+<!-- release: needs remote web tunnel -->
+
+If the app is on `localhost` or your private network, start LT on your machine with `--env ht-prod` and pass the same
+name:
+
+```bash
+LT --user "$LT_USERNAME" --key "$LT_ACCESS_KEY" --env ht-prod --tunnelName dev
+kane-cli testrun run --tags smoke --remote --tunnel-name dev --override-start-url http://localhost:3000
+```
+
+Every web member's browser goes through the tunnel. With a name, HyperExecute checks the tunnel before the job starts;
+if it isn't running, nothing is dispatched and agents get a `remote_error` with code `tunnel_refused`. Keep LT and your
+machine up until the job ends. Which tunnel every kind of run needs is in one table:
+[Reaching localhost or a private app](./tunnel.md).
 
 ## Choosing a grid device (emulator and simulator)
 
@@ -142,7 +159,7 @@ If the device list can't be read, the job is dispatched anyway with a `real_devi
 
 Every real-device member needs an `app:` (`mobile_app_required` otherwise): `.apk` or `.aab` for Android, `.ipa` for iOS, or an `APP…` id. `testrun` has no `--app` flag, and `--device-slug` is refused for real devices. Adaptive heal is off on real devices, so a replay step that fails fails the test.
 
-If the app talks to a backend on `localhost` or your private network, pass `--tunnel-name <name>` (or `--tunnel`) and start LT on your machine with `--env ht-prod`, which the grid needs. With a name, HyperExecute checks the tunnel before the job starts. If the cloud refuses the tunnel, agents get a `remote_error` with code `tunnel_refused` and the steps to check. See [A private or local backend](./mobile/real-device.md#a-private-or-local-backend-lt-tunnel).
+If the app talks to a backend on `localhost` or your private network, pass `--tunnel-name <name>` (or `--tunnel`) and start LT on your machine with `--env ht-prod`, which the grid needs. With a name, HyperExecute checks the tunnel before the job starts. If the cloud refuses the tunnel, agents get a `remote_error` with code `tunnel_refused` and the steps to check. See [A private or local backend](./mobile/real-device.md#a-private-or-local-backend-lt-tunnel), and [Reaching localhost or a private app](./tunnel.md) for every kind of run.
 
 More on real devices (the TUI, live view, settings, tunnel, and limits) is in [Real devices](./mobile/real-device.md).
 

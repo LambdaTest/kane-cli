@@ -130,7 +130,8 @@ kane-cli explore run --project <project-id> --url https://app.example.com \
 ## An app on localhost or a private network
 
 The cloud's browsers can't reach `localhost` or your private network on their own. They reach it through a LambdaTest
-tunnel (LT) that runs on **your machine**:
+tunnel (LT) that runs on **your machine** (which tunnel every kind of run needs: [Reaching localhost or a private
+app](./tunnel.md)):
 
 ```
 HyperExecute browsers ── LT tunnel ── your machine ── your app
