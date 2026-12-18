@@ -57,6 +57,7 @@ Every field in `tui-config.json`:
 | `folder_name` | string \| null | `null` | Display name of the selected folder (set automatically by the picker) | set by `kane-cli config folder` |
 | `mode` | `"action"` \| `"testing"` | `"testing"` | Agent behaviour when the run hits an authentication wall, blocked page, or error page. See below. | `kane-cli config set-mode <action\|testing>` |
 | `bug_detection` | `"off"` \| `"stop"` \| `"continue"` | `"off"` | Whether the agent flags suspected product bugs while authoring. See [Bug detection](#bug-detection). | `kane-cli config set-bug-detection <mode>`, or per-run `--bug-detection` |
+| `test_inbox` | boolean | `false` | Whether runs get real email addresses that receive mail (`{{inbox.<name>}}`) and can read values from emails. See [Test Inbox](#test-inbox). | `kane-cli config set-test-inbox on\|off` |
 | `code_export.enabled` | boolean | `true` | Whether to generate a code export after the upload pipeline completes (requires a TMS upload). | TUI menu, or per-run `--code-export` flag |
 | `code_export.language` | `"python"` \| `"javascript"` | `"python"` | Output language for the generated code. | per-run `--code-language <lang>` |
 | `code_export.skip_validation` | boolean | `true` | Skip the post-codegen worker-side validation step. | TUI menu, or per-run `--skip-code-validation` / `--no-skip-code-validation` |
@@ -180,6 +181,16 @@ kane-cli config set-bug-detection continue
 This applies to **authoring** steps only. Replayed steps don't need it: a failed replay is always investigated automatically, regardless of this setting.
 
 Override the saved value for a single run with `--bug-detection <off|stop|continue>` on `kane-cli run`, `kane-cli testmd run`, or `kane-cli testrun run`. The setting appears in the TUI Config screen as **Bug Detection** and in `kane-cli config show` output.
+
+### Test Inbox
+
+```bash
+kane-cli config set-test-inbox on
+```
+
+`test_inbox` (kane-cli 0.10.20+) turns on [email testing with Test Inbox](./features/test-inbox.md): a step can type `{{inbox.<name>}}` as a real address, and the agent can open the email that arrives and read a value from it. It is **off** by default. With it off, an `{{inbox.<name>}}` step fails with a message naming this command.
+
+The setting appears in the TUI Config screen as **Test Inbox** (a change there applies from the next objective) and in `kane-cli config show` output. It is never used by `kane-cli explore`.
 
 ### Code export
 

@@ -129,6 +129,7 @@ Besides your own variables, an objective can use values that kane-cli resolves a
 | `{{environment.<name>}}` | A variable of the run's Test Manager environment. |
 | `{{smart.<name>}}` | A generated value: a date, random test data, or session info (table below). |
 | `{{secrets.<…>}}`, `{{totp.<…>}}` | A secret, or a one-time code generated when it is typed. These are never shown to the agent. |
+| `{{inbox.<name>}}` | A real email address for this run in the named Test Inbox (kane-cli 0.10.20+, with `kane-cli config set-test-inbox on`). Every run gets a new address. See [Email testing with Test Inbox](./features/test-inbox.md). |
 
 How they behave:
 
@@ -230,7 +231,7 @@ warning: 3 variables have no value
 
 The pool file is named once per group. A test filename appears only when it is not the file you named — an `@import`ed unit and a testrun member both keep theirs, and a `kane-cli run` objective shows no location at all. A name that is in no file gets `Add it to <file>` when the pool file exists, or the JSON to create when there is none yet.
 
-Never checked: an explicit `{{global.*}}` (it resolves from Test Manager at run time — only a bare `{{name}}` is a pool question), `{{smart.*}}`, `{{environment.*}}`, `{{secrets.*}}` and `{{totp.*}}` (resolved at run time); a name an earlier step stores (`store the price as 'price'`); a name the test's own frontmatter `variables:` declares, even with an empty value; and replayed steps, which resolve from their tape and from TMS (a `testrun run` preflight still lists a replayed step's names, because it checks the file before it knows which steps replay). `${x}` is a dataset column reference, not a pool reference; a `${x}` that is no column of the dataset row the run was given gets its own warning. In agent mode the same content is one `warning` event with `code: "unresolved_variables"` — see [Running tests](./running-tests.md#unresolved-variables).
+Never checked: an explicit `{{global.*}}` (it resolves from Test Manager at run time — only a bare `{{name}}` is a pool question), `{{smart.*}}`, `{{environment.*}}`, `{{secrets.*}}`, `{{totp.*}}` and `{{inbox.*}}` (resolved at run time); a name an earlier step stores (`store the price as 'price'`); a name the test's own frontmatter `variables:` declares, even with an empty value; and replayed steps, which resolve from their tape and from TMS (a `testrun run` preflight still lists a replayed step's names, because it checks the file before it knows which steps replay). `${x}` is a dataset column reference, not a pool reference; a `${x}` that is no column of the dataset row the run was given gets its own warning. In agent mode the same content is one `warning` event with `code: "unresolved_variables"` — see [Running tests](./running-tests.md#unresolved-variables).
 
 ## Context files
 
