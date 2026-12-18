@@ -17,7 +17,7 @@ inputs:
     description: >-
       "secrets": sign in with the username and access-key inputs. "oidc": no secrets; the job trades its
       GitHub OIDC token at exchange-url for a Kane App token (this repository only) and a short-lived
-      TestMu token. oidc needs `permissions: id-token: write` and the Kane GitHub App on the repository.
+      TestMu token. oidc needs `permissions: id-token: write` (plus `issues: write` to report a failed sign-in on the PR) and the Kane GitHub App on the repository.
     required: false
     default: "secrets"
   exchange-url:
