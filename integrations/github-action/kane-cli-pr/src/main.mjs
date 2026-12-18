@@ -4,7 +4,7 @@ import { readFile } from "node:fs/promises";
 import { appendFileSync, existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { extractMention } from "./mention.mjs";
+import { extractMention, isAppCommand } from "./mention.mjs";
 import { parseConfig, ConfigError } from "./config.mjs";
 import { readState, addTurns, emptyState, answeredUpto, KANE_LOGIN } from "./state.mjs";
 import { renderComment, renderWorking, oneLine } from "./render.mjs";
@@ -21,6 +21,7 @@ import { policyLine } from "./report.mjs";
 import { renderRunReport, hasVerdict } from "./final.mjs";
 import { testsConclusion, policyConclusion } from "./testrun.mjs";
 import { stopApp } from "./app.mjs";
+import { NeedsProjectError, NEEDS_PROJECT_MARKER } from "./impact.mjs";
 
 /**
  * One kane comment per request. GitHub doesn't notify on a mention added by editing, so the
@@ -39,6 +40,12 @@ export const NOT_A_PR = "kane works on pull requests.";
 export const FAILED = "kane hit an error and couldn't finish this. Ask again to retry.";
 export const FORK = "kane doesn't answer on pull requests from forks: the workflow carries secrets.";
 const askRefusal = (ask) => `Only ${ask.join(", ")} can ask kane here.`;
+
+/** The request in a comment, or null when there is none or it is one of the Kane App's commands. */
+const requestIn = (body, mention) => {
+  const words = extractMention(body, mention);
+  return words === null || isAppCommand(words) ? null : words;
+};
 
 const isBot = (user) => user?.type === "Bot" || /\[bot\]$/.test(user?.login ?? "");
 const mentionOf = (env) => (/^@[A-Za-z0-9_-]+$/.test(env.KANE_MENTION ?? "") ? env.KANE_MENTION : DEFAULT_MENTION);
@@ -373,7 +380,8 @@ async function answerComment(ctx, target) {
         const state = answeredUpto(prev, comment.created_at);
         // kane's own words for what stopped it (a PipelineError) are shown; anything else stays in the log
         const reply = e instanceof PipelineError ? e.message : FAILED;
-        await postResult(ctx, working, resultBody(ctx, comment.user.login, { latest: { asked: words, reply }, picture: null, state }));
+        const tag = e instanceof NeedsProjectError ? NEEDS_PROJECT_MARKER : null;
+        await postResult(ctx, working, resultBody(ctx, comment.user.login, { latest: { asked: words, reply }, picture: null, state, tag }));
       } catch (e2) {
         ctx.log(`kane: #${ctx.number} couldn't post the error result for comment ${comment.id}: ${e2.message}`);
       }
@@ -416,7 +424,7 @@ async function sweep(ctx, trigger, triggerKind, bound) {
   }
   const items = [...issue.map((c) => ({ c, kind: "issue" })), ...review.map((c) => ({ c, kind: "review" }))]
     .filter(({ c, kind }) => !(kind === triggerKind && c.id === trigger.id) && !ctx.isKane(c.user) && Date.parse(c.created_at) >= bound)
-    .map((x) => ({ ...x, words: extractMention(x.c.body, ctx.mention) }))
+    .map((x) => ({ ...x, words: requestIn(x.c.body, ctx.mention) }))
     .filter(({ words }) => words !== null)
     .sort((a, b) => Date.parse(a.c.created_at) - Date.parse(b.c.created_at));
   let handled = 0;
@@ -497,7 +505,7 @@ export async function run(event, env, deps) {
   const kind = review ? "review" : "issue";
   // Read before this run answers anything, so answering the trigger can't raise the bound past older misses.
   const bound = ctx.isPR ? await sweepBound(ctx, comment) : NaN;
-  const words = extractMention(comment.body, mention);
+  const words = requestIn(comment.body, mention);
   if (words !== null) {
     await answerComment(ctx, {
       comment,
@@ -680,7 +688,7 @@ async function signInWaiter(env) {
   }
   const event = JSON.parse(await readFile(env.GITHUB_EVENT_PATH, "utf8"));
   const comment = event?.comment;
-  if (!comment || isBot(comment.user) || isBot(event.sender) || extractMention(comment.body, mentionOf(env)) === null) return null;
+  if (!comment || isBot(comment.user) || isBot(event.sender) || requestIn(comment.body, mentionOf(env)) === null) return null;
   const number = env.GITHUB_EVENT_NAME === "pull_request_review_comment" ? event.pull_request?.number : event.issue?.number;
   return number == null ? null : { number, asker: comment.user?.login };
 }
