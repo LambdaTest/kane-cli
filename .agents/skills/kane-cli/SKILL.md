@@ -1,6 +1,6 @@
 ---
 name: kane-cli
-description: "End-to-end (E2E) tests, regression checks, and smoke tests with KaneCLI. Use after changing a web or mobile app to verify the feature works and test the flow, or for any task needing a real browser or mobile app: navigation, clicks, forms, UI checks, screenshots, deploy verification. Generate E2E tests from a PRD, spec, or description via the assurance commands (use-cases, acceptance criteria, scenarios, runnable _test.md tests); never hand-write Kane test cases. Run on desktop web (Chrome by default), Android and iOS: emulator/simulator locally on macOS Apple Silicon or via testrun run --remote, and real cloud devices (--target android|ios). Prove coverage with evidence packs and kane-cli cover; gate CI by judging a pack against a policy (kane-cli evidence verdict, --policy). Work in a shared Test Manager project (link a folder with --project). Parse NDJSON output, inspect logs, and mark known bugs (kane-cli bugs). Share the assurance store (.context/) via GitHub, S3, or a folder with kane-cli context sync."
+description: "End-to-end (E2E) tests, regression checks, and smoke tests with KaneCLI. Use after changing a web or mobile app to verify the feature works and test the flow, or when the user asks for a check in a real browser or mobile app: navigation, clicks, forms, UI checks, screenshots, deploy verification. Generate E2E tests from a PRD, spec, or description via the assurance commands (use-cases, acceptance criteria, scenarios, runnable _test.md tests); never hand-write Kane test cases. Run on desktop web (Chrome by default), Android and iOS: emulator/simulator locally on macOS Apple Silicon or via testrun run --remote, and real cloud devices (--target android|ios). Prove coverage with evidence packs and kane-cli cover; gate CI by judging a pack against a policy (kane-cli evidence verdict, --policy). Work in a shared Test Manager project (link a folder with --project). Parse NDJSON output, inspect logs, and mark known bugs (kane-cli bugs). Share the assurance store (.context/) via GitHub, S3, or a folder with kane-cli context sync."
 ---
 
 # Kane CLI — End-to-End Test Generation and Execution Skill
@@ -181,6 +181,7 @@ When the user's request involves a browser — or writing test cases:
 - A command was refused, or you need the shared-project event and code list → Read `references/agent-contract.md`
 - A single one-shot browser task → build a `kane-cli run --agent` command (§3 + §4)
 - A test they want to save / re-run / commit → Read `references/testmd.md` first, then use `kane-cli testmd`
+- A test needs data set up, an API or database call, or a value computed outside the browser → an `@executor` script step in the `_test.md` (0.10.17+): Read `references/testmd.md` §`@executor` script steps. Page actions stay plain-English steps
 - Run a suite of saved tests (several `_test.md` at once) → Read `references/testrun.md` first, then use `kane-cli testrun run … < /dev/null`
 - Need test cases from a description the user gives in chat, with no document → **don't hand-write them**; write the description to a requirements file and design from it (§6)
 - Has requirement documents (PRD/spec) and wants a designed suite, coverage accounting, or suite upkeep → Read `references/assurance.md` first — the assurance commands (`context`/`design`/`cover`/`maintain reconcile`, kane-cli 0.6.1+; several features need newer releases, up to 0.8.14+ — the reference marks each)
@@ -376,6 +377,7 @@ A draft in chat cannot be run, and a hand-written `_test.md` carries no requirem
 | Run a suite of saved `_test.md` tests as one batch | `references/testrun.md` |
 | Run a suite on the cloud grid (`--remote`), incl. mobile suites from any machine | `references/testrun.md` §Remote + `references/mobile.md` §Remote |
 | Run on a real Android/iOS device (`--target android\|ios`), its plan requirements, an LT tunnel to a private backend, or a hub session error | `references/mobile.md` §Real devices |
+| The app is on `localhost` or a private network and a cloud browser or device must reach it (an LT tunnel: which `--env` each kind of run needs) | `references/tunnel.md` |
 | A team, a Test Manager project, a linked folder (`.testmuai/assurance.json`), a teammate's or exploration's tests | `references/shared-projects.md` |
 | This folder's shared project and its id (for a teammate, or a dashboard) | `references/shared-projects.md` §2, "This folder's project id" |
 | A shared-project refusal code, event or exit code | `references/agent-contract.md` |

@@ -40,13 +40,16 @@ A `.evidence` file is a standard zip (`unzip -l <pack>` lists it; `unzip -p <pac
         │   ├── <n>-run.log           # Runner log, one set per run index n (0, 1, …)
         │   ├── <n>-actions.ndjson    # Step-by-step actions the agent performed
         │   ├── <n>-console.ndjson    # Browser console output, attributed per step
-        │   └── <n>-network.har       # Network traffic (HAR), attributed per step
+        │   ├── <n>-network.har       # Network traffic (HAR), attributed per step
+        │   └── executor-<id>.log     # An @executor step's output, named by its id
         ├── steps/
         │   └── <ordinal>-<step-id>/  # One directory per executed step
         │       ├── screenshot.png    # The page as the agent saw it
         │       ├── annotated.png     # Same shot with the acted-on element highlighted
         │       ├── step.json         # Step metadata: kind, status, duration, url,
-        │       │                     #   action id, click coordinates, element rect
+        │       │                     #   action id, click coordinates, element rect;
+        │       │                     #   for an @executor step: exit code, checks, outcome
+        │       ├── stdout.log        # @executor steps only: stdout, then stderr
         │       └── failure.yaml      # Failed/broken steps only: error, page state,
         │                             #   console/network references, triage
         ├── auteur/

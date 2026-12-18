@@ -48,6 +48,10 @@ This opens the browser for OAuth consent and waits for the callback. Works in bo
 
 **This is the sign-in you run for the person.** Offer to open the sign-in page, then run the command yourself with a generous timeout: it returns once they finish in the browser. When there is no display (an SSH session, a container), ask them to run `kane-cli login` in their own terminal instead. **Never ask for an access key or password in chat**: it would land in the transcript. The full flow is in `references/ready-check.md` §5.
 
+### No account yet
+
+`kane-cli --help --free-onboarding` (JSON with `--agent`) lists the steps to start without an account and log in to kane-cli. Use it only when the person has no account and wants to try kane-cli; ask them first. Someone with an account signs in with it (above).
+
 ### Login (Interactive — TTY only)
 
 In a terminal, run `kane-cli login` with no flags for the interactive wizard (auth method → project picker → folder picker). If the user needs this, ask them to run it directly:

@@ -7,6 +7,186 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.10.20] - 2026-12-17
+
+### Email testing with Test Inbox
+- **Tests can use a real email address** — write `{{inbox.signup}}` in a step and kane-cli resolves it to a live session address. No unresolved-variable warning, and the address becomes a run variable other steps can reuse.
+- **The agent can make its own inbox** — steps can call `list_inboxes` and `create_inbox`, and an address the agent picks mid-run is available to every step after it. Reusing an inbox gives the run a fresh address, and the name check runs while authoring.
+- **Phones get Test Inbox too** — phone sessions can create and read inboxes, and a phone step typing `{{inbox.x}}` reaches the executor correctly. A retried phone step types its own address instead of the failed attempt's.
+- **Email reads are bounded and predictable** — a read waits at most 60 seconds, polls for the newest messages, and the email tool tells the agent to open the message before reading it.
+- **Opt-in** — Test Inbox sits behind a config switch, is never enabled for explore runs, and the session's inbox is released when the session ends.
+- **Clearer failures** — a network error on an inbox call now surfaces as an `InboxError` instead of crashing the run, and an email rule with no sender and no subject is asked about again rather than silently accepted.
+
+### Replaying email steps
+- **Email reads replay deterministically** — the recorded rule is reused on replay, email elements carry stable test ids so no healing is needed, and a phone tape replays its email read on the email browser.
+- **Replay only claims an email once the read passes** — no more runs that look successful on an email step that never actually matched.
+- **Replay fails clearly on email steps it can't handle** — including `vision_query` reads, instead of failing in a confusing way.
+- **Fixed inboxes behave sensibly** — a fixed inbox is accepted on replay and refused while authoring, and replay outputs no longer leak a Test Inbox address.
+- **The email page uses the right browser** — device runs launch the Chrome on the local machine for the email page, and only when that executable actually exists.
+
+### Android live view in frame sessions
+- **Android keeps its live view inside frame sessions** — the scrcpy v3 stream keeps the device visible instead of going dark.
+- **Frame screenshots explain themselves** — screenshots accept `1`, require an explicit target, and tell you why Android live view is off when it is.
+- **Rollout is controlled** — a frame-stream flag gates the new behavior, so Android live view can be switched off independently.
+
+### Better evidence when a run fails
+- **A failed `@executor` step leaves a trail** — you get a `failure.yaml` plus a root-cause analysis instead of just a stack trace.
+- **Every `@if` / `@while` check is recorded** — the evidence now shows which conditions were evaluated and what they resolved to.
+- **Failed runs are marked failed** — the evidence result is sealed as a failure rather than reporting an ambiguous outcome.
+- **Fewer flaky replay screenshots** — the pre-step replay screenshot is retried when it times out.
+
+### Database steps you can inspect
+- **DB query steps record where they ran** — the step now captures which database it executed against.
+- **Results are attached to the run** — the query result shows up in the uploaded blob, and mobile DB query steps record their result as JSON.
+
+## [0.10.19] - 2026-12-15
+
+### Start without an account
+- **Free one-hour trial** — `kane-cli --help --free-onboarding` explains how to get one.
+- **Sign in with the trial token** — use `kane-cli login --token <token> --identity <name>`, or set `KANE_CLI_ACCESS_TOKEN` and `KANE_CLI_IDENTITY` to use the trial without saving it.
+- **Your own login stays safe** — a trial is saved to its own `trial` profile. Signing in to your account later replaces the trial.
+- **See where your trial stands** — the terminal shows that you're on a trial and reminds you 10 and 2 minutes before it ends. After that, no new run starts.
+
+### Saved tests replay more reliably
+- **Clicks that open a new tab** — the switch to the new tab is now saved with the test, so replays and exported code continue on the right page.
+- **Values that change** — when a test stores a value from the page, it now finds it by its label, so a later run picks up the new value instead of a wrong one.
+
+### Lighter long tests
+- **No more repeated history** — long tests no longer send the same earlier results again and again, which made each step cost more as the test grew.
+
+## [0.10.18] - 2026-12-15
+
+### Remote web tests run on cloud browsers
+- **Cloud browsers for `--remote`** — `kane-cli testrun run --remote` now runs web tests on cloud browsers, from a Linux machine.
+- **Reach localhost and private apps** — `--tunnel` and `--tunnel-name` now work for web tests with `--remote`, as they already did for real devices. Start your LambdaTest tunnel with `--env ht-prod` first.
+
+### Retries start with a clean browser
+- **Nothing carries over from the failed attempt** — when kane-cli heals a failed web test and tries again, it first clears the browser's cookies, storage and open tabs. This now covers `testrun` tests, cloud browsers and `--ws-endpoint`.
+- **Your own Chrome is left alone** — a browser you connect with `--cdp-endpoint` keeps its cookies and tabs.
+
+## [0.10.17] - 2026-12-12
+
+### Run shell commands as a real test step
+- **`@executor` is a first-class testmd step** — authored, parsed, resolved and run deterministically alongside your browser steps, on web and mobile.
+- **Runs wherever your test runs** — the interactive terminal path, the runner, and `--remote` grid sessions all dispatch `@executor` steps, and env variables reach the grid intact.
+- **Replay actually re-runs it** — a pure replay executes the `@executor` step instead of silently marking it passed, and a replayed step gets the variables its `env` block names.
+- **Env sees what earlier steps stored** — values captured by previous steps are visible to an `@executor` command's environment.
+- **Tapes are lossless** — `pre_setup` and assertions survive replay and export, and a mobile `@executor` step now exports instead of vanishing.
+
+### When an executor step goes wrong, you can tell why
+- **Clear failures instead of silent passes** — an unparseable, empty, or unstartable command fails the step, and a non-zero `pre_setup` exit fails it too.
+- **Evidence you can read** — each step gets an `stdout.log`, an executor block with outcome, per-check results and timeout output; failed steps stay in the authored execution blob.
+- **Tape errors explain themselves** — an `@executor` tape error states why the step failed.
+- **Timeouts clean up after themselves** — a timed-out command takes its child processes with it.
+- **Logs never collide** — each runner process keeps its executor logs in its own directory, and a crashed replay keeps its log.
+- **Correctly labeled** — `@executor` steps show up as *executor*, not *import*, in `Result.md` and events.
+
+### Safer executor configuration
+- **Include paths can't escape your repo** — an `@executor` include that points outside the repo root is refused.
+- **Sync tells you up front** — testmd sync refuses a test whose `@executor` steps need included files; the refusal belongs to sync, so `--remote` still runs the test.
+- **Executor ids stay ids** — an id that isn't a plain name can never be turned into a log path.
+
+### Locators that hold up
+- **Clicks land on the right element** — a ref on a child of a button clicks that child, and a retargeted click is scoped to the child only if the child actually takes it.
+
+### One-time codes are treated as secrets
+- **`{{totp.x}}` is minted at type time** — `kane-cli explore` types a freshly generated code and keeps only the reference on the tape.
+- **Never typed into a pop-up fill** — a one-time code is a secret, so pop-up fills won't type it.
+- **Missing seed stops the run** — an exploration with `{{totp.x}}` and no seed halts as `secrets_missing` instead of typing garbage.
+- **Passed through as written** — `{{totp.x}}` in `--deps` and `--prompt` goes through unmodified.
+
+### Confluence and Jira on self-hosted
+- **No more scraped sign-in pages** — a failed self-hosted lookup is refused outright, an Atlassian sign-in page is never saved, and Jira reads no longer report as "not connected".
+- **Links resolve correctly** — a Confluence link's reader is decided before its id, self-hosted attachments keep their route in linked folders, and a page re-read stays unchanged.
+- **Reconcile names the real page** — a `/display` refusal points at the page's `/pages/<id>` link.
+
+### Smaller behavior changes you'll notice
+- **Continue mode continues** — with `--assertion-failure-mode continue`, `kane-cli testmd` keeps authoring past a failed assertion, including a failed final check. Replay still stops at the first failure.
+- **Scheme-less URLs open** — a navigation URL held in a variable with no scheme now opens.
+- **Lighthouse on grid sessions** — a replayed web `/scan` step requests Lighthouse when running on the grid.
+- **Network queries match by URL pattern** — a network query step now honors the URL pattern you give it.
+- **iOS scrolling is more precise** — a window scroll targets only a list that names itself.
+- **Clearer unrunnable tests** — Test Manager now shows when a test can't run in classic mode.
+
+## [0.10.16] - 2026-12-08
+
+### New timeout defaults
+- **Pages get 60 seconds to load** — the default Playwright navigation timeout is now 60s, so heavy apps, cold starts, and slow staging environments stop failing on the first hop.
+- **Actions get 60 seconds to land** — clicks, typing, and waits for elements now default to a 60s action timeout, which cuts down on flaky failures when a component renders late.
+
+## [0.10.15] - 2026-12-07
+
+### Finding the right folder is easier
+- **Nested Test Manager folders show up as a tree** — the folder picker, the folder setting in your config, and the folders list all reflect the real nesting instead of a flat list, so deep structures are navigable.
+
+### More control in mobile runs
+- **Kill and relaunch the app mid-run** — mobile runs can now stop and start the app under test, which makes cold-start flows and post-crash recovery testable end to end.
+
+### Context off no longer changes behavior
+- **A failed check at run start is retried either way** — when the Lattice check fails as a run begins, kane-cli retries it whether or not context is enabled, so runs don't die on a transient startup failure.
+- **Exploration runs still tag unshared projects** — an exploration marks its unshared project correctly even with context off, keeping project state consistent between modes.
+
+## [0.10.14] - 2026-12-01
+
+### Blank pages get a real diagnosis
+- **The first page is judged by what's on screen** — instead of applying per-site rules, kane-cli looks at the rendered page and names what it found.
+- **Empty results are labeled honestly** — a run that lands on nothing now reports a blank page or a bot wall, rather than falling back to the catch-all "unreachable."
+
+### Re-run commands you can actually paste
+- **Copy, paste, run** — suggested re-run commands come out of the terminal cleanly, with no stray wrapping or characters to strip out.
+- **Variables show their source** — each value in a re-run command says where it came from, so it's clear what's from your environment versus the run itself.
+
+### Quieter error output
+- **No empty error read-backs** — when there's nothing meaningful to show about a run error, kane-cli stays quiet instead of printing a hollow section.
+
+### Runs survive a bad section
+- **One blocked area doesn't end the run** — a fenced-off section is skipped rather than aborting everything, and several areas can be fenced together in a single run.
+
+## [0.10.13] - 2026-11-30
+
+### Run errors you can act on
+- **Failures say why, in plain words** — a read-back that finds nothing explains what it looked for, and a failed sign-in reports the walk's own error instead of a generic failure.
+- **Every failure carries a re-run command** — shown on the terminal, on the end screen, and in `kane-cli sessions --run`, in the correct form for remote runs and without the command repeating itself.
+- **Errors surface in the explore view** — a failed run shows its error directly on its Activity row, so you don't have to dig into logs to find out what happened.
+- **Out-of-date controller is called out locally** — kane-cli tells you on your machine, naming the release you're on, and never reports it upstream.
+- **Errors arrive with context** — the stop reason and what the worker actually saw are reported as one error code, together with the screenshot from the moment of failure.
+
+### The prompt is the brief
+- **`--focus` is gone** — the prompt you write is the run's brief, and it's printed back at the start of the run so you can see exactly what the run was told to do.
+- **Named sections are hard fences** — call out a section in the prompt and the run stays inside it; prompts without a named section behave exactly as before. The brief tells you which mode you're in.
+
+### Functional findings runs
+- **Runs clean up only after themselves** — cleanup deletes the record the run created, and nothing else.
+- **Create screens are found by URL or heading** — no more guessing which page the form lives on.
+- **No personal data in `run.log`** — values used during a run stay out of the log file.
+- **Form filling follows rules, then reads back** — values are planned from the form's own rules, and the run confirms what it entered before marking the task complete.
+
+### Sessions that hold up
+- **A slow session restore no longer loses the session** — kane-cli waits it out instead of starting over.
+- **Your app's `localStorage` survives the session seed** — state your app stores locally is kept intact.
+- **Landing on a sign-in page is reported as a lost session** — instead of the run quietly continuing as a signed-out user.
+
+### Clicks that land
+- **Vision clicks use the row's real text** — opening an item targets what's actually on screen rather than an assumed label.
+- **Replayed vision clicks re-locate themselves** — a replayed click finds its target again from that step's description, so replays survive small layout shifts.
+
+### Values and secrets
+- **Plain values are only substituted as whole tokens** — a value is never spliced into the middle of a longer string.
+- **Values written plainly in dependencies or the prompt are used as written** — and if setup can't complete with them, the run ends with a clear `setup_failed` instead of continuing in a broken state.
+- **Validation messages never echo your values** — both validators run through a single review gate, and no source value appears in any message.
+
+## [0.10.12] - 2026-11-30
+
+### Mobile replay evidence is cleaner
+- **One screenshot per step** — each replay step captures its own screenshot instead of bundling several, so evidence lines up one-to-one with what happened.
+- **Asserts no longer duplicate captures** — an assert reuses the screenshot from the step just before it rather than taking a redundant one.
+
+### Knowing which app is on screen
+- **App detection that keeps up with navigation** — the app on screen is read once per replay and re-read whenever the app changes, so evidence is attributed to the right app.
+- **Taps reset stale app names** — after a tap, the previously held app name is discarded instead of being carried over into the next step.
+- **Unknown app on first read is retried** — if the first read comes back empty, kane-cli tries again instead of recording an unknown app.
+- **App name is used only where it belongs** — it feeds the evidence URL and nothing else, so an incorrect read can't affect replay behavior.
+
 ## [0.10.11] - 2026-11-26
 
 ### Use cases file themselves under entities
