@@ -344,6 +344,8 @@ async function runTasks(ctx, r, { conversationId, turn, answer, queue, conv }) {
       await taskProgress.flush();
       reporter?.send("finished", kind === "pr_impact" ? { status: "failed", reason: clip(e.message, 500) } : { status: "error", reason: clip(e.message, 500), summary: clip(e.message, 300) });
       await reporter?.flush();
+      // the error's result keeps this turn's conversation (a refused one was replaced by a new one)
+      if (e && typeof e === "object") e.conversation = conv;
       throw e;
     } finally {
       await progress.flush();

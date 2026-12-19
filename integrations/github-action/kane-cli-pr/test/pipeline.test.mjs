@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { createServer } from "node:net";
 import { run, report, stopPhase } from "../src/main.mjs";
 import { FakeGitHub, BOT } from "./fake-github.mjs";
-import { readState, MARKER } from "../src/state.mjs";
+import { readState, writeState, emptyState, MARKER } from "../src/state.mjs";
 import { prCheckout, kaneScenario, kaneCalls, KANE_CMD, FIXTURES } from "./helpers.mjs";
 import { FakeConversation, turnOf } from "./fake-conversation.mjs";
 
@@ -418,6 +418,21 @@ test("a kane-cli error during impact is the turn's result, and the tests check f
   assert.match(kaneComments(w.github).at(-1).body, /kane couldn't check impact: context impact works in a folder linked to a shared project/);
   assert.equal(w.github.check("kane-cli / tests").conclusion, "failure");
   assert.deepEqual(w.github.contents("issue", w.github.comments.find((x) => x.body === "@kane-cli check this").id), ["confused"]);
+});
+
+test("a failed impact after a refused conversation keeps the new conversation in the state", async () => {
+  const err = '{"type":"error","v":1,"verb":"impact","code":"IMPACT_REVIEW_FAILED","message":"the AI review couldn\'t be reached, so no tests were picked"}\n{"type":"done","v":1,"verb":"impact","exit":1}\n';
+  const w = world({ kane: { extra: { "impact.ndjson": err, "impact.exit": "1" } } });
+  const old = { ...emptyState(w.pr.headSha), conversation_id: "c_old", project_id: "proj-test-1" };
+  w.github.comments.push({ id: 900, user: BOT, body: `x\n${MARKER}\n${writeState(old)}`, created_at: "2026-10-26T10:00:00Z" });
+  w.conversation.script = (body) => {
+    w.requests.push(body);
+    return body.conversation_id ? { fail: "PR_MISMATCH", status: 422 } : turnOf(ANSWERS["check this"]);
+  };
+  await job(w, human("@kane-cli check this"));
+  assert.deepEqual(w.requests.map((b) => b.conversation_id), ["c_old", undefined]);
+  assert.match(kaneComments(w.github).at(-1).body, /the AI review couldn't be reached/);
+  assert.equal(readState(w.github.comments).state.conversation_id, "c_test", "the next comment goes on in the new conversation");
 });
 
 test("report with no pending run does nothing", async () => {

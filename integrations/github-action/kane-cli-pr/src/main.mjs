@@ -373,7 +373,8 @@ async function answerComment(ctx, target) {
     if (phase === "working" && stateRead && !thanks) {
       try {
         // FAILED is not a turn: the model never sees it, and it pushes no real turn out of the cap.
-        const state = answeredUpto(prev, comment.created_at);
+        // a conversation turn that started a new conversation keeps it, even when its work failed
+        const state = answeredUpto(e?.conversation ? { ...prev, ...e.conversation } : prev, comment.created_at);
         // kane's own words for what stopped it (a PipelineError) are shown; anything else stays in the log
         const reply = e instanceof PipelineError ? e.message : FAILED;
         await postResult(ctx, working, resultBody(ctx, comment.user.login, { latest: { asked: words, reply }, picture: null, state }));
