@@ -52,10 +52,10 @@ test("a chart label can't break out of the Mermaid block", () => {
   assert.doesNotMatch(fence, /<!--/);
 });
 
-test("a link to one of the turn's steps becomes its text; other links stay", () => {
+test("a link that isn't a web address (a turn's step, a relative path) becomes its text; web links stay", () => {
   const text = "See [Runs by status](t1) and [the docs](https://example.test/d), not [x](t9).";
   // t9 is the call that showed the block (present), not its source: still a step, so still plain text
   assert.equal(unlinkBlocks(text, [bar]), "See Runs by status and [the docs](https://example.test/d), not x.");
-  assert.equal(unlinkBlocks("[a](https://e.test/t1) [b](t12x)", []), "[a](https://e.test/t1) [b](t12x)");
+  assert.equal(unlinkBlocks("[a](https://e.test/t1) [b](t12x) [c](src/x.ts) [d](#4) [e](HTTP://e.test)", []), "[a](https://e.test/t1) b c d [e](HTTP://e.test)");
   assert.equal(unlinkBlocks("[Chart](t2)", []), "Chart");
 });

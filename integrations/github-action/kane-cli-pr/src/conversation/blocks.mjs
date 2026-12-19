@@ -102,7 +102,8 @@ function render(b, mention) {
  */
 export function unlinkBlocks(answer, blocks) {
   const sources = new Set((Array.isArray(blocks) ? blocks : []).map((b) => b?.source).filter((s) => typeof s === "string" && s));
-  const step = (target) => sources.has(target) || /^t\d{1,4}$/.test(target);
+  // and any target that isn't a web address: on a PR comment it resolves against the PR's own URL and breaks
+  const step = (target) => sources.has(target) || !/^https?:\/\//i.test(target);
   return String(answer ?? "").replace(/\[([^\]\n]+)\]\(\s*([^)\s]+)\s*\)/g, (m, label, target) => (step(target) ? label : m));
 }
 
