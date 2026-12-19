@@ -204,6 +204,23 @@ test("a conversation the controller refuses (another PR) is dropped once and the
   assert.equal(readState(github.comments).state.conversation_id, "c_test");
 });
 
+test("the blocks an answer carries are drawn under it: a chart, then a table", async () => {
+  const c = human("@kane-cli how did runs go this week?");
+  const { github, deps } = setup({ comments: [c] });
+  deps.conversation.script = () => ({
+    answer: "Mostly green this week.",
+    blocks: [
+      { type: "chart", kind: "bar_chart", title: "Runs by status", source: "t1", x: "status", y: "runs", series: [{ name: "runs", points: [{ x: "passed", y: 14 }, { x: "failed", y: 4 }] }] },
+      { type: "table", source: "t2", columns: ["test", "status"], rows: [["t-3", "passed"]] },
+    ],
+  });
+  await run(issueEvent(c), ENV, deps);
+  const body = kaneComments(github)[0].body;
+  const answer = body.indexOf("Mostly green this week."), chart = body.indexOf("```mermaid"), table = body.indexOf("| t-3 | passed |");
+  assert.ok(answer > 0 && chart > answer && table > chart, body);
+  assert.ok(!readState(github.comments).state.turns.at(-1).said.includes("mermaid"), "the state keeps the words, not the blocks");
+});
+
 test("a MEMBER-only run list leaves a COLLABORATOR with ask only", async () => {
   const c = human("@kane-cli go ahead", { association: "COLLABORATOR" });
   const { github, requests, conversation, deps } = setup({ comments: [c], answer: { understood: "run", reply: "Only owners and members can run tests here.", action: "run", args: { tests: "impacted", policy: null } } });

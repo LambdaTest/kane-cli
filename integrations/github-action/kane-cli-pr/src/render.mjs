@@ -2,6 +2,7 @@
 // result (latest answer, current picture, hidden state). The PR thread is the history.
 import { MARKER, writeState } from "./state.mjs";
 import { HEADER } from "./final.mjs";
+import { renderBlocks } from "./conversation/blocks.mjs";
 
 export { HEADER };
 
@@ -61,6 +62,9 @@ export function renderComment({ asker, latest, picture, state, mention = "@kane-
   const who = asker == null ? "" : `${/^[A-Za-z0-9-]+$/.test(asker) ? `@${asker}` : safe(asker, mention)} `;
   const parts = [HEADER, "", "**You asked**", quote(latest.asked, mention), "", `${who}${safe(latest.reply, mention).trim()}`];
   if (fallback) parts.push(FALLBACK_NOTE);
+  // the tables, figures and charts the conversation built from the tools' own numbers, under the answer
+  const blocks = renderBlocks(latest.blocks, mention);
+  if (blocks) parts.push("", blocks);
   if (report) parts.push("", safe(report, mention).trim());
   else {
     if (picture) parts.push("", `**Current picture** · ${safe(picture, mention).trim()}`);

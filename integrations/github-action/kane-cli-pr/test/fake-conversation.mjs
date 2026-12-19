@@ -29,7 +29,7 @@ export class FakeConversation {
       this.results.push({ turn, name: t.name, args: t.args, result });
     }
     const refused = spec.relay ? this.results.filter((r) => r.turn === turn && r.result.status === "error").at(-1) : null;
-    return { turn, attempt: 1, outcome: spec.outcome ?? "complete", answer: refused ? refused.result.summary : spec.answer ?? "", conversation_id: CONV };
+    return { turn, attempt: 1, outcome: spec.outcome ?? "complete", answer: refused ? refused.result.summary : spec.answer ?? "", blocks: spec.blocks ?? [], conversation_id: CONV };
   }
 
   async runTurn(body, handlers) {

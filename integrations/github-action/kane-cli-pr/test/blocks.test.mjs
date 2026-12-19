@@ -1,0 +1,53 @@
+// The blocks an answer carries, drawn as GitHub markdown: tables, figures and Mermaid charts with their numbers.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { renderBlocks, MAX_ROWS } from "../src/conversation/blocks.mjs";
+
+const bar = { type: "chart", kind: "bar_chart", title: "Runs by status", source: "t1", x: "status", y: "runs", series: [{ name: "runs", points: [{ x: "passed", y: 14 }, { x: "failed", y: 4 }, { x: "error", y: 1 }] }] };
+
+test("a bar chart is a Mermaid xychart, with its numbers in a table under it", () => {
+  const md = renderBlocks([bar]);
+  assert.ok(md.startsWith("```mermaid\nxychart-beta\n"));
+  assert.match(md, /title "Runs by status"/);
+  assert.match(md, /x-axis \["passed", "failed", "error"\]/);
+  assert.match(md, /y-axis "runs" 0 --> 16/);
+  assert.match(md, /\n    bar \[14, 4, 1\]\n```/);
+  assert.match(md, /<details>\n<summary>The numbers<\/summary>\n\n\| status \| runs \|\n\|---\|---\|\n\| passed \| 14 \|/);
+});
+
+test("a line chart is a Mermaid line", () => {
+  const md = renderBlocks([{ ...bar, kind: "line_chart", title: "Pass rate", y: "pass %", series: [{ name: "pass %", points: [{ x: "12-18", y: 60 }, { x: "12-19", y: 67 }] }] }]);
+  assert.match(md, /\n    line \[60, 67\]\n/);
+});
+
+test("what a chart can't show truly is a table: stacked bars, several series, one point, a negative or a non-number", () => {
+  const two = { ...bar, series: [bar.series[0], { name: "other", points: [{ x: "passed", y: 1 }] }] };
+  for (const b of [{ ...bar, kind: "stacked_bar_chart" }, two, { ...bar, series: [{ name: "r", points: [{ x: "a", y: 1 }] }] }, { ...bar, series: [{ name: "r", points: [{ x: "a", y: -1 }, { x: "b", y: 2 }] }] }, { ...bar, series: [{ name: "r", points: [{ x: "a", y: "x" }, { x: "b", y: 2 }] }] }]) {
+    const md = renderBlocks([b]);
+    assert.doesNotMatch(md, /mermaid/, JSON.stringify(b.series));
+    assert.match(md, /^\*\*Runs by status\*\*\n\n\| status \|/);
+  }
+  assert.match(renderBlocks([two]), /\| status \| runs \| other \|\n\|---\|---\|---\|\n\| passed \| 14 \| 1 \|\n\| failed \| 4 \|  \|/);
+});
+
+test("a table keeps its row links (https only), escapes pipes, defangs mentions and caps its rows", () => {
+  const rows = Array.from({ length: MAX_ROWS + 3 }, (_, i) => [`t-${i}`, i === 0 ? "a | b @octocat <!-- x" : "ok"]);
+  const md = renderBlocks([{ type: "table", title: "Tests", source: "t2", columns: ["test", "note"], rows, row_links: ["https://example.test/t-0", "javascript:alert(1)"] }]);
+  assert.match(md, /^\*\*Tests\*\*\n\n\| test \| note \|/);
+  assert.ok(md.includes("| [t-0](https://example.test/t-0) | a \\| b @\u200Boctocat &lt;!-- x |"));
+  assert.ok(md.includes("| t-1 | ok |"), "a non-https link is dropped");
+  assert.equal(md.split("\n").filter((l) => /^\| \[?t-/.test(l)).length, MAX_ROWS);
+  assert.match(md, /<sub>3 more rows not shown\.<\/sub>/);
+});
+
+test("a figure is one bold line; unknown or broken blocks are skipped", () => {
+  assert.equal(renderBlocks([{ type: "metric", label: "Pass rate", value: "67%", source: "t3" }, { type: "map" }, null, "x"]), "**Pass rate:** 67%");
+  assert.equal(renderBlocks(undefined), "");
+});
+
+test("a chart label can't break out of the Mermaid block", () => {
+  const md = renderBlocks([{ ...bar, title: 'x"]\n```\n<!-- y', series: [{ name: "r", points: [{ x: '"]; click', y: 1 }, { x: "```", y: 2 }] }] }]);
+  const fence = md.split("<details>")[0];
+  assert.equal((fence.match(/```/g) ?? []).length, 2, "only the block's own fences");
+  assert.doesNotMatch(fence, /<!--/);
+});

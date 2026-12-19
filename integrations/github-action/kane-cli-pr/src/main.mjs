@@ -569,9 +569,10 @@ export async function report(env, deps) {
   // a run the conversation started: its end goes to the conversation, and the turn that starts is the answer
   if (pend.conversation !== undefined) {
     const links = { ...(evidence.artifactId && evidence.repo ? { evidence: evidenceLink(evidence.repo, evidence.artifactId) } : {}), ...(runUrl ? { job: runUrl } : {}) };
-    const answer = await reportToConversation(env, deps, p, pend, links);
+    const answered = await reportToConversation(env, deps, p, pend, links);
     // without the task's turn, the pre-run acknowledgement ("running them…") would be stale: say what ran
-    pend.reply = answer ?? ranSentence({ results: pend.results, rows: pend.rows, impacted: pend.impacted }, pend.headTested ?? pend.head);
+    pend.reply = answered?.answer ?? ranSentence({ results: pend.results, rows: pend.rows, impacted: pend.impacted }, pend.headTested ?? pend.head);
+    pend.blocks = answered?.blocks ?? [];
   }
 
   let failure = null;
@@ -581,7 +582,7 @@ export async function report(env, deps) {
     const found = readState(await github.listComments(pend.number), pend.botLogin);
     const state = finalState(found?.state ?? emptyState(pend.head), pend);
     const working = pend.workingId ? { id: pend.workingId } : null;
-    bodyOf = (report) => resultBody(ctx, pend.asker, { latest: { asked: pend.asked, reply: pend.reply }, picture: pend.picture, state, fallback: pend.fallback, report });
+    bodyOf = (report) => resultBody(ctx, pend.asker, { latest: { asked: pend.asked, reply: pend.reply, blocks: pend.blocks }, picture: pend.picture, state, fallback: pend.fallback, report });
     posted = await postResult(ctx, working, bodyOf(md));
     await github.addReaction(pend.kind, pend.commentId, pend.runError ? "confused" : "rocket");
     if (pend.eyes != null) await github.deleteReaction(pend.kind, pend.commentId, pend.eyes).catch(() => {});

@@ -621,7 +621,10 @@ test("fix 9: rerun the failed one with nothing failed → 'Nothing failed in the
 
 test("after tests ran, the task's end starts a turn and its answer leads the result, above the table", async () => {
   const w = world();
-  w.conversation.afterTask = (task, data) => ({ answer: `t-19 failed at step 6 (${data.totals.passed} of ${data.totals.total} passed).` });
+  w.conversation.afterTask = (task, data) => ({
+    answer: `t-19 failed at step 6 (${data.totals.passed} of ${data.totals.total} passed).`,
+    blocks: [{ type: "metric", label: "Pass rate", value: "50%", source: "t1" }],
+  });
   await job(w, human("@kane-cli check this"));
   // the run step: one turn, one task, its started and step events
   assert.equal(w.conversation.tasks.length, 1);
@@ -643,6 +646,7 @@ test("after tests ran, the task's end starts a turn and its answer leads the res
   const body = kaneComments(w.github).at(-1).body;
   assert.match(body, /\n@octocat t-19 failed at step 6 \(1 of 2 passed\)\./);
   assert.ok(body.indexOf("t-19 failed at step 6") < body.indexOf("<summary>🧪 <b>Tests</b>"), "the answer sits above the code-drawn table");
+  assert.ok(body.indexOf("**Pass rate:** 50%") > body.indexOf("t-19 failed at step 6") && body.indexOf("**Pass rate:** 50%") < body.indexOf("<summary>🧪 <b>Tests</b>"), "the task turn's blocks sit between its answer and the report");
   assert.equal(readState(w.github.comments).state.turns.at(-1).said, "t-19 failed at step 6 (1 of 2 passed).");
 });
 

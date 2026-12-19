@@ -238,7 +238,7 @@ export async function followTurn(ctx, conversationId, turn, tools) {
         return tools(call);
       },
     });
-    return done.outcome === "complete" ? clip(done.answer, MAX_ANSWER) : null;
+    return done.outcome === "complete" ? { answer: clip(done.answer, MAX_ANSWER), blocks: Array.isArray(done.blocks) ? done.blocks : [] } : null;
   } catch (e) {
     ctx.log(`kane: #${ctx.number} the task's turn could not be read (${e.code ?? e.message})`);
     return null;
@@ -290,19 +290,20 @@ export async function converse(ctx, r) {
   const conv = { conversation_id: conversationId, project_id: projectId };
   if (!queue.length) {
     const state = io.nextState(prev, answer, { ...conv, last_action: "answer" });
-    await io.postResult(ctx, r.working, io.resultBody(ctx, target.comment.user.login, { latest: { asked: target.words, reply: answer }, picture: state.picture, state }));
+    await io.postResult(ctx, r.working, io.resultBody(ctx, target.comment.user.login, { latest: { asked: target.words, reply: answer, blocks: turn?.done.blocks }, picture: state.picture, state }));
     await io.receipt("rocket");
     ctx.log(`kane: #${ctx.number} comment ${target.comment.id} → answered on the conversation`);
     return { handled: true };
   }
-  return runTasks(ctx, r, { conversationId, projectId, turn: turn?.turn ?? null, answer, queue, conv });
+  return runTasks(ctx, r, { conversationId, projectId, turn: turn?.turn ?? null, answer, blocks: turn?.done.blocks ?? [], queue, conv });
 }
 
 /** The long work the turn accepted, one task after another: each task's end starts a turn, which may start the next. */
-async function runTasks(ctx, r, { conversationId, turn, answer, queue, conv }) {
+async function runTasks(ctx, r, { conversationId, turn, answer, blocks, queue, conv }) {
   const { target, io } = r;
   let state = io.nextState(r.prev, answer, conv);
   let ack = answer;
+  let ackBlocks = blocks;
   let item = queue.shift();
   let turnNo = turn;
   for (let follows = 0; item; follows++) {
@@ -377,12 +378,13 @@ async function runTasks(ctx, r, { conversationId, turn, answer, queue, conv }) {
     if (next.length) {
       item = next.shift();
       turnNo = ended.turn.turn;
-      ack = answered ?? ack;
+      if (answered) [ack, ackBlocks] = [answered.answer, answered.blocks];
       continue;
     }
-    const reply = answered ?? ack;
+    const reply = answered?.answer ?? ack;
+    const replyBlocks = answered ? answered.blocks : ackBlocks;
     state = io.nextState(r.prev, reply, { ...conv, last_action: decision.action, picture: out.picture, impacted: out.impacted, results: out.results, head_sha: r.head });
-    await io.postResult(ctx, r.working, io.resultBody(ctx, target.comment.user.login, { latest: { asked: target.words, reply }, picture: out.picture, state, report: out.report }));
+    await io.postResult(ctx, r.working, io.resultBody(ctx, target.comment.user.login, { latest: { asked: target.words, reply, blocks: replyBlocks }, picture: out.picture, state, report: out.report }));
     await io.receipt("rocket");
     ctx.log(`kane: #${ctx.number} comment ${target.comment.id} → ${kind} reported on the conversation`);
     return { handled: true };
