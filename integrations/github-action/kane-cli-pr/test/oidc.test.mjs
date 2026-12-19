@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { exchangeTokens, withTokens, writeTokenProfile, makeRefresher, expiryOf, signInProblem, ExchangeError, OIDC_AUDIENCE, REFRESH_MARGIN_MS, RETRY_MS } from "../src/oidc.mjs";
+import { exchangeTokens, withTokens, projectOf, writeTokenProfile, makeRefresher, expiryOf, signInProblem, ExchangeError, OIDC_AUDIENCE, REFRESH_MARGIN_MS, RETRY_MS } from "../src/oidc.mjs";
 import { makePipeline } from "../src/pipeline.mjs";
 
 const ENV = {
@@ -29,7 +29,7 @@ test("exchange: asks GitHub for a kane-cli token, sends it as Bearer, masks all 
   const { impl, calls } = fakeFetch();
   const masked = [];
   const t = await exchangeTokens(ENV, { fetchImpl: impl, mask: (v) => masked.push(v) });
-  assert.deepEqual(t, { githubToken: "ghs_app", ltToken: "lt_tok", ltExpiresIn: 3600, githubExpiresAt: null, botLogin: "lambdatest-ai-cloud[bot]" });
+  assert.deepEqual(t, { githubToken: "ghs_app", ltToken: "lt_tok", ltExpiresIn: 3600, githubExpiresAt: null, botLogin: "lambdatest-ai-cloud[bot]", project: null });
   const id = new URL(calls[0].url);
   assert.equal(id.searchParams.get("audience"), OIDC_AUDIENCE);
   assert.equal(id.searchParams.get("api-version"), "2.0", "keeps GitHub's own query");
@@ -257,4 +257,17 @@ test("pipeline: kane-cli's profile is rewritten with the refreshed token before 
   assert.equal(exchanged.length, 1);
   assert.equal(creds().access_token, "lt_2");
   assert.ok(Math.abs(creds().expires_at - (Math.floor(Date.now() / 1000) + 3600)) <= 5, "the new token's hour");
+});
+
+test("projectOf keeps a well-formed project and drops anything else", () => {
+  assert.deepEqual(projectOf({ id: " 01HPROJECT ", name: " Checkout web " }), { id: "01HPROJECT", name: "Checkout web" });
+  for (const bad of [undefined, null, {}, { id: "p" }, { name: "n" }, { id: "../etc", name: "n" }, { id: "p", name: "" }, { id: 7, name: "n" }, { id: "x".repeat(65), name: "n" }, { id: "p", name: "n".repeat(256) }]) {
+    assert.equal(projectOf(bad), null, JSON.stringify(bad));
+  }
+});
+
+test("withTokens carries the exchange's project as KANE_PROJECT, empty without one", () => {
+  const t = { githubToken: "ghs_app", ltToken: "lt_tok", ltExpiresIn: 1800, botLogin: null };
+  assert.equal(withTokens({}, { ...t, project: { id: "p-1", name: "Web" } }).KANE_PROJECT, '{"id":"p-1","name":"Web"}');
+  assert.equal(withTokens({}, { ...t, project: null }).KANE_PROJECT, "");
 });

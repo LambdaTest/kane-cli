@@ -72,6 +72,8 @@ permissions:
 
 The Kane App token does the GitHub writes. The workflow token needs `contents: read`, plus `issues: write` for one case: when the exchange refuses a step's sign-in, kane-cli posts the reason on the PR with the workflow token, since there is no App token to post with. A network error, a 429 or a 5xx from the exchange is retried once first. With `auth: oidc` the bot login comes from the exchange (the `bot-login` input is ignored). Both tokens last about an hour, and a long run exchanges new ones before they expire.
 
+With the App you can also link each repository to a Test Manager project on the LambdaTest integrations page. When the PR checkout has no `.testmuai/assurance.json`, kane writes one from that link before it runs. A committed file always wins.
+
 Without the App:
 Add `LT_USERNAME` and `LT_ACCESS_KEY` as repository secrets (TestMu dashboard, Settings > Keys). The action signs kane-cli in with `kane-cli login --username … --access-key …` in a per-job home directory and removes that login when the job ends.
 

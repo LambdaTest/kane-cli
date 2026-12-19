@@ -8,7 +8,7 @@ import { basename, dirname, join, resolve, sep } from "node:path";
 import { splitCommand } from "./argv.mjs";
 import { kaneRunner, login, PipelineError } from "./kane.mjs";
 import { writeTokenProfile, NO_REFRESH } from "./oidc.mjs";
-import { runImpact, splitByBase, headline, prDiff } from "./impact.mjs";
+import { runImpact, splitByBase, headline, prDiff, forCommittedFile } from "./impact.mjs";
 import { runTestrun, testrunArgs, supportsPolicy, progressLines } from "./testrun.mjs";
 import { startApp } from "./app.mjs";
 import { waitForOtherRuns, psList, WAITING, OVERLAP_POLL_MS, OVERLAP_TIMEOUT_MS } from "./overlap.mjs";
@@ -115,6 +115,7 @@ export function makePipeline(env, deps = {}) {
       return appEnvOf(deps.kaneEnv ?? process.env, homes.app);
     },
     repo: env.GITHUB_REPOSITORY ?? "",
+    project: env.KANE_PROJECT || "",
     deferred: null,
     get kane() {
       return kaneOf();
@@ -139,6 +140,20 @@ export function makePipeline(env, deps = {}) {
 export function homesOf(env, stateDir) {
   const root = resolve(env.RUNNER_TEMP || stateDir);
   return { kane: join(root, "kane-home"), app: join(root, "app-home") };
+}
+
+/**
+ * Writes .testmuai/assurance.json from the exchange's project (KANE_PROJECT) when the checkout has none:
+ * a committed file always wins. True when it wrote one.
+ */
+export function linkProject(cwd, raw) {
+  if (!raw) return false;
+  const file = join(cwd, ".testmuai", "assurance.json");
+  if (existsSync(file)) return false;
+  const { id, name } = JSON.parse(raw);
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(file, `${JSON.stringify({ projectId: id, projectName: name }, null, 2)}\n`);
+  return true;
 }
 
 /** The checkout's designed tests: [{test (assurance id, else stem), id, stem, title, path}]. */
@@ -251,6 +266,9 @@ export async function pipelineTurn(ctx, t) {
       writePending(p, { ...t.pending, phase: "running", checkId, headTested });
     }
     await p.ready();
+    const fromPage = linkProject(p.cwd, p.project);
+    if (fromPage) ctx.log(`kane: #${ctx.number} linked the checkout to the project set on the integrations page`);
+    const committedLink = !fromPage && existsSync(join(p.cwd, ".testmuai", "assurance.json"));
 
     let impacted = savedImpacted;
     let rows;
@@ -261,7 +279,9 @@ export async function pipelineTurn(ctx, t) {
       // the checkout's own diff: the API refuses big ones (406), and an empty diff would read as "nothing ran"
       const diff = await prDiff(p.cwd, t.pull.base?.sha);
       files = filesOf(diff);
-      const matched = await runImpact({ kane: p.kane, cwd: p.cwd, baseSha: t.pull.base?.sha, diff, judge: config.impact.judge, tmp: p.stateDir, baseUrl: process.env.KANE_IMPACT_BASE_URL || null });
+      const matched = await runImpact({ kane: p.kane, cwd: p.cwd, baseSha: t.pull.base?.sha, diff, judge: config.impact.judge, tmp: p.stateDir, baseUrl: process.env.KANE_IMPACT_BASE_URL || null }).catch((e) => {
+        throw forCommittedFile(e, committedLink);
+      });
       // fileless matches are only counted, in one note under "Why these tests": never rows, badges or runs
       impacted = matched.filter((r) => r.path);
       fileless = matched.length - impacted.length;
