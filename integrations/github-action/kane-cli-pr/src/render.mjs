@@ -2,6 +2,7 @@
 // result (latest answer, current picture, hidden state). The PR thread is the history.
 import { MARKER, writeState } from "./state.mjs";
 import { HEADER } from "./final.mjs";
+import { renderBlocks, unlinkBlocks } from "./conversation/blocks.mjs";
 
 export { HEADER };
 
@@ -30,19 +31,22 @@ export const oneLine = (text, max, mention) => {
 
 const quote = (text, mention) => safe(text, mention).trim().split(/\r?\n/).map((l) => `> ${l}`).join("\n");
 
-/** Said under the reply when the converse endpoint gave nothing and the word rules answered. */
+/** Said under the reply when the conversation could not answer and the word rules did. */
 export const FALLBACK_NOTE = "<sub>kane's reader was unavailable; matched by keywords.</sub>";
 
 /** How much of the ask a progress line may quote. */
 export const MAX_WORKING = 120;
 
 /**
- * A request's working comment: the header, the quoted ask, "Working on it" and the progress
+ * A request's working comment: the header, the quoted ask, kane's answer so far, "Working on it" and the progress
  * list (one line per test while tests run), then the hidden state (copied forward). It mentions
  * nobody: the result is what notifies.
  */
-export function renderWorking({ asked, progress = [], state, mention = "@kane-cli" }) {
-  const parts = [HEADER, "", "**You asked**", quote(asked, mention), "", "**Working on it…**"];
+export function renderWorking({ asked, progress = [], state, mention = "@kane-cli", answer = null }) {
+  const parts = [HEADER, "", "**You asked**", quote(asked, mention), ""];
+  // kane's answer so far (a task it started): what it said it would do, above the live progress
+  if (answer && String(answer).trim()) parts.push(safe(answer, mention).trim(), "");
+  parts.push("**Working on it…**");
   for (const l of progress) if (String(l ?? "").trim()) parts.push(`- ${oneLine(l, 300, mention)}`);
   parts.push("", MARKER, writeState(state));
   return parts.join("\n");
@@ -57,8 +61,11 @@ export function renderWorking({ asked, progress = [], state, mention = "@kane-cl
  */
 export function renderComment({ asker, latest, picture, state, mention = "@kane-cli", fallback = false, report = null, tag = null }) {
   const who = asker == null ? "" : `${/^[A-Za-z0-9-]+$/.test(asker) ? `@${asker}` : safe(asker, mention)} `;
-  const parts = [HEADER, "", "**You asked**", quote(latest.asked, mention), "", `${who}${safe(latest.reply, mention).trim()}`];
+  const parts = [HEADER, "", "**You asked**", quote(latest.asked, mention), "", `${who}${safe(unlinkBlocks(latest.reply, latest.blocks), mention).trim()}`];
   if (fallback) parts.push(FALLBACK_NOTE);
+  // the tables, figures and charts the conversation built from the tools' own numbers, under the answer
+  const blocks = renderBlocks(latest.blocks, mention);
+  if (blocks) parts.push("", blocks);
   if (report) parts.push("", safe(report, mention).trim());
   else {
     if (picture) parts.push("", `**Current picture** · ${safe(picture, mention).trim()}`);
