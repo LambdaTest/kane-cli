@@ -1,7 +1,7 @@
 // The blocks an answer carries, drawn as GitHub markdown: tables, figures and Mermaid charts with their numbers.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { renderBlocks, MAX_ROWS } from "../src/conversation/blocks.mjs";
+import { renderBlocks, unlinkBlocks, MAX_ROWS } from "../src/conversation/blocks.mjs";
 
 const bar = { type: "chart", kind: "bar_chart", title: "Runs by status", source: "t1", x: "status", y: "runs", series: [{ name: "runs", points: [{ x: "passed", y: 14 }, { x: "failed", y: 4 }, { x: "error", y: 1 }] }] };
 
@@ -50,4 +50,10 @@ test("a chart label can't break out of the Mermaid block", () => {
   const fence = md.split("<details>")[0];
   assert.equal((fence.match(/```/g) ?? []).length, 2, "only the block's own fences");
   assert.doesNotMatch(fence, /<!--/);
+});
+
+test("a link to one of the answer's blocks becomes its text; other links stay", () => {
+  const text = "See [Runs by status](t1) and [the docs](https://example.test/d), not [x](t9).";
+  assert.equal(unlinkBlocks(text, [bar]), "See Runs by status and [the docs](https://example.test/d), not [x](t9).");
+  assert.equal(unlinkBlocks(text, []), text);
 });

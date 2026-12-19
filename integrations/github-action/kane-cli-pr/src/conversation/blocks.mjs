@@ -96,6 +96,16 @@ function render(b, mention) {
   return null;
 }
 
+/**
+ * The answer with each link to one of its blocks (`[title](t2)`, the tool call a block was built from) as plain text:
+ * the block itself is drawn under the answer, and on GitHub such a link would point nowhere.
+ */
+export function unlinkBlocks(answer, blocks) {
+  const sources = new Set((Array.isArray(blocks) ? blocks : []).map((b) => b?.source).filter((s) => typeof s === "string" && s));
+  if (!sources.size) return String(answer ?? "");
+  return String(answer ?? "").replace(/\[([^\]\n]+)\]\(\s*([^)\s]+)\s*\)/g, (m, label, target) => (sources.has(target) ? label : m));
+}
+
 /** The turn's blocks as markdown, in order; "" when there are none it can show. */
 export function renderBlocks(blocks, mention = "@kane-cli") {
   if (!Array.isArray(blocks)) return "";
