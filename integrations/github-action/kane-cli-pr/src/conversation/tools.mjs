@@ -128,7 +128,7 @@ export function makeTools(t) {
         }
         ids = [...new Set(args.ids.map((x) => x.trim()))];
         const tests = (await checkoutTests(t)) ?? [];
-        const known = (id) => tests.some((x) => [x.test, x.id, x.stem].some((n) => n && n.toLowerCase() === id.toLowerCase()));
+        const known = (id) => tests.some((x) => [x.test, x.id, x.stem, x.title].some((n) => n && n.toLowerCase() === id.toLowerCase()));
         missing = ids.filter((id) => !known(id));
         if (missing.length && !t.projectLinked) return err(`not in the checkout: ${missing.join(", ")}; the repository links no project to pull them from`);
         if (missing.length && !args.use_case) return err(`not in the checkout: ${missing.join(", ")}; name their use case in use_case to pull them from the project`);

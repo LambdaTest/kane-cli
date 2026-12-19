@@ -181,6 +181,15 @@ test("a named test kane hasn't seen in state is found by its file stem or assura
   assert.deepEqual(args.filter((a) => a.endsWith("_test.md")), [GIFT]);
 });
 
+test("a test named by its title (as the project shows it) is found in the checkout", async () => {
+  const w = world({ cfg: config({ auto: false }) });
+  say(w, { tools: [{ name: "gh_run", args: { selection: "ids", ids: ["apply gift wrap at checkout"], use_case: null, policy: null } }], answer: "Running it." });
+  await job(w, human("@kane-cli run the gift wrap test"));
+  assert.equal(w.conversation.results[0].result.status, "ok", "the title counts as a known test");
+  const [args] = argvOf(w.fake, ["testrun", "run"]);
+  assert.deepEqual(args.filter((a) => a.endsWith("_test.md")), [GIFT]);
+});
+
 test("rerun the failed one runs only the results that failed", async () => {
   const w = world();
   await job(w, human("@kane-cli check this", { minute: 0 }));

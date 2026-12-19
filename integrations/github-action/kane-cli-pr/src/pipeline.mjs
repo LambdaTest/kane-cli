@@ -168,7 +168,7 @@ function resolveNames(names, prev, cwd) {
   const files = scanTests(cwd);
   return names.map((n) => {
     const s = saved.find((t) => t.path && (same(t.test, n) || same(stem(t.path), n)));
-    const f = files.find((t) => same(t.id, n) || same(t.stem, n) || (s && t.path === s.path));
+    const f = files.find((t) => same(t.id, n) || same(t.stem, n) || same(t.title, n) || (s && t.path === s.path));
     if (!s && !f) throw new PipelineError(`kane doesn't know a test named ${n} on this PR.`);
     const imp = (prev.impacted ?? []).find((t) => t.path === (s?.path ?? f.path));
     return { test: s?.test ?? f.test, title: imp?.title ?? f?.title ?? null, why: imp?.why || "named in the request", path: s?.path ?? f.path };
