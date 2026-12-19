@@ -83,7 +83,8 @@ export function makePipeline(env, deps = {}) {
       throw new PipelineError(`kane can't run kane-cli: ${e.message}.`);
     }
     mkdirSync(homes.kane, { recursive: true, mode: 0o700 });
-    kane = kaneRunner({ cmd, env: { ...childEnv(deps.kaneEnv ?? process.env), HOME: homes.kane } });
+    // kane-cli's assurance commands (impact's review) pick their controller from TESTMUAI_ENV, not from the login
+    kane = kaneRunner({ cmd, env: { ...childEnv(deps.kaneEnv ?? process.env), HOME: homes.kane, TESTMUAI_ENV: env.KANE_ENV === "stage" ? "stage" : "prod" } });
     // a long job's oidc tokens are refreshed before each kane-cli call
     const exec = kane.exec;
     kane.exec = async (...args) => {

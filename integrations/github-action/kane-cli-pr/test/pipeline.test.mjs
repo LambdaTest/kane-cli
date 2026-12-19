@@ -237,6 +237,9 @@ test("login runs first with the env flag, and the access key never reaches the l
   stage.env.KANE_ENV = "stage";
   await job(stage, human("@kane-cli check this"));
   assert.deepEqual(kaneCalls(stage.fake)[0].argv.slice(-2), ["--env", "stage"]);
+  // impact's review picks its controller from TESTMUAI_ENV, not from the login: every call carries it
+  assert.deepEqual([...new Set(kaneCalls(stage.fake).map((c) => c.testmuEnv))], ["stage"]);
+  assert.deepEqual([...new Set(calls.map((c) => c.testmuEnv))], ["prod"]);
 });
 
 const freePort = () => new Promise((res) => { const s = createServer().listen(0, "127.0.0.1", () => { const p = s.address().port; s.close(() => res(p)); }); });
