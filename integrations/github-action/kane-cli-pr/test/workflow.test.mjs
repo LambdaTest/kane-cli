@@ -58,6 +58,15 @@ test("an empty converse-url defaults to the kane controller for kane-env", () =>
   assert.equal(action.inputs["converse-url"].default, "");
 });
 
+test("an empty exchange-url defaults to the Kane exchange for kane-env", () => {
+  const step = action.runs.steps.find((s) => s.id === "kane");
+  const expr = step.env.KANE_EXCHANGE_URL;
+  assert.ok(expr.includes("inputs.exchange-url != '' && inputs.exchange-url"));
+  assert.ok(expr.includes("'https://integrations.lambdatest.com/api/githubci/oidc/exchange'"));
+  assert.ok(expr.includes("inputs.kane-env == 'stage' && 'https://stage-integrations.lambdatestinternal.com/api/githubci/oidc/exchange'"));
+  assert.equal(action.inputs["exchange-url"].default, "");
+});
+
 test("kane-cli is installed from npm unless the kane-cli input names a command", () => {
   const install = action.runs.steps.find((s) => s.name === "Install Kane CLI");
   assert.match(install.if, /inputs\.kane-cli == ''/);

@@ -13,12 +13,25 @@ inputs:
       pack is uploaded between the two steps. "report": post that result and complete the checks.
     required: false
     default: "run"
+  auth:
+    description: >-
+      "secrets": sign in with the username and access-key inputs. "oidc": no secrets; the job trades its
+      GitHub OIDC token at exchange-url for a Kane App token (this repository only) and a short-lived
+      TestMu token. oidc needs `permissions: id-token: write` (plus `issues: write` to report a failed sign-in on the PR) and the Kane GitHub App on the repository.
+    required: false
+    default: "secrets"
+  exchange-url:
+    description: "The Kane exchange to call when auth is oidc. Empty uses the exchange for kane-env (prod: https://integrations.lambdatest.com/api/githubci/oidc/exchange)."
+    required: false
+    default: ""
   username:
-    description: "TestMu username (pass from secrets.LT_USERNAME)"
-    required: true
+    description: "TestMu username (pass from secrets.LT_USERNAME). Required when auth is secrets."
+    required: false
+    default: ""
   access-key:
-    description: "TestMu access key (pass from secrets.LT_ACCESS_KEY)"
-    required: true
+    description: "TestMu access key (pass from secrets.LT_ACCESS_KEY). Required when auth is secrets."
+    required: false
+    default: ""
   github-token:
     description: "Token for reading the PR and writing kane's comments, reactions and checks. The job needs contents: read, issues: write, pull-requests: write and checks: write."
     required: false
@@ -32,7 +45,7 @@ inputs:
     required: false
     default: ""
   kane-env:
-    description: "The TestMu environment kane-cli signs in to (kane-cli login --env): prod, or stage for TestMu's own staging. It also picks the default converse-url."
+    description: "The TestMu environment kane-cli signs in to (kane-cli login --env): prod, or stage for TestMu's own staging. It also picks the default converse-url and exchange-url."
     required: false
     default: "prod"
   converse-url:
@@ -131,6 +144,9 @@ runs:
       shell: bash
       env:
         KANE_PHASE: ${{ inputs.phase }}
+        KANE_AUTH: ${{ inputs.auth }}
+        # Empty exchange-url: the Kane exchange for kane-env.
+        KANE_EXCHANGE_URL: ${{ inputs.exchange-url != '' && inputs.exchange-url || (inputs.kane-env == 'stage' && 'https://stage-integrations.lambdatestinternal.com/api/githubci/oidc/exchange' || 'https://integrations.lambdatest.com/api/githubci/oidc/exchange') }}
         GITHUB_TOKEN: ${{ inputs.github-token }}
         LT_USERNAME: ${{ inputs.username }}
         LT_ACCESS_KEY: ${{ inputs.access-key }}

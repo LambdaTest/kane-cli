@@ -2,13 +2,14 @@
 // with a fake kane-cli (fixture NDJSON) and a fake GitHub. Nothing live runs.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, existsSync, realpathSync, copyFileSync } from "node:fs";
+import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, existsSync, realpathSync, copyFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createServer } from "node:net";
 import { run, report, stopPhase } from "../src/main.mjs";
 import { FakeGitHub, BOT } from "./fake-github.mjs";
 import { readState, MARKER } from "../src/state.mjs";
+import { NOT_LINKED, NO_ACCESS, NO_ACCESS_COMMITTED } from "../src/impact.mjs";
 import { prCheckout, kaneScenario, kaneCalls, KANE_CMD, FIXTURES } from "./helpers.mjs";
 
 const REPO = "octo-org/shop";
@@ -80,7 +81,8 @@ function world({ cfg = config(), kane = {}, comments = [] } = {}) {
   };
   let t = 0;
   // processList: no other kane-cli runs (the real `ps` would see this machine's own sessions)
-  const deps = { github, converse, now: () => t, log: (l) => logs.push(l), kaneEnv: { ...process.env, FAKE_KANE_DIR: fake }, processList: async () => [] };
+  // publishViewer: no network in tests; the viewer tests cover the real one
+  const deps = { github, converse, now: () => t, log: (l) => logs.push(l), kaneEnv: { ...process.env, FAKE_KANE_DIR: fake }, processList: async () => [], publishViewer: async () => null };
   return { pr, ws, fake, github, requests, logs, env, deps, output, stateDir, runnerTemp, tick: (ms) => (t += ms), setNow: (fn) => (deps.now = fn) };
 }
 
@@ -389,10 +391,10 @@ test("one test run per job: a second run request in the same job's sweep is told
 });
 
 test("a kane-cli error during impact is the turn's result, and the tests check fails", async () => {
-  const err = '{"type":"error","v":1,"verb":"impact","code":"IMPACT_LINKED_ONLY","message":"context impact works in a folder linked to a shared project"}\n{"type":"done","v":1,"verb":"impact","exit":2}\n';
+  const err = '{"type":"error","v":1,"verb":"impact","code":"CONNECTION_FAILED","message":"couldn\'t reach TestMu"}\n{"type":"done","v":1,"verb":"impact","exit":2}\n';
   const w = world({ kane: { extra: { "impact.ndjson": err, "impact.exit": "2" } } });
   await job(w, human("@kane-cli check this"));
-  assert.match(kaneComments(w.github).at(-1).body, /kane couldn't check impact: context impact works in a folder linked to a shared project/);
+  assert.match(kaneComments(w.github).at(-1).body, /kane couldn't check impact: couldn't reach TestMu/);
   assert.equal(w.github.check("kane-cli / tests").conclusion, "failure");
   assert.deepEqual(w.github.contents("issue", w.github.comments.find((x) => x.body === "@kane-cli check this").id), ["confused"]);
 });
@@ -423,6 +425,13 @@ test("kane-cli and the PR's app never inherit the GitHub token or the LT keys", 
   const { childEnv } = await import("../src/pipeline.mjs");
   const env = childEnv({ PATH: "/bin", HOME: "/h", GITHUB_TOKEN: "ghs_x", LT_USERNAME: "u", LT_ACCESS_KEY: "k", INPUT_ACCESS_KEY: "k", KANE_CONVERSE_URL: "https://c", ACTIONS_RUNTIME_TOKEN: "r" });
   assert.deepEqual(env, { PATH: "/bin", HOME: "/h" });
+});
+
+test("kane-cli's project commands use the stage controller when kane-env is stage", async () => {
+  const { kaneEnvOf } = await import("../src/pipeline.mjs");
+  assert.deepEqual(kaneEnvOf({ PATH: "/bin", GITHUB_TOKEN: "g" }, "/k", "stage"), { PATH: "/bin", HOME: "/k", TESTMUAI_ENV: "stage" });
+  assert.deepEqual(kaneEnvOf({ PATH: "/bin" }, "/k", "prod"), { PATH: "/bin", HOME: "/k" });
+  assert.deepEqual(kaneEnvOf({ PATH: "/bin", TESTMUAI_ENV: "x" }, "/k", undefined), { PATH: "/bin", TESTMUAI_ENV: "x", HOME: "/k" });
 });
 
 // --- review fix round 1 ------------------------------------------------------------------
@@ -709,4 +718,94 @@ test("with no fileless matches the note is absent; impact-only answers drop them
   const body = kaneComments(a.github).at(-1).body;
   assert.doesNotMatch(body, /Not in this folder/);
   assert.match(body, /<sub>1 more matched test isn't in this repository, so it wasn't run\.<\/sub>/);
+});
+
+test("report: the result comment is posted before the viewer is published; the link is added by an edit, never on failure", async (t) => {
+  for (const [name, fails] of [["published", false], ["failed", true]]) {
+    await t.test(name, async () => {
+      const w = world();
+      let atPublish = null;
+      w.deps.publishViewer = async ({ number, runId, runAttempt }) => {
+        atPublish = w.github.writes.length;
+        assert.ok(kaneComments(w.github).some((c) => c.body.includes("### 🧾 Evidence")), "the result is already on the PR");
+        if (fails) throw new Error("GitHub PUT → 500");
+        return `https://github.com/${REPO}/pull/${number}/artifacts/9`;
+      };
+      await job(w, human("@kane-cli check this"));
+      assert.ok(atPublish != null, "the viewer was attempted");
+      const result = kaneComments(w.github).at(-1);
+      const after = w.github.writes.slice(atPublish);
+      if (fails) {
+        assert.deepEqual(after, [], "no edit when publishing failed");
+        assert.doesNotMatch(result.body, /artifacts\/9/);
+      } else {
+        assert.deepEqual(after.map((x) => [x.op, x.id]), [["update", result.id]], "one edit of the posted result");
+        assert.ok(result.body.includes(`(https://github.com/${REPO}/pull/1/artifacts/9)`));
+      }
+    });
+  }
+});
+
+test("report: the evidence viewer artifact is linked when published, and its failure never blocks the result", async (t) => {
+  for (const [name, publish, wantLink] of [
+    ["published", async ({ number, packPath }) => (packPath.endsWith(".evidence") ? `https://github.com/${REPO}/pull/${number}/artifacts/7` : null), true],
+    ["failed", async () => { throw new Error("GitHub PUT → 404"); }, false],
+  ]) {
+    await t.test(name, async () => {
+      const w = world();
+      w.deps.publishViewer = publish;
+      await job(w, human("@kane-cli check this"));
+      const body = kaneComments(w.github)[0].body;
+      assert.equal(body.includes(`(https://github.com/${REPO}/pull/1/artifacts/7)`), wantLink);
+      assert.ok(body.includes("(https://evidence.lambdatest.com/?pack=gh-artifact:octo-org/shop/4242)"), "the pack link stays");
+      if (!wantLink) assert.ok(w.logs.some((l) => /evidence viewer not published: GitHub PUT → 404/.test(l)));
+    });
+  }
+});
+
+for (const [name, err, reply] of [
+  ["not linked", { code: "REMOTE_REQUIRED", reason: "not_assurance_project", message: "kane-cli context impact reads a shared project's tests: run it in a folder linked to one" }, NOT_LINKED],
+  ["unreadable link", { code: "PROJECT_FILE_UNREADABLE", message: "this folder's link to its project could not be read" }, NOT_LINKED],
+  // the fixture checkout commits .testmuai/assurance.json, so a no-access refusal points at that file
+  ["no access, committed file", { code: "PROJECT_NO_ACCESS", message: 'you don\'t have access to "p-1", the project this folder is linked to' }, NO_ACCESS_COMMITTED],
+]) {
+  test(`impact refused (${name}): kane says how to link a project`, async () => {
+    const ndjson = `${JSON.stringify({ type: "error", v: 1, verb: "impact", ...err })}\n{"type":"done","v":1,"verb":"impact","exit":2}\n`;
+    const w = world({ kane: { extra: { "impact.ndjson": ndjson, "impact.exit": "2" } } });
+    await job(w, human("@kane-cli check this"));
+    const body = kaneComments(w.github).at(-1).body;
+    assert.ok(body.includes(`\n@octocat ${reply}`), body);
+    assert.ok(!/couldn't check impact/.test(body));
+    assert.ok(readState(w.github.comments).state, "the state marker is still there");
+    assert.equal(w.github.check("kane-cli / tests").conclusion, "failure");
+  });
+}
+
+test("the integrations page's project links a checkout with no assurance.json, and impact runs", async () => {
+  const w = world();
+  rmSync(join(w.pr.dir, ".testmuai", "assurance.json"));
+  w.env.KANE_PROJECT = JSON.stringify({ id: "p-page", name: "Page project" });
+  await job(w, human("@kane-cli check this"));
+  assert.deepEqual(JSON.parse(readFileSync(join(w.pr.dir, ".testmuai", "assurance.json"), "utf8")), { projectId: "p-page", projectName: "Page project" });
+  assert.ok(kaneCalls(w.fake).some((c) => c.argv.includes("impact")), "impact ran");
+});
+
+test("a committed assurance.json wins over the integrations page's project", async () => {
+  const w = world();
+  writeFileSync(join(w.pr.dir, ".testmuai", "assurance.json"), '{"projectId":"p-repo","projectName":"Repo project"}\n');
+  w.env.KANE_PROJECT = JSON.stringify({ id: "p-page", name: "Page project" });
+  await job(w, human("@kane-cli check this"));
+  assert.equal(JSON.parse(readFileSync(join(w.pr.dir, ".testmuai", "assurance.json"), "utf8")).projectId, "p-repo");
+});
+
+test("impact refused (no access) with the project from the integrations page: kane says to link another", async () => {
+  const err = { code: "PROJECT_NO_ACCESS", message: 'you don\'t have access to "p-page", the project this folder is linked to' };
+  const ndjson = `${JSON.stringify({ type: "error", v: 1, verb: "impact", ...err })}\n{"type":"done","v":1,"verb":"impact","exit":2}\n`;
+  const w = world({ kane: { extra: { "impact.ndjson": ndjson, "impact.exit": "2" } } });
+  rmSync(join(w.pr.dir, ".testmuai", "assurance.json"));
+  w.env.KANE_PROJECT = JSON.stringify({ id: "p-page", name: "Page project" });
+  await job(w, human("@kane-cli check this"));
+  const body = kaneComments(w.github).at(-1).body;
+  assert.ok(body.includes(`\n@octocat ${NO_ACCESS}`), body);
+  assert.ok(!body.includes(NO_ACCESS_COMMITTED));
 });

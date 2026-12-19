@@ -3,13 +3,16 @@
 const KINDS = { issue: "issues", review: "pulls" };
 
 export class GitHub {
-  constructor(token, repo, api = "https://api.github.com") {
+  /** beforeRequest: awaited before every request, e.g. to refresh `token` in place. */
+  constructor(token, repo, api = "https://api.github.com", { beforeRequest = null } = {}) {
     this.token = token;
     this.repo = repo;
     this.api = api.replace(/\/$/, "");
+    this.beforeRequest = beforeRequest;
   }
 
   async request(method, path, { body, accept = "application/vnd.github+json", raw = false, allow404 = false } = {}) {
+    await this.beforeRequest?.();
     const url = path.startsWith("http") ? path : `${this.api}${path}`;
     const res = await fetch(url, {
       method,

@@ -13,6 +13,8 @@ import { decide } from "./decide.mjs";
 import { buildRequest } from "./converse-request.mjs";
 import { GitHub } from "./github.mjs";
 import { converse as postConverse, basicAuth, fallbackWarning } from "./converse-client.mjs";
+import { exchangeTokens, withTokens, makeRefresher, signInProblem, NO_REFRESH } from "./oidc.mjs";
+import { publishViewer } from "./viewer.mjs";
 import { PipelineError } from "./kane.mjs";
 import { makePipeline, pipelineTurn, knownNames, writePending, homesOf, PIPELINE_ACTIONS, THROTTLE_MS, BUSY, PENDING, TESTS_CHECK, POLICY_CHECK } from "./pipeline.mjs";
 import { policyLine } from "./report.mjs";
@@ -39,6 +41,7 @@ export const FORK = "kane doesn't answer on pull requests from forks: the workfl
 const askRefusal = (ask) => `Only ${ask.join(", ")} can ask kane here.`;
 
 const isBot = (user) => user?.type === "Bot" || /\[bot\]$/.test(user?.login ?? "");
+const mentionOf = (env) => (/^@[A-Za-z0-9_-]+$/.test(env.KANE_MENTION ?? "") ? env.KANE_MENTION : DEFAULT_MENTION);
 
 /** Repo permissions that count as MEMBER when the comment's association isn't listed. */
 export const WRITE_PLUS = ["admin", "maintain", "write"];
@@ -444,9 +447,10 @@ export async function run(event, env, deps) {
   const review = env.GITHUB_EVENT_NAME === "pull_request_review_comment";
   const number = review ? event.pull_request?.number : event.issue?.number;
   if (number == null) return;
-  const mention = /^@[A-Za-z0-9_-]+$/.test(env.KANE_MENTION ?? "") ? env.KANE_MENTION : DEFAULT_MENTION;
+  const mention = mentionOf(env);
   const url = env.KANE_CONVERSE_URL;
-  const auth = env.LT_USERNAME && env.LT_ACCESS_KEY ? basicAuth(env.LT_USERNAME, env.LT_ACCESS_KEY) : null;
+  let auth = env.LT_USERNAME && env.LT_ACCESS_KEY ? basicAuth(env.LT_USERNAME, env.LT_ACCESS_KEY) : null;
+  if (env.KANE_LT_TOKEN) auth = `Bearer ${env.KANE_LT_TOKEN}`;
 
   let warnedNoConfig = false;
   const ctx = {
@@ -465,8 +469,13 @@ export async function run(event, env, deps) {
     notify: notifyOnResult,
     isKane,
     isPR: review || Boolean(event.issue?.pull_request),
-    ask: (request) => {
-      if (url && auth) return converse(url, auth, request, { log });
+    ask: async (request) => {
+      if (url && auth) {
+        // a sweep can run after a long test run: use the current oidc token
+        await deps.refresher?.ensure();
+        const lt = deps.refresher?.tokens?.ltToken;
+        return converse(url, lt ? `Bearer ${lt}` : auth, request, { log });
+      }
       log("converse: fallback (no-config)");
       if (!warnedNoConfig) log(fallbackWarning("no-config"));
       warnedNoConfig = true;
@@ -553,27 +562,47 @@ export async function report(env, deps) {
   if (pend.phase === "running") return reportStopped(ctx, pend);
   // the name kane.yml gives the upload: kane-evidence-<run id>-<attempt>
   const artifactName = env.KANE_ARTIFACT_NAME || (env.GITHUB_RUN_ID ? `kane-evidence-${env.GITHUB_RUN_ID}-${env.GITHUB_RUN_ATTEMPT || 1}` : null);
-  const evidence = { path: pend.evidencePath, repo: env.GITHUB_REPOSITORY ?? "", artifactId: env.KANE_ARTIFACT_ID || null, artifactName };
+  const evidence = { path: pend.evidencePath, repo: env.GITHUB_REPOSITORY ?? "", artifactId: env.KANE_ARTIFACT_ID || null, artifactName, viewerUrl: null };
   const repo = env.GITHUB_REPOSITORY ?? "";
   const runUrl = env.GITHUB_RUN_ID ? `${env.GITHUB_SERVER_URL || "https://github.com"}/${repo}/actions/runs/${env.GITHUB_RUN_ID}` : repo ? `https://github.com/${repo}/actions` : null;
-  const md = renderRunReport({
-    rows: pend.rows, results: pend.results, ran: true, mention: pend.mention, evidence, policy: pend.policy, verdict: pend.verdict,
-    policyDoc: pend.policyDoc, runError: pend.runError, files: pend.files ?? [], fileless: pend.fileless ?? 0, sha: pend.headTested ?? pend.head,
-    durationS: pend.durationS, runUrl, repo, defaultBranch: pend.defaultBranch || "main", runId: env.GITHUB_RUN_ID || null,
-  });
+  const render = () =>
+    renderRunReport({
+      rows: pend.rows, results: pend.results, ran: true, mention: pend.mention, evidence, policy: pend.policy, verdict: pend.verdict,
+      policyDoc: pend.policyDoc, runError: pend.runError, files: pend.files ?? [], fileless: pend.fileless ?? 0, sha: pend.headTested ?? pend.head,
+      durationS: pend.durationS, runUrl, repo, defaultBranch: pend.defaultBranch || "main", runId: env.GITHUB_RUN_ID || null,
+    });
+  let md = render();
   const members = new Map((pend.results ?? []).map((r) => [r.test, { status: r.verdict }]));
   const title = String(pend.picture ?? "").replace(/^for \S+ · /, "");
 
   let failure = null;
+  let posted = null;
+  let bodyOf = null;
   try {
     const found = readState(await github.listComments(pend.number), pend.botLogin);
     const state = finalState(found?.state ?? emptyState(pend.head), pend);
     const working = pend.workingId ? { id: pend.workingId } : null;
-    await postResult(ctx, working, resultBody(ctx, pend.asker, { latest: { asked: pend.asked, reply: pend.reply }, picture: pend.picture, state, fallback: pend.fallback, report: md }));
+    bodyOf = (report) => resultBody(ctx, pend.asker, { latest: { asked: pend.asked, reply: pend.reply }, picture: pend.picture, state, fallback: pend.fallback, report });
+    posted = await postResult(ctx, working, bodyOf(md));
     await github.addReaction(pend.kind, pend.commentId, pend.runError ? "confused" : "rocket");
     if (pend.eyes != null) await github.deleteReaction(pend.kind, pend.commentId, pend.eyes).catch(() => {});
   } catch (e) {
     failure = e;
+  }
+  // the result is already posted: the viewer link is added by an edit, and a failure leaves the comment as it is
+  if (posted?.id != null && pend.evidencePath && existsSync(pend.evidencePath)) {
+    try {
+      evidence.viewerUrl = await (deps.publishViewer ?? publishViewer)({
+        github, number: pend.number, headSha: pend.headTested ?? pend.head, packPath: pend.evidencePath,
+        runId: env.GITHUB_RUN_ID, runAttempt: env.GITHUB_RUN_ATTEMPT, server: env.GITHUB_SERVER_URL, log,
+      });
+      if (evidence.viewerUrl) {
+        md = render();
+        await github.updateComment(posted.id, bodyOf(md));
+      }
+    } catch (e) {
+      log(`kane: #${pend.number} evidence viewer not published: ${e.message}`);
+    }
   }
   // the checks are completed even when the comment couldn't be posted
   if (pend.checkId) {
@@ -613,10 +642,69 @@ async function reportStopped(ctx, pend) {
   if (failure) throw failure;
 }
 
+/**
+ * The env, GitHub client and token refresher a phase runs with. auth: oidc trades the job's OIDC token
+ * for both tokens, and the refresher re-exchanges them before GitHub requests and kane-cli calls once
+ * they are near expiry. secrets mode never refreshes.
+ */
+export async function setup(env, { exchange = exchangeTokens, now = Date.now, log = () => {} } = {}) {
+  // the always-step only stops the app; it needs no tokens
+  if (env.KANE_AUTH !== "oidc" || env.KANE_PHASE === "stop-app") {
+    return { env, github: new GitHub(env.GITHUB_TOKEN, env.GITHUB_REPOSITORY, env.GITHUB_API_URL || undefined), refresher: NO_REFRESH };
+  }
+  let tokens;
+  try {
+    tokens = await exchange(env);
+  } catch (e) {
+    await postSignInFailure(env, e, log);
+    throw e;
+  }
+  const refresher = makeRefresher({ env, tokens, exchange, now, log });
+  const github = new GitHub(tokens.githubToken, env.GITHUB_REPOSITORY, env.GITHUB_API_URL || undefined, { beforeRequest: () => refresher.ensure() });
+  refresher.onRefresh((t) => {
+    github.token = t.githubToken;
+  });
+  return { env: withTokens(env, tokens), github, refresher };
+}
+
+/**
+ * Who is waiting on this step: the run step's mention, or in the report step the run it would report.
+ * The run step leaves that only after its own sign-in worked, so one failure gets one comment.
+ */
+async function signInWaiter(env) {
+  if (env.KANE_PHASE === "report") {
+    const file = pendingFile(makePipeline({ ...env, KANE_PIPELINE: "true" }).stateDir);
+    if (!existsSync(file)) return null;
+    const pend = JSON.parse(readFileSync(file, "utf8"));
+    return { number: pend.number, asker: pend.asker };
+  }
+  const event = JSON.parse(await readFile(env.GITHUB_EVENT_PATH, "utf8"));
+  const comment = event?.comment;
+  if (!comment || isBot(comment.user) || isBot(event.sender) || extractMention(comment.body, mentionOf(env)) === null) return null;
+  const number = env.GITHUB_EVENT_NAME === "pull_request_review_comment" ? event.pull_request?.number : event.issue?.number;
+  return number == null ? null : { number, asker: comment.user?.login };
+}
+
+/** The sign-in failure, posted with the workflow's own token (the App token never came); a failed post only warns. */
+async function postSignInFailure(env, error, log) {
+  try {
+    const waiter = await signInWaiter(env);
+    if (!waiter) return;
+    const runUrl = env.GITHUB_RUN_ID ? `${env.GITHUB_SERVER_URL || "https://github.com"}/${env.GITHUB_REPOSITORY}/actions/runs/${env.GITHUB_RUN_ID}` : null;
+    const body = [
+      `${waiter.asker ? `@${waiter.asker} ` : ""}kane-cli couldn't sign in: ${signInProblem(error)}`,
+      ...(runUrl ? ["", `Details are in the [workflow run](${runUrl}).`] : []),
+    ].join("\n");
+    await new GitHub(env.GITHUB_TOKEN, env.GITHUB_REPOSITORY, env.GITHUB_API_URL || undefined).createComment(waiter.number, body);
+  } catch (e) {
+    log(`::warning::kane-cli couldn't post the sign-in failure on the PR (the workflow token needs issues: write): ${e.message}`);
+  }
+}
+
 async function main() {
-  const env = process.env;
-  const github = new GitHub(env.GITHUB_TOKEN, env.GITHUB_REPOSITORY, env.GITHUB_API_URL || undefined);
-  const deps = { github, converse: postConverse, now: Date.now, log: (m) => console.log(m) };
+  const log = (m) => console.log(m);
+  const { env, github, refresher } = await setup(process.env, { log });
+  const deps = { github, refresher, converse: postConverse, now: Date.now, log };
   if (env.KANE_PHASE === "report") return report(env, deps);
   // the always-step's safety net: stop the PR's app if a crash left it running
   if (env.KANE_PHASE === "stop-app") return stopPhase(env, deps);
