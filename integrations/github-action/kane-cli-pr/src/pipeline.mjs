@@ -42,6 +42,11 @@ export function childEnv(env) {
   return Object.fromEntries(Object.entries(env).filter(([k, v]) => v !== undefined && !SECRET.test(k)));
 }
 
+/** kane-cli's env: childEnv with its own HOME; on stage, its project commands use the stage controller too. */
+export function kaneEnvOf(env, home, kaneEnv) {
+  return { ...childEnv(env), HOME: home, ...(kaneEnv === "stage" ? { TESTMUAI_ENV: "stage" } : {}) };
+}
+
 /**
  * What the PR's app (the PR's own code) must not see beyond the secrets: the runner's files it
  * could write a forged result through (RUNNER_TEMP, GITHUB_OUTPUT/ENV/PATH/STATE/STEP_SUMMARY),
@@ -83,8 +88,7 @@ export function makePipeline(env, deps = {}) {
       throw new PipelineError(`kane can't run kane-cli: ${e.message}.`);
     }
     mkdirSync(homes.kane, { recursive: true, mode: 0o700 });
-    // kane-cli's assurance commands (impact's review) pick their controller from TESTMUAI_ENV, not from the login
-    kane = kaneRunner({ cmd, env: { ...childEnv(deps.kaneEnv ?? process.env), HOME: homes.kane, TESTMUAI_ENV: env.KANE_ENV === "stage" ? "stage" : "prod" } });
+    kane = kaneRunner({ cmd, env: kaneEnvOf(deps.kaneEnv ?? process.env, homes.kane, env.KANE_ENV) });
     // a long job's oidc tokens are refreshed before each kane-cli call
     const exec = kane.exec;
     kane.exec = async (...args) => {

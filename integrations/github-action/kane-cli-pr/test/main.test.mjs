@@ -832,3 +832,34 @@ test("the conversation client signs with the oidc token as Bearer, else the user
   assert.equal(conversationClient({ KANE_CONVERSATION_URL: "https://controller.test/v1" }), null, "no credentials, no client");
   assert.equal(conversationClient({ LT_USERNAME: "u", LT_ACCESS_KEY: "k" }), null, "no URL, no client");
 });
+
+for (const words of ["use project 2", "USE PROJECT p-123", "new project", "New Project Checkout", "list projects", "List Projects please"]) {
+  test(`the Kane App's command "${words}" gets no reply, reaction or run (trigger and sweep)`, async () => {
+    const c = human(`@kane-cli ${words}`, { minute: 0 });
+    const later = human(`@kane-cli: ${words}`, { minute: 1 });
+    const { github, requests, deps } = setup({ comments: [c, later] });
+    await run(issueEvent(c), ENV, deps);
+    assert.equal(requests.length, 0);
+    assert.deepEqual(github.writeCalls, []);
+  });
+}
+
+test("the sweep skips a Kane App command but still answers a normal request", async () => {
+  const c = human("@kane-cli list projects", { minute: 0 });
+  const cmd = human("@kane-cli use project 3", { minute: 1 });
+  const ask = human("@kane-cli what does this PR change?", { minute: 2 });
+  const { github, requests, deps } = setup({ comments: [c, cmd, ask], answer: (r) => ({ ...ANSWER, reply: `re: ${r.text}` }) });
+  await run(issueEvent(c), ENV, deps);
+  assert.deepEqual(requests.map((r) => r.request.message.text), ["what does this PR change?"]);
+  assert.deepEqual(github.contents("issue", c.id), []);
+  assert.deepEqual(github.contents("issue", cmd.id), []);
+  assert.deepEqual(github.contents("issue", ask.id), ["rocket"]);
+  assert.equal(kaneComments(github).length, 1);
+});
+
+test("a request that only mentions projects later is still kane's", async () => {
+  const c = human("@kane-cli which project are these tests in?");
+  const { requests, deps } = setup({ comments: [c] });
+  await run(issueEvent(c), ENV, deps);
+  assert.equal(requests.length, 1);
+});
