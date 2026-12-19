@@ -9,7 +9,7 @@ import { createServer } from "node:net";
 import { run, report, stopPhase } from "../src/main.mjs";
 import { FakeGitHub, BOT } from "./fake-github.mjs";
 import { readState, MARKER } from "../src/state.mjs";
-import { NEEDS_PROJECT_MARKER, NOT_LINKED, NO_ACCESS } from "../src/impact.mjs";
+import { NOT_LINKED, NO_ACCESS } from "../src/impact.mjs";
 import { prCheckout, kaneScenario, kaneCalls, KANE_CMD, FIXTURES } from "./helpers.mjs";
 
 const REPO = "octo-org/shop";
@@ -395,7 +395,6 @@ test("a kane-cli error during impact is the turn's result, and the tests check f
   const w = world({ kane: { extra: { "impact.ndjson": err, "impact.exit": "2" } } });
   await job(w, human("@kane-cli check this"));
   assert.match(kaneComments(w.github).at(-1).body, /kane couldn't check impact: couldn't reach TestMu/);
-  assert.ok(!kaneComments(w.github).at(-1).body.includes(NEEDS_PROJECT_MARKER));
   assert.equal(w.github.check("kane-cli / tests").conclusion, "failure");
   assert.deepEqual(w.github.contents("issue", w.github.comments.find((x) => x.body === "@kane-cli check this").id), ["confused"]);
 });
@@ -769,13 +768,12 @@ for (const [name, err, reply] of [
   ["unreadable link", { code: "PROJECT_FILE_UNREADABLE", message: "this folder's link to its project could not be read" }, NOT_LINKED],
   ["no access", { code: "PROJECT_NO_ACCESS", message: 'you don\'t have access to "p-1", the project this folder is linked to' }, NO_ACCESS],
 ]) {
-  test(`impact refused (${name}): kane asks for a project and marks the comment for the App`, async () => {
+  test(`impact refused (${name}): kane says how to link a project`, async () => {
     const ndjson = `${JSON.stringify({ type: "error", v: 1, verb: "impact", ...err })}\n{"type":"done","v":1,"verb":"impact","exit":2}\n`;
     const w = world({ kane: { extra: { "impact.ndjson": ndjson, "impact.exit": "2" } } });
     await job(w, human("@kane-cli check this"));
     const body = kaneComments(w.github).at(-1).body;
     assert.ok(body.includes(`\n@octocat ${reply}`), body);
-    assert.ok(body.includes(NEEDS_PROJECT_MARKER), body);
     assert.ok(!/couldn't check impact/.test(body));
     assert.ok(readState(w.github.comments).state, "the state marker is still there");
     assert.equal(w.github.check("kane-cli / tests").conclusion, "failure");

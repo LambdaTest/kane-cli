@@ -6,25 +6,20 @@ import { tmpdir } from "node:os";
 import { isAbsolute, join, relative, resolve } from "node:path";
 import { PipelineError, errorOf } from "./kane.mjs";
 
-/** The App reacts to this marker by listing the projects to link. */
-export const NEEDS_PROJECT_MARKER = "<!-- kane-cli:needs-project -->";
-const PICK = "The Kane App will list your projects: reply `@kane-cli use project <number>` or `@kane-cli new project`.";
+const PICK = "Link one by committing `.testmuai/assurance.json` with its `projectId` and `projectName`.";
 export const NOT_LINKED = `This repository isn't linked to a Test Manager project kane-cli can use yet. ${PICK}`;
 export const NO_ACCESS = `This repository is linked to a project your account can't open. ${PICK}`;
-
-/** kane-cli refused because the folder's project link is missing, unreadable or not the asker's. */
-export class NeedsProjectError extends PipelineError {}
 
 const LINK_CODES = new Set(["IMPACT_LINKED_ONLY", "PROJECT_FILE_UNREADABLE"]);
 const NOT_LINKED_WORDS = /not_assurance_project|assurance\.json|folder linked to|link to its project could not be read/i;
 
-/** NeedsProjectError for a project-link refusal in `events`, else null. */
+/** A PipelineError in plain words for a project-link refusal in `events`, else null. */
 function linkRefusal(events) {
   const e = events.find((x) => x.type === "error");
   if (!e) return null;
   const text = JSON.stringify(e);
-  if (e.code === "PROJECT_NO_ACCESS" || /you don't have access to/i.test(String(e.message ?? ""))) return new NeedsProjectError(NO_ACCESS);
-  if (LINK_CODES.has(e.code) || NOT_LINKED_WORDS.test(text)) return new NeedsProjectError(NOT_LINKED);
+  if (e.code === "PROJECT_NO_ACCESS" || /you don't have access to/i.test(String(e.message ?? ""))) return new PipelineError(NO_ACCESS);
+  if (LINK_CODES.has(e.code) || NOT_LINKED_WORDS.test(text)) return new PipelineError(NOT_LINKED);
   return null;
 }
 
