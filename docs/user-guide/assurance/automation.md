@@ -103,8 +103,8 @@ Validation failures (bad inputs, unknown source, the fork guard) ride the stream
 | type | payload highlights |
 |---|---|
 | `evolve_batch` | `--from-stale` only, first: `stale_nodes`, `use_cases` |
-| `evolve_target` | once per designed use-case, before any question: `ref?`, `use_case`, `pairs` (the blast radius), `because?` |
-| `evolve_paused` | a question has no answer yet; the run ends here with exit `3`: `pending_questions[]` (id `evolve:<use-case>`, options `proceed` / `decline`), `resume`, `next[]` |
+| `evolve_target` | once per designed use-case, before any question: `ref?`, `use_case`, `pairs` (the blast radius), `because?`, and *(0.10.21)* `gap_answers?[]` (`id`, `title`, `answer`: the answered [gaps](./design.md#gaps) this update follows) |
+| `evolve_paused` | a question has no answer yet; the run ends here with exit `3`: `pending_questions[]` (id `evolve:<use-case>`, options `proceed` / `decline`), `resume`, `next[]`, and *(0.10.21)* `gap_answers?[]` (each with its `use_case`) |
 | `evolve_skipped` | a use-case not evolved: `use_case`, `reason` (`declined` \| `no-design`). `no-design` appears in `--from-stale` batches only; an explicit target that was never designed refuses with exit `2` |
 | `child_start` / `child_end` | around the design run: `child: "design"`, `subject` / `ok`, `dur_s`, `exit_code?` |
 | *(the design run's events)* | between the brackets, stamped `verb: "design"`: every event of `design tests --mode agent` except its `done`; a paused design session arrives as `session_paused` |

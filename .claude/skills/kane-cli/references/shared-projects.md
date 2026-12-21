@@ -108,6 +108,11 @@ from `context list --mode agent`), then ask **once for the batch**: "I found the
 approved them yet, so tell me any to leave out or change first." Pass `--allow-unreviewed` only after a yes, and only for the use-cases they keep. A person at a terminal approves them by finishing the
 session there.
 
+**Changes to use-cases the project already has** (0.10.21+). A session can hold a change to an existing use-case
+(`session_save` `held_changes`). Saved from agent mode, it stays saved but not applied. A person who finishes the session
+at a terminal applies each one as that use-case's next version, approved; one whose use-case or source changed since
+stays held with the session.
+
 **Gaps** (0.10.21+). A design leaves gaps: what it couldn't settle by itself (`assurance.md` §5.1). The project keeps
 them, so every folder linked to it sees and settles the same ones. After step 5 the save reports their count
 (`session_save.open_gaps`); list them with `kane-cli gap list --mode agent` and settle one, on the person's word, with

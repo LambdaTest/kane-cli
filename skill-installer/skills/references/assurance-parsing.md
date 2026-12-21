@@ -93,8 +93,8 @@ Use `text` + `options[].label` + `recommended_index` + `rationale` to decide or 
 | Event | When | Payload |
 |---|---|---|
 | `evolve_batch` | `--from-stale`, first | `stale_nodes`, `use_cases` |
-| `evolve_target` | once per designed use-case, before any question | `ref?`, `use_case`, `pairs` (the blast radius), `because?` |
-| `evolve_paused` | a question has no answer; the run ends here, exit `3` | `pending_questions[]` (id `evolve:<use-case>`, options `proceed` / `decline`), `resume`, `next[]` (two ready commands: proceed all, decline all) |
+| `evolve_target` | once per designed use-case, before any question | `ref?`, `use_case`, `pairs` (the blast radius), `because?`, `gap_answers?[{id, title, answer}]` (0.10.21+: the answered gaps this update follows) |
+| `evolve_paused` | a question has no answer; the run ends here, exit `3` | `pending_questions[]` (id `evolve:<use-case>`, options `proceed` / `decline`), `resume`, `next[]` (two ready commands: proceed all, decline all), `gap_answers?[{use_case, id, title, answer}]` (0.10.21+) |
 | `child_start` / `child_end` | around the design run, after a proceed | `child: "design"`, `subject` / `ok`, `dur_s`, `exit_code?` |
 | *(the design run's events)* | between the two, stamped `verb: "design"` | every event of `design tests --mode agent` except its `done`; a paused design session arrives as `session_paused` with `sid`, `resume`, `next[]` |
 | `evolve_diff` | after a clean design run | `use_case`, `generation` (`before`, `after`), `superseded[]`, `minted[]`, `retained[]` (pairs as `scenario` + `test`), `moves[]` (`ac`, `before[]`, `after[]`) |
@@ -103,7 +103,7 @@ Use `text` + `options[].label` + `recommended_index` + `rationale` to decide or 
 | `done` | last | `status`, `exit_code`, `next?`: `complete` 0, `refused` 2, `paused` 3, `error` with the design run's own code; `next[]` carries every paused session's resume, uncapped; *(0.10.21+)* `open_gaps?` (as design's) after a complete run that designed |
 
 - **Answering.** `--answer evolve:<use-case>=1` (or `=proceed`) and `--answer evolve:<use-case>=2` (or `=decline`), repeatable, with `--mode agent`. A refused answer is `error` + `done` with nothing before it.
-- **Refusals.** An explicit target that is fresh and has no `--because`, that was never designed, or that is out of date only because its source changed (`evolve_skipped` `source_changed`; `--because` lets it run), exits `2`. A `--from-stale` run with nothing stale exits `0`, and one whose every stale use-case is source-changed sends those `evolve_skipped` events and exits `0`.
+- **Refusals.** An explicit target that was never designed exits `2`. So does one that is fresh and has no `--because`, or that is out of date only because its source changed (`evolve_skipped` `source_changed`; `--because` lets it run), unless an answered gap waits for it (0.10.21+): that answer starts the update by itself, even on a use-case that is still proposed. A `--from-stale` run also takes every use-case an answer waits for (0.10.21+). A `--from-stale` run with nothing stale exits `0`, and one whose every stale use-case is source-changed sends those `evolve_skipped` events and exits `0`.
 - **Batches.** Every use-case runs whatever the earlier ones did. The exit is the first design-run code that is neither 0 nor 3; otherwise 3 if any paused; otherwise 0.
 
 ## Sync events (verb `sync`) *(0.8.14+)*

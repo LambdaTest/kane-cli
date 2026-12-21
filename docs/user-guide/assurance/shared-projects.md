@@ -137,6 +137,8 @@ kane-cli cover                                     # the project's coverage
 
 To see what's in the project at any point, run `kane-cli context list`.
 
+**Finishing a session applies held changes** *(0.10.21)*. When a session holds a change to a use-case the project already has, finishing it in the chat applies the change as that use-case's next version, approved. A session saved from agent mode keeps such changes saved but not applied. See [Building the context graph](./context.md#in-a-shared-project).
+
 **Gaps are the project's** *(0.10.21)*. The [gaps](./design.md#gaps) a design couldn't settle are kept in the project, so every folder linked to it sees the same ones. The save of a design or an update ends with their count. List them with `kane-cli gap list` and settle one from any linked folder with `kane-cli gap resolve <gap>`: that writes to the project at once, with no session to save. An answer reaches the tests with the next `kane-cli maintain evolve <use-case>`, saved like any session.
 
 ## Where everything lives
