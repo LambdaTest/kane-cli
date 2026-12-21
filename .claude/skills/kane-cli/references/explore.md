@@ -39,7 +39,7 @@ kane-cli explore run --project <id> --url <app url> --prompt "<what to explore>"
 - Under `read_only`, the setup steps in `--deps` (a sign-in, for example) still run as written, so put in `--deps` only
   what the person allows.
 - An exploration spends credits while it runs, and so does each design job it starts (§4). Without `--max-leases` it
-  runs until it runs out of work. Tell the person before `explore run`, and offer a limit when credits matter (§2).
+  runs until it runs out of work or reaches 90 minutes. Tell the person before `explore run`, and offer a limit when credits matter (§2).
 - A project that isn't shared yet is shared by the exploration's first design job, as the person who started the run.
   If they may not create test cases in it, no tests are designed: `explore context status` shows `context.enabled: true`
   with `context.off_reason: "mark_refused"`. Tell the person: "Ask a Test Manager admin for permission to create test
@@ -71,11 +71,10 @@ Add these to `explore run` only when the person's request needs them:
 | Only some sites | `--allow-domain <host>`, repeatable (the URL's host is always in, subdomains included) |
 | A control it must never press | `--deny "<control name>"`, repeatable, under either policy |
 | A `read_only` run of an app that reads its data through POST | `--allow-post <host/path>`, repeatable, only for an endpoint the person confirms only reads; its host must be the URL's or one passed with `--allow-domain` |
-| Start from one screen of the map it already has | `--focus "<screen>"` (a later run; the screen's name or words from it). On this machine it also needs `--exploration-id <exploration-id>` |
-| A limit on the explorer's work | `--max-leases <n>`: it stops after n pieces of work (leases), and the run ends `budget`. Every run also stops at built-in limits (an hour, 400 actions or 800 model calls), also `budget`. Neither limits the design jobs' credits: for a map with no new tests, see the next rows |
+| A limit on the explorer's work | `--max-leases <n>`: it stops after n pieces of work (leases), and the run ends `budget`. Every run also stops after 90 minutes, on this machine too (the HyperExecute job's 120-minute timeout, less 30 minutes for the run to end cleanly), also `budget`; there is no built-in limit on actions or model calls. Neither limits the design jobs' credits: for a map with no new tests, see the next rows |
 | More browsers at once | `--max-parallel <n>` (default 1; up to 20 cloud browsers, 4 with Chrome on this machine). Each may sign in once: keep 1 for an app that allows one login |
 | A map, no tests | `--no-context`, on the project's first exploration only; for an existing one, `explore context off` (§4) |
-| How deep it goes, what counts as slow, whether findings are checked again | `--depth-caps`, `--slow-budget`, `--no-recheck`: `kane-cli explore run --help` gives their values |
+| How deep it goes, what counts as slow, whether findings are checked again | `--depth-caps`, `--slow-budget`, `--no-recheck`: `kane-cli explore run --help` gives their values. Without `--depth-caps` nothing caps how many controls it tries per screen |
 | An app on `localhost` or a private network | `--tunnel-name <name>`, through a LambdaTest tunnel on the person's machine (below) |
 | To explore from this machine | `--local-orchestration` (Chrome here, `--headless` for no window; or `--browser remote` for cloud browsers). The command then waits for the run to end (§1), and Ctrl+C stops it |
 
