@@ -7,6 +7,42 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.10.21] - 2026-12-21
+
+### Gaps you can see and answer
+- **New gap commands** — `gap list`, `gap show`, and `gap resolve` let you see what a design couldn't determine, read the details, and answer it directly.
+- **Answering is forgiving** — type a free-form answer next to an option and the option is kept; a bare-word answer to a decision keeps your exact wording; answers are checked against that gap's own options.
+- **Resolve tells you what happens next** — the resolve line says whether your answer needs an update, and running `gap resolve` with no flag lists the flags that gap actually accepts.
+- **Readable output** — `gap show` puts the date of an answer before the answer itself, list output says why each gap is shown, and durations or amounts always state their unit.
+
+### Gaps work the same in local folders and shared projects
+- **Same commands in both places** — `gap list` and `gap resolve` work the same in a local folder and in a shared project.
+- **Folder history is kept** — a folder records what was done to each gap.
+- **Every design reports its gaps** — designs are handed the project's known gaps at the start and say what they did with each one.
+
+### Answers that stick
+- **A settled gap stays settled** — once decided, a project-level gap is never raised again by a later design; it can only be explicitly reopened, and a reopen is offered only when it would actually be taken.
+- **Conflicting updates are refused** — an update that would undo something you settled is sent back instead of silently applied.
+- **Nothing gets lost mid-flight** — an answer given during a design that didn't complete is saved as waiting rather than dropped, an answer that never landed is named, and a save tells you which answers it couldn't record.
+- **Stable identifiers** — a gap id you were given keeps finding that gap after updates.
+
+### Linked runs can hold changes
+- **Changes to existing use cases are held, not lost** — a linked run can hold a change to an existing use case of any shape, and finishing the session applies those changes.
+- **Finishing approves what's new** — completing a held change approves its new use cases while keeping the summary visible and the original citations intact.
+- **Waiting answers don't block updates** — a use case that isn't approved yet can be updated while one of its answers is still waiting.
+
+### Clearer "is this design done?"
+- **Finished means finished** — a design reads as finished only when what's saved has nothing left to design; a redesign that stopped partway still reports a phase remaining, while a finished design with a gap does not.
+- **Continue names the next step** — resuming a design at rest in a linked folder or web session tells you which phase comes next.
+
+### New defaults
+- **No default limit on actions or model calls** — runs are no longer capped by a built-in number.
+- **No default per-screen cap** — `--depth-caps` is now the only cap.
+- **Wall clock follows your job** — a run's default wall clock now matches the HyperExecute job timeout.
+
+### Fixes
+- **Local updates after an answer** — a local update that follows an answer no longer requires an approved use case.
+
 ## [0.10.20] - 2026-12-17
 
 ### Email testing with Test Inbox
