@@ -430,7 +430,7 @@ test("a bot-written state with junk fields doesn't break the turn", async () => 
   deps.conversation.script = (body) => (requests.push({ request: body }), { tools: [{ name: "gh_results", args: {} }], answer: "Nothing yet." });
   await run(issueEvent(c), ENV, deps);
   assert.equal(requests[0].request.conversation_id, undefined);
-  assert.deepEqual(conversation.results[0].result.data, { results: [], impacted: [] });
+  assert.deepEqual(conversation.results[0].result.data, { counts: [], tests: { results: [], impacted: [] } });
   assert.match(kaneComments(github).at(-1).body, /Nothing yet\./);
 });
 

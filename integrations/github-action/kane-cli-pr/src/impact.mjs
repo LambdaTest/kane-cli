@@ -131,12 +131,11 @@ export async function splitByBase(rows, { cwd, baseSha }) {
  * `baseUrl` (optional) points only this impact call at another controller (TESTMUAI_BASE_URL),
  * e.g. one that serves the impact@1 template; runs and evidence keep the env's own controller.
  */
-export async function runImpact({ kane, cwd, baseSha, diff, judge = true, tmp, baseUrl = null }) {
+export async function runImpact({ kane, cwd, baseSha, diff, tmp, baseUrl = null }) {
   const dir = tmp ?? mkdtempSync(join(tmpdir(), "kane-impact-"));
   const input = join(dir, `pr-${Date.now()}.diff`);
   writeFileSync(input, String(diff ?? ""));
-  // v2 always judges and refuses --no-judge; it's passed only when the config turns the judge off
-  const { events } = await kane.exec(["context", "impact", "--input", input, "--mode", "agent", ...(judge === false ? ["--no-judge"] : [])], { cwd, ...(baseUrl ? { env: { TESTMUAI_BASE_URL: baseUrl } } : {}) });
+  const { events } = await kane.exec(["context", "impact", "--input", input, "--mode", "agent"], { cwd, ...(baseUrl ? { env: { TESTMUAI_BASE_URL: baseUrl } } : {}) });
   const result = parseImpact(events);
   const ucTitle = new Map((result.use_cases ?? []).map((u) => [String(u.id).toLowerCase(), u.title ?? null]));
   // the requirements each test verifies, by title (the final comment groups tests under them)

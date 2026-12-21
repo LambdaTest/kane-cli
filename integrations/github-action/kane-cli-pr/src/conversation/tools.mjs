@@ -90,13 +90,16 @@ export function makeTools(t) {
       const head = t.pull.head?.sha ?? null;
       const results = (s.results ?? []).map((r) => ({ id: r.test, verdict: r.verdict, ...(r.reason ? { reason: String(r.reason).slice(0, 500) } : {}), ...(r.path ? { file: r.path } : {}) }));
       const impacted = (s.impacted ?? []).map((r) => ({ id: r.test, title: r.title ?? null, why: r.why ?? null, file: r.path ?? null, new_in_pr: r.new ?? null }));
-      if (!results.length && !impacted.length) return ok("no impact check or run on this PR yet", { results: [], impacted: [] });
+      if (!results.length && !impacted.length) return ok("no impact check or run on this PR yet", { counts: [], tests: { results: [], impacted: [] } });
+      // `counts` stays the only list at the top: that is what the conversation can draw as a table or a chart
+      const counts = { passed: 0, failed: 0 };
+      for (const r of results) counts[r.verdict] = (counts[r.verdict] ?? 0) + 1;
       return ok(`last run on ${sha7(s.run_sha) ?? "no commit yet"}: ${results.length} result${results.length === 1 ? "" : "s"}; ${impacted.length} impacted`, {
         run_sha: s.run_sha,
         head_sha: head,
         head_moved: Boolean(s.run_sha && head && s.run_sha !== head),
-        results,
-        impacted,
+        counts: results.length ? Object.entries(counts).map(([verdict, tests]) => ({ verdict, tests })) : [],
+        tests: { results, impacted },
       });
     },
 

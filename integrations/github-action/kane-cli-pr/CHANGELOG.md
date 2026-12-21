@@ -2,6 +2,12 @@
 
 What changed in the kane-cli-pr action. Each version is the tag `kane-cli-pr-v<version>`; `kane-cli-pr-v1` is the current 1.x. kane-cli's own changes are in [the repository's changelog](../../../CHANGELOG.md).
 
+## 1.0.1
+
+- `auth: oidc` on prod uses the sign-in exchange's new address.
+- Fixed: `@kane-cli show the results as a chart` draws the last run's results.
+- Removed the `impact.judge` setting: `false` made every impact check fail. A `.github/kane-cli.yml` that still has it keeps working, and the setting is ignored.
+
 ## 1.0.0
 
 The first release.

@@ -26,10 +26,6 @@ heal: true
 # How many tests run at once on the runner (one Chrome each), 1 to 8.
 parallel: 2
 
-impact:
-  # true lets a model judge which tests the diff affects, with a reason each (spends credits).
-  judge: true
-
 # The PR's own build, started from the PR checkout while its tests run. Every test is pointed at
 # app.url with --override-start-url.
 app:
