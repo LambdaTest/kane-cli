@@ -52,7 +52,7 @@ permissions:
 # ...
       - name: kane-cli
         id: kane
-        uses: LambdaTest/kane-cli/integrations/github-action/kane-cli-pr@main
+        uses: LambdaTest/kane-cli/integrations/github-action/kane-cli-pr@kane-cli-pr-v1
         with:
           phase: run
           auth: oidc
@@ -63,7 +63,7 @@ permissions:
 
       - name: kane-cli report
         if: always()
-        uses: LambdaTest/kane-cli/integrations/github-action/kane-cli-pr@main
+        uses: LambdaTest/kane-cli/integrations/github-action/kane-cli-pr@kane-cli-pr-v1
         with:
           phase: report
           auth: oidc
