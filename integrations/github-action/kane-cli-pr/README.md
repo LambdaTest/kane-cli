@@ -72,7 +72,7 @@ permissions:
 
 The Kane App token does the GitHub writes. The workflow token needs `contents: read`, plus `issues: write` for one case: when the exchange refuses a step's sign-in, kane-cli posts the reason on the PR with the workflow token, since there is no App token to post with. A network error, a 429 or a 5xx from the exchange is retried once first. With `auth: oidc` the bot login comes from the exchange (the `bot-login` input is ignored). Both tokens last about an hour, and a long run exchanges new ones before they expire.
 
-With the App, a maintainer can also link the repository to a Test Manager project from the PR. When kane-cli can't use the repository's project (it isn't linked, the link can't be read, or your account can't open the project), kane replies with that and the App lists your projects. Reply `@kane-cli list projects` to see them again, `@kane-cli use project <number or id>` to link one, or `@kane-cli new project [name]` to create one. The App answers these three commands; the action ignores them.
+With the App you can also link each repository to a Test Manager project on the LambdaTest integrations page. When the PR checkout has no `.testmuai/assurance.json`, kane writes one from that link before it runs. A committed file always wins.
 
 Without the App:
 Add `LT_USERNAME` and `LT_ACCESS_KEY` as repository secrets (TestMu dashboard, Settings > Keys). The action signs kane-cli in with `kane-cli login --username … --access-key …` in a per-job home directory and removes that login when the job ends.
@@ -116,7 +116,7 @@ Write `@kane-cli` at the start of a line, then ask in your own words. kane answe
 
 A check or a run is work that outlasts the reply: kane says it has started, and posts the result with its answer when the work is done. One request starts at most one test run per job.
 
-When the conversation can't be reached (or the credentials are empty, or the default branch has no `.testmuai/assurance.json`), kane falls back to word rules: `help`; `go ahead` / `run` / `rerun` (with `fail` → the failed tests); `check` / `impact` / `break` / `affect`; anything else gets a short "couldn't read that" reply. Replies made this way carry the note *kane's reader was unavailable; matched by keywords*, and the job log carries a warning when an admin needs to fix the credentials.
+When the conversation can't be reached (or the credentials are empty, or the repository links no project), kane falls back to word rules: `help`; `go ahead` / `run` / `rerun` (with `fail` → the failed tests); `check` / `impact` / `break` / `affect`; anything else gets a short "couldn't read that" reply. Replies made this way carry the note *kane's reader was unavailable; matched by keywords*, and the job log carries a warning when an admin needs to fix the credentials.
 
 Who may ask and who may run is set by `access` in `.github/kane-cli.yml`. Anyone else gets a one-line refusal. A comment edited to add `@kane-cli` does not trigger a run (GitHub sends no event for it); post a new comment instead.
 

@@ -57,9 +57,8 @@ export function renderWorking({ asked, progress = [], state, mention = "@kane-cl
  * @asker (the one notification; null mentions nobody). `mention` is the configured mention
  * word; it alone is left live in the text. `fallback` adds FALLBACK_NOTE under the answer.
  * `report` (a run's badges and sections, final.mjs) replaces the picture and the reply hint.
- * `tag` is a hidden marker of kane's own (never user text), put before the state.
  */
-export function renderComment({ asker, latest, picture, state, mention = "@kane-cli", fallback = false, report = null, tag = null }) {
+export function renderComment({ asker, latest, picture, state, mention = "@kane-cli", fallback = false, report = null }) {
   const who = asker == null ? "" : `${/^[A-Za-z0-9-]+$/.test(asker) ? `@${asker}` : safe(asker, mention)} `;
   const parts = [HEADER, "", "**You asked**", quote(latest.asked, mention), "", `${who}${safe(unlinkBlocks(latest.reply, latest.blocks), mention).trim()}`];
   if (fallback) parts.push(FALLBACK_NOTE);
@@ -71,7 +70,6 @@ export function renderComment({ asker, latest, picture, state, mention = "@kane-
     if (picture) parts.push("", `**Current picture** · ${safe(picture, mention).trim()}`);
     parts.push("", `<sub>Reply with \`${mention} …\`</sub>`);
   }
-  if (tag) parts.push("", tag);
   parts.push("", MARKER, writeState(state));
   return parts.join("\n");
 }

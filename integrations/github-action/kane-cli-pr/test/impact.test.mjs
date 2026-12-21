@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { kaneRunner } from "../src/kane.mjs";
-import { runImpact, parseImpact, whyOf, headline, splitByBase, existsAt, NeedsProjectError, NOT_LINKED, NO_ACCESS } from "../src/impact.mjs";
+import { runImpact, parseImpact, whyOf, headline, splitByBase, existsAt, NOT_LINKED, NO_ACCESS } from "../src/impact.mjs";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { prCheckout, kaneScenario, kaneCalls, KANE_CMD, FIXTURES } from "./helpers.mjs";
@@ -14,8 +14,8 @@ const events = (name) => readFileSync(join(FIXTURES, name), "utf8").split("\n").
 test("parseImpact reads impact_result.tests; an error event becomes the error's message", () => {
   const r = parseImpact(events("impact.ndjson"));
   assert.deepEqual(r.tests.map((t) => t.id), ["t-4", "t-19", "t-9"]);
-  assert.throws(() => parseImpact([{ type: "error", code: "CONNECTION_FAILED", message: "couldn't reach TestMu" }, { type: "done", exit: 2 }]), (e) => !(e instanceof NeedsProjectError) && e.message === "kane couldn't check impact: couldn't reach TestMu");
-  assert.throws(() => parseImpact([]), (e) => !(e instanceof NeedsProjectError) && /no impact_result/.test(e.message));
+  assert.throws(() => parseImpact([{ type: "error", code: "CONNECTION_FAILED", message: "couldn't reach TestMu" }, { type: "done", exit: 2 }]), (e) => e.message === "kane couldn't check impact: couldn't reach TestMu");
+  assert.throws(() => parseImpact([]), (e) => /no impact_result/.test(e.message));
 });
 
 test("parseImpact: a missing, unreadable or inaccessible project link asks for a project", () => {
@@ -31,7 +31,7 @@ test("parseImpact: a missing, unreadable or inaccessible project link asks for a
     [{ message: 'you don\'t have access to "p-1", the project this folder is linked to' }, NO_ACCESS],
   ];
   for (const [err, reply] of cases) {
-    assert.throws(() => parseImpact([{ type: "error", ...err }, { type: "done", exit: 2 }]), (e) => e instanceof NeedsProjectError && e.message === reply, JSON.stringify(err));
+    assert.throws(() => parseImpact([{ type: "error", ...err }, { type: "done", exit: 2 }]), (e) => e.message === reply, JSON.stringify(err));
   }
 });
 
