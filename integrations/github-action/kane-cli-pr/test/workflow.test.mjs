@@ -65,7 +65,7 @@ test("an empty exchange-url defaults to the Kane exchange for kane-env", () => {
   const step = action.runs.steps.find((s) => s.id === "kane");
   const expr = step.env.KANE_EXCHANGE_URL;
   assert.ok(expr.includes("inputs.exchange-url != '' && inputs.exchange-url"));
-  assert.ok(expr.includes("'https://integrations.lambdatest.com/api/githubci/oidc/exchange'"));
+  assert.ok(expr.includes("'https://api.lambdatest.com/lis/api/v1/githubci/oidc/exchange'"));
   assert.ok(expr.includes("inputs.kane-env == 'stage' && 'https://stage-integrations.lambdatestinternal.com/api/githubci/oidc/exchange'"));
   assert.equal(action.inputs["exchange-url"].default, "");
 });
