@@ -220,18 +220,17 @@ test("progress: the working comment is edited per member, at most once per 5 s",
   assert.equal(memberEdits.length, 1, "throttled: one member edit inside 5 s");
 });
 
-test("heal: the default omits --no-adaptive-heal; heal: false adds it; impact.judge false adds --no-judge, true drops it", async () => {
-  const dflt = world({ cfg: config({ judge: true }) });
+test("heal: the default omits --no-adaptive-heal; heal: false adds it; a leftover impact.judge changes nothing", async () => {
+  const dflt = world({ cfg: config() });
   await job(dflt, human("@kane-cli check this"));
   assert.ok(!argvOf(dflt.fake, ["testrun", "run"])[0].includes("--no-adaptive-heal"));
   const off = world({ cfg: config({ heal: false, judge: false }) });
   await job(off, human("@kane-cli check this"));
   assert.ok(argvOf(off.fake, ["testrun", "run"])[0].includes("--no-adaptive-heal"));
-  assert.ok(argvOf(off.fake, ["context", "impact"])[0].includes("--no-judge"));
-  const on = world({ cfg: config({ heal: true, judge: true }) });
+  assert.ok(!argvOf(off.fake, ["context", "impact"])[0].includes("--no-judge"), "kane-cli refuses --no-judge");
+  const on = world({ cfg: config({ heal: true }) });
   await job(on, human("@kane-cli check this"));
   assert.ok(!argvOf(on.fake, ["testrun", "run"])[0].includes("--no-adaptive-heal"));
-  assert.ok(!argvOf(on.fake, ["context", "impact"])[0].includes("--no-judge"));
 });
 
 test("login runs first with the env flag, and the access key never reaches the log or a comment", async () => {
@@ -389,9 +388,12 @@ test("state carries real impacted and results, and the next turn reads them thro
   await job(w, human("@kane-cli why did gift wrap fail?", { minute: 1 }));
   const [read] = w.conversation.results.filter((r) => r.name === "gh_results");
   assert.equal(read.result.status, "ok");
-  assert.deepEqual(read.result.data.results.map((r) => [r.id, r.verdict]), [["t-4", "passed"], ["t-19", "failed"]]);
-  assert.equal(read.result.data.impacted[1].why, "pricing.js now adds the wrap fee inside subtotal(), which this test totals");
+  assert.deepEqual(read.result.data.tests.results.map((r) => [r.id, r.verdict]), [["t-4", "passed"], ["t-19", "failed"]]);
+  assert.equal(read.result.data.tests.impacted[1].why, "pricing.js now adds the wrap fee inside subtotal(), which this test totals");
   assert.equal(read.result.data.head_moved, false);
+  // one top-level list of [label, number] rows: the only shape the conversation can chart
+  assert.deepEqual(read.result.data.counts, [{ verdict: "passed", tests: 1 }, { verdict: "failed", tests: 1 }]);
+  assert.deepEqual(Object.keys(read.result.data).filter((k) => Array.isArray(read.result.data[k])), ["counts"]);
   assert.equal(argvOf(w.fake, ["testrun", "run"]).length, 1, "an answer runs nothing");
   assert.match(kaneComments(w.github).at(-1).body, /\n@octocat t-19 failed at step 6\./);
 });

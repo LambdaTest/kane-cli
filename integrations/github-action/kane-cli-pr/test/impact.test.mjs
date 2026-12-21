@@ -46,7 +46,7 @@ test("impact split: a test on the base commit is impacted, one added by the PR i
   const pr = prCheckout();
   const fake = kaneScenario();
   const kane = kaneRunner({ cmd: splitCommand(KANE_CMD), env: { ...process.env, FAKE_KANE_DIR: fake } });
-  const rows = await runImpact({ kane, cwd: pr.dir, baseSha: pr.baseSha, diff: "diff --git a/x b/x\n+gift\n", judge: false });
+  const rows = await runImpact({ kane, cwd: pr.dir, baseSha: pr.baseSha, diff: "diff --git a/x b/x\n+gift\n" });
   assert.deepEqual(
     rows.map((r) => [r.test, r.new, r.path]),
     [
@@ -61,17 +61,8 @@ test("impact split: a test on the base commit is impacted, one added by the PR i
   const [call] = kaneCalls(fake);
   assert.deepEqual(call.argv.slice(0, 2), ["context", "impact"]);
   assert.equal(call.argv[call.argv.indexOf("--mode") + 1], "agent");
-  assert.ok(call.argv.includes("--no-judge"), "judge off → --no-judge");
   assert.equal(call.cwd, pr.dir);
   assert.equal(readFileSync(join(fake, "impact-input.diff"), "utf8"), "diff --git a/x b/x\n+gift\n", "the diff file is the PR's diff");
-});
-
-test("impact.judge true drops --no-judge", async () => {
-  const pr = prCheckout();
-  const fake = kaneScenario();
-  const kane = kaneRunner({ cmd: splitCommand(KANE_CMD), env: { ...process.env, FAKE_KANE_DIR: fake } });
-  await runImpact({ kane, cwd: pr.dir, baseSha: pr.baseSha, diff: "d", judge: true });
-  assert.ok(!kaneCalls(fake)[0].argv.includes("--no-judge"));
 });
 
 test("fix 8: only failed, broken and interrupted count as failing; not_run is shown on its own", () => {

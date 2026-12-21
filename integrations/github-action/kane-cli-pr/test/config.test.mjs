@@ -13,7 +13,6 @@ test("no file gives the defaults", () => {
     policy: null,
     heal: true,
     parallel: 1,
-    impact: { judge: true },
     app: null,
   });
   assert.deepEqual(parseConfig(""), parseConfig(null));
@@ -31,7 +30,6 @@ test("a full file is read", () => {
     policy: null,
     heal: true,
     parallel: 1,
-    impact: { judge: true },
     app: null,
   });
 });
@@ -41,11 +39,11 @@ test("auto_continue defaults to true and can be turned off", () => {
   assert.equal(parseConfig("auto_continue: false\n").autoContinue, false);
 });
 
-test("the run keys: policy, heal, impact.judge and app", () => {
-  const c = parseConfig("policy: .github/kane/checkout-policy.yaml\nheal: true\nimpact:\n  judge: true\napp:\n  start: npm start\n  url: http://127.0.0.1:3000\n  ready_path: /health\n");
+test("the run keys: policy, heal and app; the removed impact.judge is ignored", () => {
+  const c = parseConfig("policy: .github/kane/checkout-policy.yaml\nheal: true\nimpact:\n  judge: false\napp:\n  start: npm start\n  url: http://127.0.0.1:3000\n  ready_path: /health\n");
   assert.equal(c.policy, ".github/kane/checkout-policy.yaml");
   assert.equal(c.heal, true);
-  assert.deepEqual(c.impact, { judge: true });
+  assert.equal(c.impact, undefined);
   assert.deepEqual(c.app, { start: "npm start", url: "http://127.0.0.1:3000", readyPath: "/health", timeoutMs: 60_000 });
   assert.deepEqual(parseConfig("app:\n  start: npm start\n").app, { start: "npm start", url: "http://127.0.0.1:3000", readyPath: "/", timeoutMs: 60_000 }, "url, ready_path and timeout default");
   assert.equal(parseConfig("app:\n  start: npm run build && npm start\n  timeout_seconds: 180\n").app.timeoutMs, 180_000, "timeout_seconds for a build");
@@ -69,8 +67,6 @@ test("bad shapes are ConfigErrors", () => {
     "version: 2",
     "policy: 3",
     "heal: maybe",
-    "impact: true",
-    "impact:\n  judge: 1\n",
     "app: npm start",
     "app:\n  url: http://x\n",
     "app:\n  start: npm start\n  url: not a url\n",
