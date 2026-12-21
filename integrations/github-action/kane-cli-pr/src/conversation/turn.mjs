@@ -58,15 +58,20 @@ export function conversationClient(env, { refresher = null, fetchImpl, turnTimeo
   });
 }
 
-/** The project a `.testmuai/assurance.json` links, or null. */
-export function projectOf(text) {
+function idIn(json, key) {
   try {
-    const id = JSON.parse(String(text ?? ""))?.projectId;
+    const id = JSON.parse(String(json ?? ""))?.[key];
     return typeof id === "string" && /^[A-Za-z0-9_-]{1,100}$/.test(id) ? id : null;
   } catch {
     return null;
   }
 }
+
+/** The project a `.testmuai/assurance.json` links, or null. */
+export const projectOf = (text) => idIn(text, "projectId");
+
+/** The project linked on the integrations page (KANE_PROJECT, from the exchange), or null. */
+export const linkedOnPage = (text) => idIn(text, "id");
 
 /** Why a turn could not be used, for the log: the code alone, never a body. A warning when an admin must act. */
 export function fallbackLines(code) {

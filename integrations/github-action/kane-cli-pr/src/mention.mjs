@@ -30,10 +30,3 @@ export function extractMention(body, mention = "@kane-cli") {
   }
   return null;
 }
-
-const APP_COMMAND = /^(?:use\s+project|new\s+project|list\s+projects)(?![A-Za-z0-9_-])/i;
-
-/** True for the Kane App's own project commands (`use project`, `new project`, `list projects`): the App answers them. */
-export function isAppCommand(words) {
-  return APP_COMMAND.test(String(words ?? ""));
-}

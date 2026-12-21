@@ -86,7 +86,15 @@ async function exchangeOnce(env, url, { fetchImpl, mask, now }) {
     ltExpiresIn: Number(body.lt_token_expires_in) || 3600,
     githubExpiresAt: Number.isFinite(githubExpiresAt) ? githubExpiresAt : null,
     botLogin: body.bot_login || null,
+    project: projectOf(body.project),
   };
+}
+
+/** The repository's linked Test Manager project from the exchange, or null when absent or malformed. */
+export function projectOf(v) {
+  const id = typeof v?.id === "string" ? v.id.trim() : "";
+  const name = typeof v?.name === "string" ? v.name.trim() : "";
+  return /^[A-Za-z0-9_-]{1,64}$/.test(id) && name && name.length <= 255 ? { id, name } : null;
 }
 
 const TOKEN_LIKE = /\beyJ[\w-]+\.[\w-]+\.[\w-]*|\bgh[pousr]_\w+/g;
@@ -164,7 +172,7 @@ export const NO_REFRESH = Object.freeze({ tokens: null, onRefresh() {}, async en
  * posted with the App token, so the App's own login is the bot login (the input's default is github-actions[bot]).
  */
 export function withTokens(env, t) {
-  return { ...env, GITHUB_TOKEN: t.githubToken, KANE_LT_TOKEN: t.ltToken, KANE_LT_EXPIRES_IN: String(t.ltExpiresIn), KANE_BOT_LOGIN: t.botLogin || env.KANE_BOT_LOGIN || "" };
+  return { ...env, GITHUB_TOKEN: t.githubToken, KANE_LT_TOKEN: t.ltToken, KANE_LT_EXPIRES_IN: String(t.ltExpiresIn), KANE_BOT_LOGIN: t.botLogin || env.KANE_BOT_LOGIN || "", KANE_PROJECT: t.project ? JSON.stringify(t.project) : "" };
 }
 
 /**

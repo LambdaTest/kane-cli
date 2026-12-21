@@ -4,14 +4,14 @@ import { readFile } from "node:fs/promises";
 import { appendFileSync, existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { extractMention, isAppCommand } from "./mention.mjs";
+import { extractMention } from "./mention.mjs";
 import { parseConfig, ConfigError } from "./config.mjs";
 import { readState, addTurns, emptyState, answeredUpto, KANE_LOGIN } from "./state.mjs";
 import { renderComment, renderWorking, oneLine } from "./render.mjs";
 import { fallbackAnswer, COULDNT_READ } from "./fallback.mjs";
 import { decide } from "./decide.mjs";
 import { GitHub } from "./github.mjs";
-import { conversationClient, converse, fallbackLines, finishTask, followTurn, projectOf, runFinished, taskReporter, PROJECT_FILE } from "./conversation/turn.mjs";
+import { conversationClient, converse, fallbackLines, finishTask, followTurn, linkedOnPage, projectOf, runFinished, taskReporter, PROJECT_FILE } from "./conversation/turn.mjs";
 import { makeTools } from "./conversation/tools.mjs";
 import { exchangeTokens, withTokens, makeRefresher, signInProblem, NO_REFRESH } from "./oidc.mjs";
 import { publishViewer } from "./viewer.mjs";
@@ -21,7 +21,6 @@ import { policyLine } from "./report.mjs";
 import { renderRunReport, hasVerdict, evidenceLink } from "./final.mjs";
 import { testsConclusion, policyConclusion } from "./testrun.mjs";
 import { stopApp } from "./app.mjs";
-import { NeedsProjectError, NEEDS_PROJECT_MARKER } from "./impact.mjs";
 
 /**
  * One kane comment per request. GitHub doesn't notify on a mention added by editing, so the
@@ -40,12 +39,6 @@ export const NOT_A_PR = "kane works on pull requests.";
 export const FAILED = "kane hit an error and couldn't finish this. Ask again to retry.";
 export const FORK = "kane doesn't answer on pull requests from forks: the workflow carries secrets.";
 const askRefusal = (ask) => `Only ${ask.join(", ")} can ask kane here.`;
-
-/** The request in a comment, or null when there is none or it is one of the Kane App's commands. */
-const requestIn = (body, mention) => {
-  const words = extractMention(body, mention);
-  return words === null || isAppCommand(words) ? null : words;
-};
 
 const isBot = (user) => user?.type === "Bot" || /\[bot\]$/.test(user?.login ?? "");
 const mentionOf = (env) => (/^@[A-Za-z0-9_-]+$/.test(env.KANE_MENTION ?? "") ? env.KANE_MENTION : DEFAULT_MENTION);
@@ -384,8 +377,7 @@ async function answerComment(ctx, target) {
         const state = answeredUpto(e?.conversation ? { ...prev, ...e.conversation } : prev, comment.created_at);
         // kane's own words for what stopped it (a PipelineError) are shown; anything else stays in the log
         const reply = e instanceof PipelineError ? e.message : FAILED;
-        const tag = e instanceof NeedsProjectError ? NEEDS_PROJECT_MARKER : null;
-        await postResult(ctx, working, resultBody(ctx, comment.user.login, { latest: { asked: words, reply }, picture: null, state, tag }));
+        await postResult(ctx, working, resultBody(ctx, comment.user.login, { latest: { asked: words, reply }, picture: null, state }));
       } catch (e2) {
         ctx.log(`kane: #${ctx.number} couldn't post the error result for comment ${comment.id}: ${e2.message}`);
       }
@@ -428,7 +420,7 @@ async function sweep(ctx, trigger, triggerKind, bound) {
   }
   const items = [...issue.map((c) => ({ c, kind: "issue" })), ...review.map((c) => ({ c, kind: "review" }))]
     .filter(({ c, kind }) => !(kind === triggerKind && c.id === trigger.id) && !ctx.isKane(c.user) && Date.parse(c.created_at) >= bound)
-    .map((x) => ({ ...x, words: requestIn(x.c.body, ctx.mention) }))
+    .map((x) => ({ ...x, words: extractMention(x.c.body, ctx.mention) }))
     .filter(({ words }) => words !== null)
     .sort((a, b) => Date.parse(a.c.created_at) - Date.parse(b.c.created_at));
   let handled = 0;
@@ -478,8 +470,16 @@ export async function run(event, env, deps) {
     isPR: review || Boolean(event.issue?.pull_request),
     repo: env.GITHUB_REPOSITORY ?? "",
     conversation: deps.conversation !== undefined ? deps.conversation : conversationClient(env, { refresher: deps.refresher }),
-    // the project comes from the default branch's link file, never from the PR's own copy
-    projectLink: memo(async () => projectOf(await github.getDefaultBranchFile(PROJECT_FILE).catch(() => null))),
+    // The default branch's link file (never the PR's own copy), else the project the exchange named. A file
+    // that is there but can't be read is not replaced: the conversation could be about the wrong project.
+    projectLink: memo(async () => {
+      try {
+        const file = await github.getDefaultBranchFile(PROJECT_FILE);
+        return file === null ? linkedOnPage(env.KANE_PROJECT) : projectOf(file);
+      } catch {
+        return null;
+      }
+    }),
     // Best effort: GitHub refuses big diffs (406), and the turn can still answer without one.
     diff: memo(() => github.getDiff(number).catch((e) => `[diff unavailable: ${e?.status ?? "error"}]`)),
     prContext: memo(async () => {
@@ -496,7 +496,7 @@ export async function run(event, env, deps) {
   const kind = review ? "review" : "issue";
   // Read before this run answers anything, so answering the trigger can't raise the bound past older misses.
   const bound = ctx.isPR ? await sweepBound(ctx, comment) : NaN;
-  const words = requestIn(comment.body, mention);
+  const words = extractMention(comment.body, mention);
   if (words !== null) {
     await answerComment(ctx, {
       comment,
@@ -724,7 +724,7 @@ async function signInWaiter(env) {
   }
   const event = JSON.parse(await readFile(env.GITHUB_EVENT_PATH, "utf8"));
   const comment = event?.comment;
-  if (!comment || isBot(comment.user) || isBot(event.sender) || requestIn(comment.body, mentionOf(env)) === null) return null;
+  if (!comment || isBot(comment.user) || isBot(event.sender) || extractMention(comment.body, mentionOf(env)) === null) return null;
   const number = env.GITHUB_EVENT_NAME === "pull_request_review_comment" ? event.pull_request?.number : event.issue?.number;
   return number == null ? null : { number, asker: comment.user?.login };
 }
