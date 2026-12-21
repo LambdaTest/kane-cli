@@ -104,6 +104,11 @@ export class GitHub {
     return (await this.request("GET", `/repos/${this.repo}/pulls/${n}`)).data;
   }
 
+  /** The PR's changed files (GitHub lists up to 3000). */
+  listPullFiles(n) {
+    return this.all(`/repos/${this.repo}/pulls/${n}/files?per_page=100`);
+  }
+
   async getDiff(n) {
     return (await this.request("GET", `/repos/${this.repo}/pulls/${n}`, { accept: "application/vnd.github.diff", raw: true })).data;
   }

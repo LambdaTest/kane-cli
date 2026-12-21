@@ -5,12 +5,14 @@ import { FakeGitHub, BOT } from "./fake-github.mjs";
 import { readState, writeState, emptyState, MARKER } from "../src/state.mjs";
 import { COULDNT_READ } from "../src/fallback.mjs";
 import { FALLBACK_NOTE } from "../src/render.mjs";
+import { FakeConversation, turnOf } from "./fake-conversation.mjs";
 
 const REPO = "octo-org/shop";
 const SHA = "a1b2c3d4e5f6";
 const ENV = {
   GITHUB_EVENT_NAME: "issue_comment",
-  KANE_CONVERSE_URL: "https://converse.test/v1/integration/github/converse",
+  KANE_CONVERSATION_URL: "https://controller.test/v1",
+  GITHUB_REPOSITORY: "octo-org/shop",
   LT_USERNAME: "lt-user",
   LT_ACCESS_KEY: "lt-key",
 };
@@ -42,15 +44,20 @@ function issueEvent(comment, { pr = true } = {}) {
 
 const ANSWER = { understood: "explain how this PR affects checkout", reply: "The fee sits inside subtotal(); ask @bob.", action: "answer", args: { tests: null, policy: null } };
 
-function setup({ comments = [], answer = ANSWER, pull = PULL, config = CONFIG, reviewComments = [], permissions = {}, bot } = {}) {
-  const github = new FakeGitHub({ comments, pull, diff: DIFF, config, reviewComments, permissions, ...(bot ? { bot } : {}) });
+export const PROJECT = "proj-test-1";
+const LINK = JSON.stringify({ projectId: PROJECT, projectName: "Shop" });
+
+function setup({ comments = [], answer = ANSWER, pull = PULL, config = CONFIG, reviewComments = [], permissions = {}, bot, link = LINK } = {}) {
+  const github = new FakeGitHub({ comments, pull, diff: DIFF, config, reviewComments, permissions, files: link ? { ".testmuai/assurance.json": link } : {}, ...(bot ? { bot } : {}) });
   const requests = [];
   const logs = [];
-  const converse = async (url, auth, request) => {
-    requests.push({ url, auth, request });
-    return typeof answer === "function" ? answer(request) : answer;
-  };
-  return { github, requests, logs, deps: { github, converse, now: () => 0, log: (l) => logs.push(l) } };
+  const conversation = new FakeConversation({
+    script: (body) => {
+      requests.push({ request: body });
+      return turnOf(typeof answer === "function" ? answer(body) : answer);
+    },
+  });
+  return { github, requests, logs, conversation, deps: { github, conversation, now: () => 0, log: (l) => logs.push(l) } };
 }
 
 const kaneComments = (github) => github.comments.filter((c) => c.user.login === BOT.login && c.body.includes(MARKER));
@@ -114,21 +121,19 @@ test("a bad kane-cli.yml is said in kane's comment, reaction confused", async ()
 
 test("first ask creates kane's comment with @asker and rocket", async () => {
   const c = human("@kane-cli why would this break checkout?");
-  const { github, requests, deps } = setup({ comments: [c] });
+  const { github, requests, conversation, deps } = setup({ comments: [c] });
   await run(issueEvent(c), ENV, deps);
 
   assert.equal(requests.length, 1);
-  const { url, auth, request } = requests[0];
-  assert.equal(url, ENV.KANE_CONVERSE_URL);
-  assert.equal(auth, `Basic ${Buffer.from("lt-user:lt-key").toString("base64")}`);
-  assert.equal(request.text, "why would this break checkout?");
-  assert.equal(request.event, "comment");
-  assert.deepEqual(request.author, { login: "octocat", association: "OWNER", may: ["ask", "run"] });
-  assert.deepEqual(request.pr.changed_files, ["src/cart/pricing.js"]);
-  assert.match(request.pr.diff, /gift wrap/);
-  assert.equal(request.config.dry_run, true);
-  assert.deepEqual(request.config.policies, ["checkout"]);
-  assert.equal(request.state.head_sha_matches, true);
+  const { request } = requests[0];
+  assert.equal(request.surface, "github");
+  assert.equal(request.conversation_id, undefined, "a PR's first turn starts its conversation");
+  assert.equal(request.client_turn_id, `gh-issue-${c.id}`);
+  assert.deepEqual(request.context, { project_id: PROJECT });
+  assert.deepEqual(request.client, { time_zone: "UTC" });
+  assert.equal(request.message.text, "why would this break checkout?");
+  assert.deepEqual(request.github, { repo: REPO, pr: 1, head_sha: SHA, asker: "octocat", association: "OWNER", may: "run" });
+  assert.equal(conversation.results.length, 0);
 
   const all = kaneComments(github);
   assert.equal(all.length, 1);
@@ -136,9 +141,13 @@ test("first ask creates kane's comment with @asker and rocket", async () => {
   assert.match(body, /\n@octocat /);
   assert.match(body, /> why would this break checkout\?/);
   assert.match(body, /ask @​bob/);
+  assert.ok(!body.includes(FALLBACK_NOTE));
   assert.deepEqual(github.contents("issue", c.id), ["rocket"]);
 
   const { state } = readState(github.comments);
+  assert.equal(state.v, 2);
+  assert.equal(state.conversation_id, "c_test");
+  assert.equal(state.project_id, PROJECT);
   assert.equal(state.head_sha, SHA);
   assert.equal(state.last_action, "answer");
   assert.deepEqual(state.turns, [
@@ -152,31 +161,75 @@ test("NOTIFY_ON_RESULT is on: edits don't notify, so the result is a new comment
 });
 
 test("second ask adds its own comment and leaves the first one alone", async () => {
-  const old = { ...emptyState(SHA), last_action: "help", turns: [{ who: "OWNER", said: "help" }, { who: "kane", said: "usage" }] };
+  const old = { ...emptyState(SHA), last_action: "help", conversation_id: "c_prev", project_id: PROJECT, turns: [{ who: "OWNER", said: "help" }, { who: "kane", said: "usage" }] };
   const prior = { id: 50, user: BOT, body: `@octocat here's what I found.\n\n${MARKER}\n${writeState(old)}`, created_at: "2026-10-26T09:00:00Z" };
   const c = human("@kane-cli what does this PR change?", { login: "maria", association: "MEMBER", minute: 5 });
   const { github, requests, deps } = setup({ comments: [prior, c] });
   await run(issueEvent(c), ENV, deps);
 
-  assert.deepEqual(requests[0].request.conversation, old.turns);
+  assert.equal(requests[0].request.conversation_id, "c_prev", "the PR's conversation goes on");
   assert.ok(!github.calls.some(([m, id]) => (m === "deleteComment" || m === "updateComment") && id === 50), "the earlier comment is never touched");
   const all = kaneComments(github);
   assert.equal(all.length, 2);
   assert.equal(all[0].body, prior.body);
   assert.equal(github.comments.at(-1).id, all[1].id, "this request's comment is the newest");
   assert.match(all[1].body, /\n@maria /);
-  assert.doesNotMatch(all[1].body, /Earlier with kane/);
   assert.equal(readState(github.comments).state.turns.length, 4);
-  assert.deepEqual(requests[0].request.author.may, ["ask", "run"]);
+  assert.deepEqual(requests[0].request.github.may, "run");
+});
+
+test("a conversation of another project is not continued: the turn starts a new one", async () => {
+  const old = { ...emptyState(SHA), conversation_id: "c_prev", project_id: "proj-other" };
+  const prior = { id: 50, user: BOT, body: `x\n${MARKER}\n${writeState(old)}`, created_at: "2026-10-26T09:00:00Z" };
+  const c = human("@kane-cli what does this PR change?", { minute: 5 });
+  const { requests, deps } = setup({ comments: [prior, c] });
+  await run(issueEvent(c), ENV, deps);
+  assert.equal(requests[0].request.conversation_id, undefined);
+});
+
+test("a conversation the controller refuses (another PR) is dropped once and the turn starts a new one", async () => {
+  const old = { ...emptyState(SHA), conversation_id: "c_prev", project_id: PROJECT };
+  const prior = { id: 50, user: BOT, body: `x\n${MARKER}\n${writeState(old)}`, created_at: "2026-10-26T09:00:00Z" };
+  const c = human("@kane-cli what does this PR change?", { minute: 5 });
+  const { github, requests, logs, deps } = setup({ comments: [prior, c], answer: (body) => (body.conversation_id ? { fail: true } : ANSWER) });
+  deps.conversation.script = (body) => {
+    requests.push({ request: body });
+    return body.conversation_id ? { fail: "PR_MISMATCH", status: 422 } : turnOf(ANSWER);
+  };
+  await run(issueEvent(c), ENV, deps);
+  assert.deepEqual(requests.map((r) => r.request.conversation_id), ["c_prev", undefined]);
+  assert.equal(requests[1].request.client_turn_id, `gh-issue-${c.id}-new`);
+  assert.ok(logs.some((l) => /refused \(PR_MISMATCH\); starting a new one/.test(l)));
+  assert.deepEqual(github.contents("issue", c.id), ["rocket"]);
+  assert.equal(readState(github.comments).state.conversation_id, "c_test");
+});
+
+test("the blocks an answer carries are drawn under it: a chart, then a table", async () => {
+  const c = human("@kane-cli how did runs go this week?");
+  const { github, deps } = setup({ comments: [c] });
+  deps.conversation.script = () => ({
+    answer: "Mostly green this week.",
+    blocks: [
+      { type: "chart", kind: "bar_chart", title: "Runs by status", source: "t1", x: "status", y: "runs", series: [{ name: "runs", points: [{ x: "passed", y: 14 }, { x: "failed", y: 4 }] }] },
+      { type: "table", source: "t2", columns: ["test", "status"], rows: [["t-3", "passed"]] },
+    ],
+  });
+  await run(issueEvent(c), ENV, deps);
+  const body = kaneComments(github)[0].body;
+  const answer = body.indexOf("Mostly green this week."), chart = body.indexOf("```mermaid"), table = body.indexOf("| t-3 | passed |");
+  assert.ok(answer > 0 && chart > answer && table > chart, body);
+  assert.ok(!readState(github.comments).state.turns.at(-1).said.includes("mermaid"), "the state keeps the words, not the blocks");
 });
 
 test("a MEMBER-only run list leaves a COLLABORATOR with ask only", async () => {
   const c = human("@kane-cli go ahead", { association: "COLLABORATOR" });
-  const { github, requests, deps } = setup({ comments: [c], answer: { understood: "run", reply: "I would run them.", action: "run", args: { tests: "impacted", policy: null } } });
-  await run(issueEvent(c), ENV, deps);
-  assert.deepEqual(requests[0].request.author.may, ["ask"]);
-  assert.match(kaneComments(github)[0].body, /Only OWNER, MEMBER can run tests here\./);
-  assert.deepEqual(github.contents("issue", c.id), ["confused"]);
+  const { github, requests, conversation, deps } = setup({ comments: [c], answer: { understood: "run", reply: "Only owners and members can run tests here.", action: "run", args: { tests: "impacted", policy: null } } });
+  await run(issueEvent(c), ENV, { ...deps, pipelineOverride: true });
+  assert.deepEqual(requests[0].request.github.may, "ask");
+  assert.equal(conversation.results[0].result.status, "error");
+  assert.match(conversation.results[0].result.summary, /dry run|only OWNER, MEMBER can run tests here/);
+  assert.equal(conversation.tasks.length, 0);
+  assert.deepEqual(github.contents("issue", c.id), ["rocket"]);
 });
 
 test("thanks → +1 only, no comment change", async () => {
@@ -189,32 +242,27 @@ test("thanks → +1 only, no comment change", async () => {
   assert.equal(github.comments.find((x) => x.id === 50).body, prior.body);
 });
 
-test("a none answer after the working comment was created deletes it; earlier comments stay", async () => {
+test("a none answer from the word rules after the working comment was created deletes it; earlier comments stay", async () => {
   const prior = { id: 50, user: BOT, body: `@octocat here's what I found.\n\n${MARKER}\n${writeState(emptyState(SHA))}`, created_at: "2026-10-26T09:00:00Z" };
-  const c = human("@kane-cli nice one", { minute: 5 });
+  const c = human("@kane-cli nice one, thanks", { minute: 5 });
   const none = { understood: "praise", reply: "", action: "none", args: { tests: null, policy: null } };
   const { github, deps } = setup({ comments: [prior, c], answer: none });
-  await run(issueEvent(c), ENV, deps);
+  await run(issueEvent(c), ENV, { ...deps, conversation: null });
   assert.deepEqual(github.contents("issue", c.id), ["+1"]);
-  assert.deepEqual(github.writes.map((w) => w.op), ["create", "delete"]);
-  assert.equal(github.writes[0].id, github.writes[1].id, "the working comment is the one deleted");
   assert.equal(github.comments.find((x) => x.id === 50).body, prior.body);
   assert.equal(kaneComments(github).length, 1);
-
-  const fresh = setup({ comments: [c], answer: none });
-  await run(issueEvent(c), ENV, fresh.deps);
-  assert.equal(kaneComments(fresh.github).length, 0, "no comment remains for this request");
-  assert.deepEqual(fresh.github.contents("issue", c.id), ["+1"]);
 });
 
-test("endpoint null → fallback reply used", async () => {
+test("a conversation that can't be reached → the word rules answer", async () => {
   const c = human("@kane-cli go ahead");
-  const { github, requests, deps } = setup({ comments: [c], answer: null });
+  const { github, requests, logs, deps } = setup({ comments: [c], answer: null });
   await run(issueEvent(c), ENV, deps);
   assert.equal(requests.length, 1);
+  assert.ok(logs.includes("conversation: fallback (NETWORK)"), logs.join("\n"));
   const body = kaneComments(github)[0].body;
   assert.match(body, /I would run the impacted tests on this PR\./);
   assert.match(body, /Current picture/);
+  assert.ok(body.includes(FALLBACK_NOTE));
   assert.deepEqual(github.contents("issue", c.id), ["rocket"]);
 
   const c2 = human("@kane-cli flibbertigibbet");
@@ -224,49 +272,74 @@ test("endpoint null → fallback reply used", async () => {
   assert.deepEqual(s2.github.contents("issue", c2.id), ["confused"]);
 });
 
-test("no converse URL or keys → the fallback, without calling the endpoint", async () => {
+test("no linked project on the default branch → the word rules answer, without a turn", async () => {
+  const c = human("@kane-cli help");
+  const { github, requests, logs, deps } = setup({ comments: [c], link: null });
+  await run(issueEvent(c), ENV, deps);
+  assert.equal(requests.length, 0);
+  assert.ok(logs.includes("conversation: fallback (no-project)"));
+  assert.match(kaneComments(github)[0].body, /Here's what kane understands/);
+});
+
+test("a refusal an admin must fix (credentials, an unlisted pack) raises a warning", async () => {
+  const c = human("@kane-cli help");
+  const { logs, deps } = setup({ comments: [c] });
+  deps.conversation.script = () => ({ fail: "CLIENT_PACK_NOT_LISTED", status: 422 });
+  await run(issueEvent(c), ENV, deps);
+  assert.ok(logs.includes("conversation: fallback (CLIENT_PACK_NOT_LISTED)"));
+  assert.equal(logs.filter((l) => l.startsWith("::warning::")).length, 1);
+});
+
+test("no conversation URL or keys → the fallback, without a turn", async () => {
   const c = human("@kane-cli help");
   const { github, requests, deps } = setup({ comments: [c] });
+  delete deps.conversation;
   await run(issueEvent(c), { GITHUB_EVENT_NAME: "issue_comment" }, deps);
   assert.equal(requests.length, 0);
   assert.match(kaneComments(github)[0].body, /Here's what kane understands/);
 });
 
-test("dry run: impact and run say what kane would do, and nothing else happens", async () => {
+test("dry run: a run the turn asks for is refused by the tool, and nothing runs", async () => {
   const c = human("@kane-cli go ahead with the checkout policy");
-  const answer = { understood: "run the impacted tests with the checkout policy ".repeat(5), reply: "I would run the impacted tests with checkout.", action: "impact_then_run", args: { tests: "impacted", policy: "checkout" } };
-  const { github, deps } = setup({ comments: [c], answer });
+  const answer = { understood: "run", reply: "This is a dry run, so nothing ran.", action: "run", args: { tests: "impacted", policy: "checkout" } };
+  const { github, conversation, deps } = setup({ comments: [c], answer });
   await run(issueEvent(c), ENV, deps);
+  assert.deepEqual(conversation.results.map((r) => [r.name, r.result.status]), [["gh_run", "error"]]);
+  assert.match(conversation.results[0].result.summary, /dry run/);
+  assert.equal(conversation.tasks.length, 0);
+  assert.match(kaneComments(github)[0].body, /this is a dry run: nothing runs here/, "the turn relays the tool's refusal");
+  assert.ok(!github.calls.some(([m]) => m === "createCheckRun"));
+});
+
+test("dry run with the word rules: impact and run say what kane would do, and nothing else happens", async () => {
+  const c = human("@kane-cli go ahead");
+  const { github, deps } = setup({ comments: [c] });
+  await run(issueEvent(c), ENV, { ...deps, conversation: null });
   const body = kaneComments(github)[0].body;
   const picture = body.split("\n").find((l) => l.startsWith("**Current picture**"));
   assert.match(picture, /for a1b2c3d/);
-  assert.match(picture, /I would check which tests the 1 changed file affects, then run the impacted tests with the checkout policy/);
+  assert.match(picture, /I would run the impacted tests/);
   assert.match(picture, /dry run/);
-  const understood = /Understood: “([^”]*)”/.exec(picture)[1];
-  assert.ok(understood.length <= 120, String(understood.length));
-  assert.equal(readState(github.comments).state.last_action, "impact_then_run");
+  assert.equal(readState(github.comments).state.last_action, "run");
 });
 
 test("progress edit shows \"Working on it…\" before the final body", async () => {
   const c = human("@kane-cli why would this break checkout?");
   let seenAtCall = null;
   const { github, deps } = setup({ comments: [c] });
-  deps.converse = async () => {
+  deps.conversation.script = () => {
     seenAtCall = kaneComments(github).map((k) => k.body);
-    return ANSWER;
+    return turnOf(ANSWER);
   };
   await run(issueEvent(c), ENV, deps);
   assert.equal(seenAtCall.length, 1);
   assert.match(seenAtCall[0], /^## <img [^\n]*kane-cli · gate-keeper\n\n\*\*You asked\*\*\n> why would this break checkout\?\n\n\*\*Working on it…\*\*/);
-  assert.match(seenAtCall[0], /> why would this break checkout\?/, "the working comment quotes the ask");
   assert.doesNotMatch(seenAtCall[0], /@octocat/, "the working comment mentions nobody");
   assert.ok(seenAtCall[0].includes(MARKER), "the progress comment keeps the marker");
   assert.deepEqual(github.contents("issue", c.id), ["rocket"]);
-  const firstWrite = github.writes[0];
-  assert.match(firstWrite.body, /\*\*Working on it…\*\*/);
+  assert.match(github.writes[0].body, /\*\*Working on it…\*\*/);
   assert.match(github.writes.filter((w) => w.body).at(-1).body, /\n@octocat /);
   assert.deepEqual(github.writes.map((w) => w.op), ["create", "create", "delete"], "progress, answer, then the progress comment goes");
-
   const order = github.calls.map(([m, ...a]) => (m === "addReaction" ? `react:${a[2]}` : m));
   assert.ok(order.indexOf("react:eyes") < order.indexOf("createComment"));
 });
@@ -303,11 +376,11 @@ test("sweep answers a newer unanswered comment", async () => {
   const bot = human("@kane-cli deploy", { login: "ci[bot]", type: "Bot", minute: 4 });
   const older = human("@kane-cli old one", { minute: 0 });
   older.created_at = "2026-10-26T09:59:00Z";
-  const { github, requests, deps } = setup({ comments: [older, c, newer, answered, chatter, bot], answer: (r) => ({ ...ANSWER, reply: `re: ${r.text}` }) });
+  const { github, requests, deps } = setup({ comments: [older, c, newer, answered, chatter, bot], answer: (r) => ({ ...ANSWER, reply: `re: ${r.message.text}` }) });
   github.reactionsOn("issue", answered.id).push({ id: 9, content: "rocket", user: BOT });
   await run(issueEvent(c), ENV, deps);
 
-  assert.deepEqual(requests.map((r) => r.request.text), ["help", "what does this PR change?"]);
+  assert.deepEqual(requests.map((r) => r.request.message.text), ["help", "what does this PR change?"]);
   assert.deepEqual(github.contents("issue", c.id), ["rocket"]);
   assert.deepEqual(github.contents("issue", newer.id), ["rocket"]);
   assert.deepEqual(github.contents("issue", older.id), []);
@@ -322,9 +395,9 @@ test("sweep answers a newer unanswered comment", async () => {
 test("sweep handles at most 5, oldest first", async () => {
   const c = human("@kane-cli help", { minute: 0 });
   const later = [7, 3, 5, 1, 6, 2, 4].map((m) => human(`@kane-cli q${m}`, { minute: m }));
-  const { requests, deps } = setup({ comments: [c, ...later], answer: (r) => ({ ...ANSWER, reply: `re: ${r.text}` }) });
+  const { requests, deps } = setup({ comments: [c, ...later], answer: (r) => ({ ...ANSWER, reply: `re: ${r.message.text}` }) });
   await run(issueEvent(c), ENV, deps);
-  assert.deepEqual(requests.map((r) => r.request.text), ["help", "q1", "q2", "q3", "q4", "q5"]);
+  assert.deepEqual(requests.map((r) => r.request.message.text), ["help", "q1", "q2", "q3", "q4", "q5"]);
 });
 
 test("a run for a comment without a mention still sweeps", async () => {
@@ -342,29 +415,31 @@ test("a review-line comment reacts on the review comment, sends the line, replie
   const { github, requests, deps } = setup({ comments: [] });
   const event = { action: "created", comment: c, pull_request: { ...PULL }, sender: c.user, repository: { full_name: REPO } };
   await run(event, { ...ENV, GITHUB_EVENT_NAME: "pull_request_review_comment" }, deps);
-  assert.equal(requests[0].request.event, "review_comment");
-  assert.deepEqual(requests[0].request.line, { path: "src/cart/pricing.js", line: 12 });
+  assert.equal(requests[0].request.client_turn_id, `gh-review-${c.id}`);
+  assert.deepEqual(requests[0].request.github.review, { path: "src/cart/pricing.js", line: 12 });
   assert.deepEqual(github.contents("review", c.id), ["rocket"]);
   assert.deepEqual(github.contents("issue", c.id), []);
   assert.ok(github.calls.some(([m, n]) => m === "createComment" && n === 1));
 });
 
 test("a bot-written state with junk fields doesn't break the turn", async () => {
-  const junk = { v: 1, head_sha: SHA, turns: [null, { who: "OWNER", said: "hi" }], impacted: "lots", results: { a: 1 }, last_action: 5, pending_question: 7 };
+  const junk = { v: 1, head_sha: SHA, turns: [null, { who: "OWNER", said: "hi" }], impacted: "lots", results: { a: 1 }, last_action: 5, pending_question: 7, conversation_id: 9 };
   const prior = { id: 50, user: BOT, body: `x\n${MARKER}\n${writeState(junk)}`, created_at: "2026-10-26T09:00:00Z" };
-  const c = human("@kane-cli run promo applies", { minute: 5 });
-  const { github, requests, deps } = setup({ comments: [prior, c], answer: { understood: "run", reply: "I would run it.", action: "answer", args: { tests: ["promo applies"], policy: null } } });
+  const c = human("@kane-cli what did the last run find?", { minute: 5 });
+  const { github, requests, conversation, deps } = setup({ comments: [prior, c] });
+  deps.conversation.script = (body) => (requests.push({ request: body }), { tools: [{ name: "gh_results", args: {} }], answer: "Nothing yet." });
   await run(issueEvent(c), ENV, deps);
-  assert.deepEqual(requests[0].request.state.impacted, []);
-  assert.match(kaneComments(github).at(-1).body, /kane doesn't know a test named promo applies on this PR yet\./);
+  assert.equal(requests[0].request.conversation_id, undefined);
+  assert.deepEqual(conversation.results[0].result.data, { results: [], impacted: [] });
+  assert.match(kaneComments(github).at(-1).body, /Nothing yet\./);
 });
 
-test("the request treats an older commit's state as stale", async () => {
+test("the turn sends the PR's current head, and the state moves to it", async () => {
   const prior = { id: 50, user: BOT, body: `x\n${MARKER}\n${writeState(emptyState("0ldsha"))}`, created_at: "2026-10-26T09:00:00Z" };
   const c = human("@kane-cli help", { minute: 5 });
   const { github, requests, deps } = setup({ comments: [prior, c] });
   await run(issueEvent(c), ENV, deps);
-  assert.equal(requests[0].request.state.head_sha_matches, false);
+  assert.equal(requests[0].request.github.head_sha, SHA);
   assert.equal(readState(github.comments).state.head_sha, SHA);
 });
 
@@ -378,7 +453,7 @@ const priorKane = (state = { ...emptyState(SHA), turns: [{ who: "OWNER", said: "
 test("an unexpected failure after 👀 is a final result: @asker error comment, working comment gone, confused, rethrown", async () => {
   const c = human("@kane-cli help");
   const { github, deps } = setup({ comments: [c] });
-  deps.converse = async () => {
+  github.getDiff = () => {
     throw new Error("boom");
   };
   await assert.rejects(run(issueEvent(c), ENV, deps), /boom/);
@@ -394,7 +469,7 @@ test("a failed turn leaves earlier comments byte-identical", async () => {
   const prior = priorKane();
   const c = human("@kane-cli help", { minute: 5 });
   const { github, deps } = setup({ comments: [prior, c] });
-  deps.converse = async () => {
+  github.getDiff = () => {
     throw new Error("boom");
   };
   await assert.rejects(run(issueEvent(c), ENV, deps), /boom/);
@@ -439,7 +514,7 @@ test("a failed delete after the create still posts the answer; the next turn rea
   const c2 = human("@kane-cli help", { minute: 6 });
   github.comments.push(c2);
   await run(issueEvent(c2), ENV, deps);
-  assert.equal(requests.at(-1).request.conversation.length, 4);
+  assert.equal(requests.at(-1).request.conversation_id, "c_test");
 });
 
 test("a gate refusal is one new @asker comment; nothing earlier is deleted or edited", async () => {
@@ -474,7 +549,7 @@ test("an error result doesn't add FAILED as a kane turn, but still moves answere
   const prior = priorKane();
   const c = human("@kane-cli help", { minute: 5 });
   const { github, deps } = setup({ comments: [prior, c] });
-  deps.converse = async () => {
+  github.getDiff = () => {
     throw new Error("boom");
   };
   await assert.rejects(run(issueEvent(c), ENV, deps), /boom/);
@@ -489,7 +564,7 @@ test("an error on a word-rules thanks (no working comment) is confused only, no 
   const prior = priorKane();
   const c = human("@kane-cli thanks", { minute: 5 });
   const { github, deps } = setup({ comments: [prior, c] });
-  deps.converse = async () => {
+  github.getDiff = () => {
     throw new Error("boom");
   };
   await assert.rejects(run(issueEvent(c), ENV, deps), /boom/);
@@ -501,7 +576,7 @@ test("an error on a word-rules thanks (no working comment) is confused only, no 
 
 test("two requests in a row leave two kane comments; the first is byte-identical after the second", async () => {
   const c1 = human("@kane-cli why would this break checkout?", { minute: 0 });
-  const { github, requests, deps } = setup({ comments: [c1], answer: (r) => ({ ...ANSWER, reply: `re: ${r.text}` }) });
+  const { github, requests, deps } = setup({ comments: [c1], answer: (r) => ({ ...ANSWER, reply: `re: ${r.message.text}` }) });
   await run(issueEvent(c1), ENV, deps);
   const [first] = kaneComments(github);
   const firstBody = first.body;
@@ -516,11 +591,9 @@ test("two requests in a row leave two kane comments; the first is byte-identical
   assert.match(all[0].body, /\n@octocat /);
   assert.match(all[1].body, /\n@maria /);
 
-  // state continuity: request 2's conversation carries request 1's turn
-  assert.deepEqual(requests[1].request.conversation, [
-    { who: "OWNER", said: "why would this break checkout?" },
-    { who: "kane", said: "re: why would this break checkout?" },
-  ]);
+  // state continuity: request 2 goes on in request 1's conversation
+  assert.equal(requests[0].request.conversation_id, undefined);
+  assert.equal(requests[1].request.conversation_id, "c_test");
   assert.equal(readState(github.comments).comment.id, all[1].id, "the newest kane comment holds the state");
   assert.equal(readState(github.comments).state.turns.length, 4);
 });
@@ -571,30 +644,22 @@ test("notifyOnResult false: the result edits the working comment in place, with 
   assert.deepEqual(github.contents("issue", c.id), ["rocket"]);
 });
 
-test("a diff GitHub won't serve (406 too large) is sent as unavailable, and the turn still answers", async () => {
+test("a diff GitHub won't serve (406 too large) is told to the tool as unavailable, and the turn still answers", async () => {
   const c = human("@kane-cli what does this PR change?");
-  const { github, requests, deps } = setup({ comments: [c] });
+  const { github, conversation, deps } = setup({ comments: [c] });
+  deps.conversation.script = () => ({ tools: [{ name: "gh_pr_context", args: { part: "diff", page: null } }], answer: "The diff is too large to read." });
   github.getDiff = async () => {
     throw Object.assign(new Error("GitHub GET /repos/o/r/pulls/1 → 406: diff too large"), { status: 406 });
   };
   await run(issueEvent(c), ENV, deps);
-  assert.equal(requests[0].request.pr.diff, "[diff unavailable: 406]");
-  assert.deepEqual(requests[0].request.pr.changed_files, []);
+  assert.equal(conversation.results[0].result.data.text, "[diff unavailable: 406]");
   assert.deepEqual(github.contents("issue", c.id), ["rocket"]);
   assert.doesNotMatch(kaneComments(github)[0].body, /Working on/);
-
-  const c2 = human("@kane-cli help");
-  const s2 = setup({ comments: [c2] });
-  s2.github.getDiff = async () => {
-    throw new Error("fetch failed");
-  };
-  await run(issueEvent(c2), ENV, s2.deps);
-  assert.equal(s2.requests[0].request.pr.diff, "[diff unavailable: error]");
 });
 
 // --- fallback visibility -------------------------------------------------------------
 
-test("a fallback answer carries the keyword note under the reply; an endpoint answer doesn't", async () => {
+test("a fallback answer carries the keyword note under the reply; a conversation answer doesn't", async () => {
   const c = human("@kane-cli go ahead");
   const s1 = setup({ comments: [c], answer: null });
   await run(issueEvent(c), ENV, s1.deps);
@@ -607,15 +672,13 @@ test("a fallback answer carries the keyword note under the reply; an endpoint an
   assert.ok(!kaneComments(s2.github)[0].body.includes(FALLBACK_NOTE));
 });
 
-test("no converse URL or keys logs the no-config fallback and one ::warning::", async () => {
+test("no conversation URL or keys logs the no-config fallback once per turn, never a key", async () => {
   const c = human("@kane-cli help", { minute: 0 });
   const later = human("@kane-cli check impact", { minute: 1 });
   const { github, logs, deps } = setup({ comments: [c, later] });
-  await run(issueEvent(c), { GITHUB_EVENT_NAME: "issue_comment", KANE_CONVERSE_URL: ENV.KANE_CONVERSE_URL }, deps);
-  assert.equal(logs.filter((l) => l === "converse: fallback (no-config)").length, 2, "one line per turn");
-  const warnings = logs.filter((l) => l.startsWith("::warning::"));
-  assert.equal(warnings.length, 1, "the annotation is raised once per run");
-  assert.match(warnings[0], /not configured/);
+  delete deps.conversation;
+  await run(issueEvent(c), { GITHUB_EVENT_NAME: "issue_comment", KANE_CONVERSATION_URL: ENV.KANE_CONVERSATION_URL }, deps);
+  assert.equal(logs.filter((l) => l === "conversation: fallback (no-config)").length, 2, "one line per turn");
   assert.ok(kaneComments(github)[0].body.includes(FALLBACK_NOTE));
   assert.ok(!logs.join("\n").includes("lt-key"));
 });
@@ -641,9 +704,9 @@ test("the sweep starts at kane's answered_upto, so a mention older than the trig
   before.created_at = "2026-10-26T09:58:00Z";
   const missed = human("@kane-cli what does this PR change?", { login: "maria", association: "MEMBER", minute: 1 });
   const trigger = human("@kane-cli help", { minute: 2 });
-  const { github, requests, deps } = setup({ comments: [before, prior, missed, trigger], answer: (r) => ({ ...ANSWER, reply: `re: ${r.text}` }) });
+  const { github, requests, deps } = setup({ comments: [before, prior, missed, trigger], answer: (r) => ({ ...ANSWER, reply: `re: ${r.message.text}` }) });
   await run(issueEvent(trigger), ENV, deps);
-  assert.deepEqual(requests.map((r) => r.request.text), ["help", "what does this PR change?"]);
+  assert.deepEqual(requests.map((r) => r.request.message.text), ["help", "what does this PR change?"]);
   assert.deepEqual(github.contents("issue", missed.id), ["rocket"]);
   assert.deepEqual(github.contents("issue", before.id), []);
   assert.equal(readState(github.comments).state.answered_upto, "2026-10-26T10:02:00.000Z", "never moves back");
@@ -656,9 +719,9 @@ test("the sweep also answers review-line mentions, on their own reactions, with 
   const { github, requests, deps } = setup({ comments: [c], reviewComments: [line, answeredLine] });
   github.reactionsOn("review", answeredLine.id).push({ id: 9, content: "rocket", user: BOT });
   await run(issueEvent(c), ENV, deps);
-  assert.deepEqual(requests.map((r) => r.request.text), ["help", "why is this fee here?"]);
-  assert.equal(requests[1].request.event, "review_comment");
-  assert.deepEqual(requests[1].request.line, { path: "src/cart/pricing.js", line: 12 });
+  assert.deepEqual(requests.map((r) => r.request.message.text), ["help", "why is this fee here?"]);
+  assert.equal(requests[1].request.client_turn_id, `gh-review-${line.id}`);
+  assert.deepEqual(requests[1].request.github.review, { path: "src/cart/pricing.js", line: 12 });
   assert.deepEqual(github.contents("review", line.id), ["rocket"]);
   assert.deepEqual(github.contents("issue", line.id), []);
 });
@@ -667,15 +730,14 @@ test("one sweep item failing is logged and the rest are still answered", async (
   const c = human("@kane-cli help", { minute: 0 });
   const bad = human("@kane-cli explode", { minute: 1 });
   const good = human("@kane-cli what does this PR change?", { minute: 2 });
-  const { github, requests, logs, deps } = setup({
-    comments: [c, bad, good],
-    answer: (r) => {
-      if (r.text === "explode") throw new Error("boom");
-      return { ...ANSWER, reply: `re: ${r.text}` };
-    },
-  });
+  const { github, requests, logs, deps } = setup({ comments: [c, bad, good], answer: (r) => ({ ...ANSWER, reply: `re: ${r.message.text}` }) });
+  const create = github.createComment.bind(github);
+  github.createComment = async (n, body) => {
+    if (body.includes("> explode")) throw new Error("boom");
+    return create(n, body);
+  };
   await run(issueEvent(c), ENV, deps);
-  assert.deepEqual(requests.map((r) => r.request.text), ["help", "explode", "what does this PR change?"]);
+  assert.deepEqual(requests.map((r) => r.request.message.text), ["help", "what does this PR change?"]);
   assert.deepEqual(github.contents("issue", bad.id), ["confused"]);
   assert.deepEqual(github.contents("issue", good.id), ["rocket"]);
   assert.ok(logs.some((l) => l === `kane: #1 sweep of issue comment ${bad.id} failed: boom`), logs.join("\n"));
@@ -686,7 +748,7 @@ test("one sweep item failing is logged and the rest are still answered", async (
 test("bot-login: state, the already-answered check and the sweep use KANE_BOT_LOGIN", async () => {
   const APP = { login: "kane-app[bot]", type: "Bot" };
   const env = { ...ENV, KANE_BOT_LOGIN: "kane-app[bot]" };
-  const old = { ...emptyState(SHA), turns: [{ who: "OWNER", said: "help" }, { who: "kane", said: "usage" }] };
+  const old = { ...emptyState(SHA), conversation_id: "c_app", project_id: PROJECT, turns: [{ who: "OWNER", said: "help" }, { who: "kane", said: "usage" }] };
   const mine = { id: 50, user: APP, body: `x\n${MARKER}\n${writeState(old)}`, created_at: "2026-10-26T09:00:00Z" };
   const actions = { id: 51, user: BOT, body: `x\n${MARKER}\n${writeState(emptyState(SHA))}`, created_at: "2026-10-26T09:01:00Z" };
   const c = human("@kane-cli help", { minute: 0 });
@@ -696,8 +758,8 @@ test("bot-login: state, the already-answered check and the sweep use KANE_BOT_LO
   github.reactionsOn("issue", done.id).push({ id: 9, content: "rocket", user: APP });
   github.reactionsOn("issue", other.id).push({ id: 8, content: "rocket", user: BOT });
   await run(issueEvent(c), env, deps);
-  assert.deepEqual(requests[0].request.conversation, old.turns, "state is read from the bot-login's comment");
-  assert.deepEqual(requests.map((r) => r.request.text), ["help", "what does this PR change?"], "only the bot-login's reaction means answered");
+  assert.equal(requests[0].request.conversation_id, "c_app", "state is read from the bot-login's comment");
+  assert.deepEqual(requests.map((r) => r.request.message.text), ["help", "what does this PR change?"], "only the bot-login's reaction means answered");
   assert.equal(readState(github.comments, "kane-app[bot]").comment.user.login, "kane-app[bot]");
 });
 
@@ -713,7 +775,7 @@ test("bot-login that is a user account (a PAT): its own comments start nothing a
   const later = { ...own, id: 71, created_at: "2026-10-26T10:01:00Z" };
   const s2 = setup({ comments: [c, later], bot: KANE });
   await run(issueEvent(c), env, s2.deps);
-  assert.deepEqual(s2.requests.map((r) => r.request.text), ["help"]);
+  assert.deepEqual(s2.requests.map((r) => r.request.message.text), ["help"]);
 });
 
 // --- authorization beyond author_association ------------------------------------------
@@ -725,7 +787,8 @@ test("an unlisted association with write, maintain or admin on the repo counts a
     const c = human("@kane-cli go ahead", { login: "maria", association: "CONTRIBUTOR" });
     const { github, requests, deps } = setup({ comments: [c], config: MEMBERS, permissions: { maria: perm }, answer: { understood: "run", reply: "I would run them.", action: "run", args: { tests: "impacted", policy: null } } });
     await run(issueEvent(c), ENV, deps);
-    assert.deepEqual(requests[0].request.author, { login: "maria", association: "CONTRIBUTOR", may: ["ask", "run"] }, perm);
+    assert.deepEqual(requests[0].request.github.may, "run", perm);
+    assert.equal(requests[0].request.github.association, "CONTRIBUTOR", perm);
     assert.deepEqual(github.contents("issue", c.id), ["rocket"], perm);
     assert.equal(github.calls.filter(([m]) => m === "getPermission").length, 1, "looked up once");
   }
@@ -751,23 +814,45 @@ test("a listed association never costs a permission lookup; write+ lifts ask-onl
   const c2 = human("@kane-cli go ahead", { login: "colla", association: "COLLABORATOR" });
   const s2 = setup({ comments: [c2], permissions: { colla: "write" } });
   await run(issueEvent(c2), ENV, s2.deps);
-  assert.deepEqual(s2.requests[0].request.author.may, ["ask", "run"]);
+  assert.deepEqual(s2.requests[0].request.github.may, "run");
 });
 
-test("auth oidc: the converse call carries the TestMu token as Bearer, not the access key", async () => {
-  const c = human("@kane-cli how does this PR affect checkout?");
-  const { requests, deps } = setup({ comments: [c] });
-  const env = { GITHUB_EVENT_NAME: "issue_comment", KANE_CONVERSE_URL: ENV.KANE_CONVERSE_URL, KANE_LT_TOKEN: "lt-short-token" };
-  await run(issueEvent(c), env, deps);
-  assert.equal(requests.length, 1);
-  assert.equal(requests[0].auth, "Bearer lt-short-token");
+test("the conversation client signs with the oidc token as Bearer, else the username and key", async () => {
+  const { conversationClient } = await import("../src/conversation/turn.mjs");
+  const seen = [];
+  const fetchImpl = async (url, init) => {
+    seen.push(init.headers.Authorization);
+    return new Response(JSON.stringify({ task_id: "k_1", created: true }), { status: 201 });
+  };
+  await conversationClient({ KANE_CONVERSATION_URL: "https://controller.test/v1", KANE_LT_TOKEN: "lt-short-token" }, { fetchImpl }).registerTask("c", {});
+  await conversationClient({ KANE_CONVERSATION_URL: "https://controller.test/v1", LT_USERNAME: "lt-user", LT_ACCESS_KEY: "lt-key" }, { fetchImpl }).registerTask("c", {});
+  const refresher = { ensure: async () => {}, tokens: { ltToken: "refreshed" } };
+  await conversationClient({ KANE_CONVERSATION_URL: "https://controller.test/v1", KANE_LT_TOKEN: "old" }, { fetchImpl, refresher }).registerTask("c", {});
+  assert.deepEqual(seen, ["Bearer lt-short-token", `Basic ${Buffer.from("lt-user:lt-key").toString("base64")}`, "Bearer refreshed"]);
+  assert.equal(conversationClient({ KANE_CONVERSATION_URL: "https://controller.test/v1" }), null, "no credentials, no client");
+  assert.equal(conversationClient({ LT_USERNAME: "u", LT_ACCESS_KEY: "k" }), null, "no URL, no client");
 });
 
 test("project requests like `use project 2` reach kane like any other request", async () => {
   const c = human("@kane-cli use project 2");
   const { requests, deps } = setup({ comments: [c] });
   await run(issueEvent(c), ENV, deps);
-  assert.deepEqual(requests.map((r) => r.request.text), ["use project 2"]);
+  assert.deepEqual(requests.map((r) => r.request.message.text), ["use project 2"]);
+});
+
+test("the conversation uses the integrations page's project only when the default branch commits no link", async () => {
+  const env = { ...ENV, KANE_PROJECT: JSON.stringify({ id: "p-page", name: "Page project" }) };
+  const ask = async (opts) => {
+    const c = human("@kane-cli what does this PR change?");
+    const s = setup({ comments: [c], ...opts });
+    await run(issueEvent(c), env, s.deps);
+    return s;
+  };
+  const page = await ask({ link: null });
+  assert.equal(page.requests[0].request.context.project_id, "p-page");
+  assert.equal(readState(page.github.comments).state.project_id, "p-page");
+  assert.equal((await ask({})).requests[0].request.context.project_id, PROJECT, "a committed link wins");
+  assert.equal((await ask({ link: "{broken" })).requests.length, 0, "a committed link that can't be read is not replaced");
 });
 
 test("a request that only mentions projects later is still kane's", async () => {

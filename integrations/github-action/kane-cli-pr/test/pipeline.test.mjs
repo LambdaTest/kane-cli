@@ -8,9 +8,12 @@ import { join } from "node:path";
 import { createServer } from "node:net";
 import { run, report, stopPhase } from "../src/main.mjs";
 import { FakeGitHub, BOT } from "./fake-github.mjs";
-import { readState, MARKER } from "../src/state.mjs";
+import { readState, writeState, emptyState, MARKER } from "../src/state.mjs";
 import { NOT_LINKED, NO_ACCESS, NO_ACCESS_COMMITTED } from "../src/impact.mjs";
 import { prCheckout, kaneScenario, kaneCalls, KANE_CMD, FIXTURES } from "./helpers.mjs";
+import { FakeConversation, turnOf } from "./fake-conversation.mjs";
+
+const LINK = JSON.stringify({ projectId: "proj-test-1", projectName: "Shop" });
 
 const REPO = "octo-org/shop";
 const GIFT = ".testmuai/tests/apply-gift-wrap_test.md";
@@ -58,16 +61,20 @@ function world({ cfg = config(), kane = {}, comments = [] } = {}) {
   writeFileSync(output, "");
   const fake = kaneScenario(kane);
   const pull = { number: 1, title: "Gift wrap", body: "", draft: false, head: { sha: pr.headSha, repo: { full_name: REPO } }, base: { sha: pr.baseSha, repo: { full_name: REPO } } };
-  const github = new FakeGitHub({ comments, pull, diff: DIFF, config: cfg });
+  const github = new FakeGitHub({ comments, pull, diff: DIFF, config: cfg, files: { ".testmuai/assurance.json": LINK } });
   const requests = [];
   const logs = [];
-  const converse = async (url, auth, request) => {
-    requests.push(request);
-    return ANSWERS[request.text] ?? null;
-  };
+  // each comment's words pick a scripted turn; a task's end starts no turn unless a test says so
+  const conversation = new FakeConversation({
+    script: (body) => {
+      requests.push(body);
+      return turnOf(ANSWERS[body.message.text] ?? null);
+    },
+    afterTask: () => null,
+  });
   const env = {
     GITHUB_EVENT_NAME: "issue_comment",
-    KANE_CONVERSE_URL: "https://converse.test",
+    KANE_CONVERSATION_URL: "https://controller.test/v1",
     LT_USERNAME: "lt-user",
     LT_ACCESS_KEY: "lt-secret-key",
     GITHUB_REPOSITORY: REPO,
@@ -82,8 +89,17 @@ function world({ cfg = config(), kane = {}, comments = [] } = {}) {
   let t = 0;
   // processList: no other kane-cli runs (the real `ps` would see this machine's own sessions)
   // publishViewer: no network in tests; the viewer tests cover the real one
-  const deps = { github, converse, now: () => t, log: (l) => logs.push(l), kaneEnv: { ...process.env, FAKE_KANE_DIR: fake }, processList: async () => [], publishViewer: async () => null };
-  return { pr, ws, fake, github, requests, logs, env, deps, output, stateDir, runnerTemp, tick: (ms) => (t += ms), setNow: (fn) => (deps.now = fn) };
+  const deps = { github, conversation, now: () => t, log: (l) => logs.push(l), kaneEnv: { ...process.env, FAKE_KANE_DIR: fake }, processList: async () => [], publishViewer: async () => null };
+  return { pr, ws, fake, github, requests, logs, env, deps, conversation, output, stateDir, runnerTemp, tick: (ms) => (t += ms), setNow: (fn) => (deps.now = fn) };
+}
+
+/** The PR's next turns call these tools and answer this (an old-style answer, or a turn spec). */
+function say(w, answer) {
+  w.conversation.script = (body) => {
+    w.requests.push(body);
+    const a = typeof answer === "function" ? answer(body) : answer;
+    return a && (a.tools || a.fail) ? a : turnOf(a);
+  };
 }
 
 const kaneComments = (github) => github.comments.filter((c) => c.user.login === BOT.login && c.body.includes(MARKER));
@@ -160,8 +176,17 @@ test("auto_continue false: impact lists impacted and new and asks; `run them` ru
 
 test("a named test kane hasn't seen in state is found by its file stem or assurance id in the checkout", async () => {
   const w = world({ cfg: config({ auto: false }) });
-  w.deps.converse = async (u, a, request) => ({ understood: "run", reply: "Running it.", action: "run", args: { tests: ["apply-gift-wrap"], policy: null } });
+  say(w, { understood: "run", reply: "Running it.", action: "run", args: { tests: ["apply-gift-wrap"], policy: null } });
   await job(w, human("@kane-cli run apply-gift-wrap"));
+  const [args] = argvOf(w.fake, ["testrun", "run"]);
+  assert.deepEqual(args.filter((a) => a.endsWith("_test.md")), [GIFT]);
+});
+
+test("a test named by its title (as the project shows it) is found in the checkout", async () => {
+  const w = world({ cfg: config({ auto: false }) });
+  say(w, { tools: [{ name: "gh_run", args: { selection: "ids", ids: ["apply gift wrap at checkout"], use_case: null, policy: null } }], answer: "Running it." });
+  await job(w, human("@kane-cli run the gift wrap test"));
+  assert.equal(w.conversation.results[0].result.status, "ok", "the title counts as a known test");
   const [args] = argvOf(w.fake, ["testrun", "run"]);
   assert.deepEqual(args.filter((a) => a.endsWith("_test.md")), [GIFT]);
 });
@@ -222,6 +247,10 @@ test("login runs first with the env flag, and the access key never reaches the l
   stage.env.KANE_ENV = "stage";
   await job(stage, human("@kane-cli check this"));
   assert.deepEqual(kaneCalls(stage.fake)[0].argv.slice(-2), ["--env", "stage"]);
+  // impact's review picks its controller from TESTMUAI_ENV, not from the login: every call carries it
+  assert.deepEqual([...new Set(kaneCalls(stage.fake).map((c) => c.testmuEnv))], ["stage"]);
+  // prod is kane-cli's own default: nothing is set
+  assert.deepEqual([...new Set(calls.map((c) => c.testmuEnv))], [null]);
 });
 
 const freePort = () => new Promise((res) => { const s = createServer().listen(0, "127.0.0.1", () => { const p = s.address().port; s.close(() => res(p)); }); });
@@ -313,7 +342,7 @@ test("policy unsupported → no section and no badge, no --policy, no policy che
 
 test("a named policy picks its path from policies:", async () => {
   const w = world({ cfg: config({ policy: false }) });
-  w.deps.converse = async () => ({ understood: "run with checkout", reply: "Running with checkout.", action: "impact_then_run", args: { tests: "impacted", policy: "checkout" } });
+  say(w, { understood: "run with checkout", reply: "Running with checkout.", action: "run", args: { tests: "impacted", policy: "checkout" } });
   await job(w, human("@kane-cli go ahead with the checkout policy"));
   const [args] = argvOf(w.fake, ["testrun", "run"]);
   assert.equal(args[args.indexOf("--policy") + 1], join(w.ws, ".github/kane/checkout-policy.yaml"));
@@ -347,30 +376,33 @@ test("checks: kane-cli / tests is in_progress on the PR head at the start, then 
   assert.match(kaneComments(n.github).at(-1).body, /impacted-0-0969da.*new%20in%20PR-0-6e7781[\s\S]*The engine named no tests for this change, so nothing ran\./);
 });
 
-test("state carries real impacted and results, and the next request sends them with dry_run false", async () => {
+test("state carries real impacted and results, and the next turn reads them through gh_results", async () => {
   const w = world();
   await job(w, human("@kane-cli check this", { minute: 0 }));
-  assert.equal(w.requests[0].config.dry_run, false);
   const { state } = readState(w.github.comments);
   assert.deepEqual(state.results.map((r) => [r.test, r.verdict]), [["t-4", "passed"], ["t-19", "failed"]]);
   assert.equal(state.results[1].note, "step 6: discount −$10.00, expected −$9.00");
-  assert.equal(state.last_action, "impact");
+  assert.equal(state.last_action, "impact_then_run");
+  assert.equal(state.conversation_id, "c_test");
 
+  say(w, { tools: [{ name: "gh_results", args: {} }], answer: "t-19 failed at step 6." });
   await job(w, human("@kane-cli why did gift wrap fail?", { minute: 1 }));
-  const sent = w.requests[1].state;
-  assert.deepEqual(sent.impacted[1], { test: "t-19", why: "pricing.js now adds the wrap fee inside subtotal(), which this test totals" });
-  assert.deepEqual(sent.results[1], { test: "t-19", verdict: "failed", note: "step 6: discount −$10.00, expected −$9.00" });
-  assert.equal(w.requests[1].config.dry_run, false);
+  const [read] = w.conversation.results.filter((r) => r.name === "gh_results");
+  assert.equal(read.result.status, "ok");
+  assert.deepEqual(read.result.data.results.map((r) => [r.id, r.verdict]), [["t-4", "passed"], ["t-19", "failed"]]);
+  assert.equal(read.result.data.impacted[1].why, "pricing.js now adds the wrap fee inside subtotal(), which this test totals");
+  assert.equal(read.result.data.head_moved, false);
   assert.equal(argvOf(w.fake, ["testrun", "run"]).length, 1, "an answer runs nothing");
+  assert.match(kaneComments(w.github).at(-1).body, /\n@octocat t-19 failed at step 6\./);
 });
 
 test("without KANE_PIPELINE the turn stays a dry run", async () => {
   const w = world();
   delete w.env.KANE_PIPELINE;
   await job(w, human("@kane-cli check this"));
-  assert.equal(w.requests[0].config.dry_run, true);
   assert.equal(kaneCalls(w.fake).length, 0);
-  assert.match(kaneComments(w.github).at(-1).body, /dry run: nothing ran/);
+  assert.equal(w.conversation.tasks.length, 0);
+  assert.match(kaneComments(w.github).at(-1).body, /this is a dry run: nothing runs here/);
 });
 
 test("one test run per job: a second run request in the same job's sweep is told to ask again", async () => {
@@ -383,7 +415,7 @@ test("one test run per job: a second run request in the same job's sweep is told
   assert.equal(argvOf(w.fake, ["testrun", "run"]).length, 1);
   const bodies = kaneComments(w.github).map((k) => k.body);
   assert.equal(bodies.length, 2);
-  assert.ok(bodies.some((b) => /already running tests for an earlier request/.test(b)));
+  assert.ok(bodies.some((b) => /a test run is already going in this job; ask again once its result is posted/.test(b)));
   assert.ok(bodies.some((b) => /!\[1 failing\]\(https:\/\/img\.shields\.io\/badge\/failing-1-cf222e\?style=for-the-badge\)/.test(b)));
   const { state } = readState(w.github.comments);
   assert.equal(state.results.length, 2, "the deferred result's state wins and keeps the sweep's turns");
@@ -397,6 +429,21 @@ test("a kane-cli error during impact is the turn's result, and the tests check f
   assert.match(kaneComments(w.github).at(-1).body, /kane couldn't check impact: couldn't reach TestMu/);
   assert.equal(w.github.check("kane-cli / tests").conclusion, "failure");
   assert.deepEqual(w.github.contents("issue", w.github.comments.find((x) => x.body === "@kane-cli check this").id), ["confused"]);
+});
+
+test("a failed impact after a refused conversation keeps the new conversation in the state", async () => {
+  const err = '{"type":"error","v":1,"verb":"impact","code":"IMPACT_REVIEW_FAILED","message":"the AI review couldn\'t be reached, so no tests were picked"}\n{"type":"done","v":1,"verb":"impact","exit":1}\n';
+  const w = world({ kane: { extra: { "impact.ndjson": err, "impact.exit": "1" } } });
+  const old = { ...emptyState(w.pr.headSha), conversation_id: "c_old", project_id: "proj-test-1" };
+  w.github.comments.push({ id: 900, user: BOT, body: `x\n${MARKER}\n${writeState(old)}`, created_at: "2026-10-26T10:00:00Z" });
+  w.conversation.script = (body) => {
+    w.requests.push(body);
+    return body.conversation_id ? { fail: "PR_MISMATCH", status: 422 } : turnOf(ANSWERS["check this"]);
+  };
+  await job(w, human("@kane-cli check this"));
+  assert.deepEqual(w.requests.map((b) => b.conversation_id), ["c_old", undefined]);
+  assert.match(kaneComments(w.github).at(-1).body, /the AI review couldn't be reached/);
+  assert.equal(readState(w.github.comments).state.conversation_id, "c_test", "the next comment goes on in the new conversation");
 });
 
 test("report with no pending run does nothing", async () => {
@@ -423,7 +470,7 @@ test("no PR checkout: the result says where kane looked", async () => {
 
 test("kane-cli and the PR's app never inherit the GitHub token or the LT keys", async () => {
   const { childEnv } = await import("../src/pipeline.mjs");
-  const env = childEnv({ PATH: "/bin", HOME: "/h", GITHUB_TOKEN: "ghs_x", LT_USERNAME: "u", LT_ACCESS_KEY: "k", INPUT_ACCESS_KEY: "k", KANE_CONVERSE_URL: "https://c", ACTIONS_RUNTIME_TOKEN: "r" });
+  const env = childEnv({ PATH: "/bin", HOME: "/h", GITHUB_TOKEN: "ghs_x", LT_USERNAME: "u", LT_ACCESS_KEY: "k", INPUT_ACCESS_KEY: "k", KANE_CONVERSATION_URL: "https://c", ACTIONS_RUNTIME_TOKEN: "r" });
   assert.deepEqual(env, { PATH: "/bin", HOME: "/h" });
 });
 
@@ -573,7 +620,7 @@ test("fix 9: rerun the failed one with nothing failed → 'Nothing failed in the
   await job(w, human("@kane-cli check this", { minute: 0 }));
   await job(w, human("@kane-cli rerun the failed one", { minute: 1 }));
   assert.equal(argvOf(w.fake, ["testrun", "run"]).length, 1);
-  assert.match(kaneComments(w.github).at(-1).body, /Nothing failed in the last run\./);
+  assert.match(kaneComments(w.github).at(-1).body, /nothing failed in the last run on this PR/);
   const checks = w.github.checks.filter((k) => k.name === "kane-cli / tests");
   assert.equal(checks.length, 1, "no new check: a neutral one could turn a required check green");
   assert.equal(checks[0].conclusion, "success", "the last run's check is left as it was");
@@ -581,35 +628,76 @@ test("fix 9: rerun the failed one with nothing failed → 'Nothing failed in the
 
 // --- demo polish: kane's line after a real run ---------------------------------------------------
 
-test("after tests ran, kane asks the endpoint again with the real results and leads with that reply", async () => {
+test("after tests ran, the task's end starts a turn and its answer leads the result, above the table", async () => {
   const w = world();
-  w.deps.converse = async (u, a, request) => {
-    w.requests.push(request);
-    if (request.state.results) return { understood: "explain", reply: "t-19 failed at step 6: the discount came out −$10.00 instead of −$9.00.", action: "answer", args: { tests: null, policy: null } };
-    return { understood: "check", reply: "I would check which end-to-end tests this PR affects.", action: "impact", args: { tests: null, policy: null } };
-  };
+  w.conversation.afterTask = (task, data) => ({
+    answer: `t-19 failed at step 6 (${data.totals.passed} of ${data.totals.total} passed).`,
+    blocks: [{ type: "metric", label: "Pass rate", value: "50%", source: "t1" }],
+  });
   await job(w, human("@kane-cli check this"));
-  assert.equal(w.requests.length, 2);
-  const second = w.requests[1];
-  assert.equal(second.text, "check this");
-  assert.equal(second.config.dry_run, false);
-  assert.deepEqual(second.state.results.map((r) => [r.test, r.verdict]), [["t-4", "passed"], ["t-19", "failed"]]);
+  // the run step: one turn, one task, its started and step events
+  assert.equal(w.conversation.tasks.length, 1);
+  const [task] = w.conversation.tasks;
+  assert.equal(task.kind, "testrun_run");
+  assert.equal(task.ref, "1.call_1_1");
+  assert.equal(task.client_task_id, `gh-issue-${w.github.comments.find((c) => c.body === "@kane-cli check this").id}-call_1_1`);
+  const events = w.conversation.events.filter((e) => e.task_id === task.task_id);
+  assert.equal(events[0].type, "started");
+  assert.deepEqual(events.map((e) => e.seq), events.map((_, i) => i + 1), "seq counts from 1, in order");
+  // the report step: finished with the counts, the failing test and the evidence link; then the turn's answer
+  const fin = events.at(-1);
+  assert.equal(fin.type, "finished");
+  assert.equal(fin.data.status, "failed");
+  assert.deepEqual(fin.data.totals, { total: 2, passed: 1, failed: 1 });
+  assert.deepEqual(fin.data.members, [{ id: "t-19", status: "failed", reason: "step 6: discount −$10.00, expected −$9.00" }]);
+  assert.equal(fin.data.links.evidence, "https://evidence.lambdatest.com/?pack=gh-artifact:octo-org/shop/4242");
+  assert.deepEqual(w.conversation.followed, [2]);
   const body = kaneComments(w.github).at(-1).body;
-  assert.match(body, /\n@octocat t-19 failed at step 6: the discount came out −\$10\.00 instead of −\$9\.00\./);
-  assert.doesNotMatch(body, /I would/);
-  assert.equal(readState(w.github.comments).state.turns.at(-1).said, "t-19 failed at step 6: the discount came out −$10.00 instead of −$9.00.");
+  assert.match(body, /\n@octocat t-19 failed at step 6 \(1 of 2 passed\)\./);
+  assert.ok(body.indexOf("t-19 failed at step 6") < body.indexOf("<summary>🧪 <b>Tests</b>"), "the answer sits above the code-drawn table");
+  assert.ok(body.indexOf("**Pass rate:** 50%") > body.indexOf("t-19 failed at step 6") && body.indexOf("**Pass rate:** 50%") < body.indexOf("<summary>🧪 <b>Tests</b>"), "the task turn's blocks sit between its answer and the report");
+  assert.equal(readState(w.github.comments).state.turns.at(-1).said, "t-19 failed at step 6 (1 of 2 passed).");
 });
 
-test("after tests ran, a failed second call or an 'I would …' reply gives the computed sentence", async () => {
-  for (const second of [null, { understood: "x", reply: "I would run the impacted tests.", action: "run", args: { tests: "impacted", policy: null } }]) {
+test("after tests ran, no task turn (or one that fails) gives the computed sentence, never the pre-run reply", async () => {
+  for (const afterTask of [() => null, () => ({ fail: "TURN_TIMEOUT" })]) {
     const w = world();
-    let n = 0;
-    w.deps.converse = async () => (n++ === 0 ? { understood: "check", reply: "I would check which tests this PR affects.", action: "impact", args: { tests: null, policy: null } } : second);
+    w.conversation.afterTask = afterTask;
+    if (afterTask()?.fail) w.conversation.followTurn = async () => Promise.reject(Object.assign(new Error("x"), { code: "TURN_TIMEOUT" }));
     await job(w, human("@kane-cli check this"));
     const body = kaneComments(w.github).at(-1).body;
     assert.match(body, new RegExp(`\\n@octocat I ran the 2 impacted tests on this PR's build \\(${w.pr.headSha.slice(0, 7)}\\): 1 failing\\.`));
-    assert.doesNotMatch(body, /I would/);
+    assert.doesNotMatch(body, /Checking which tests/);
   }
+});
+
+test("an impact check alone: its end goes to the conversation as found, and the turn it starts is the answer", async () => {
+  const w = world({ cfg: config({ auto: false }) });
+  w.conversation.afterTask = (task, data) => ({ answer: `${data.summary}: ${data.impacted.map((t) => t.id).join(", ")}.` });
+  await job(w, human("@kane-cli check this"));
+  const [task] = w.conversation.tasks;
+  assert.equal(task.kind, "pr_impact");
+  const fin = w.conversation.events.find((e) => e.type === "finished");
+  assert.equal(fin.data.status, "found");
+  assert.deepEqual(fin.data.impacted.map((t) => [t.id, t.new_in_pr]), [["t-4", false], ["t-19", true]]);
+  assert.equal(argvOf(w.fake, ["testrun", "run"]).length, 0);
+  const body = kaneComments(w.github).at(-1).body;
+  assert.match(body, /\n@octocat 2 tests affected by this PR: t-4, t-19\./);
+  assert.match(body, /impacted-1-0969da.*new%20in%20PR-1-6e7781/, "the code-drawn impact badges are below");
+  assert.doesNotMatch(body, /exists on `null`/);
+});
+
+test("the impact's turn may start the run: it is the next task of the same request", async () => {
+  const w = world({ cfg: config({ auto: false }) });
+  w.conversation.afterTask = (task, data) =>
+    task.kind === "pr_impact"
+      ? { tools: [{ name: "gh_run", args: { selection: "impacted", ids: null, use_case: null, policy: null } }], answer: "Running the 2 impacted tests now." }
+      : { answer: `Done: ${data.summary}.` };
+  // auto_continue off caps the check, but a later turn can still ask for the run (OWNER may run)
+  await job(w, human("@kane-cli check this"));
+  assert.deepEqual(w.conversation.tasks.map((t) => [t.kind, t.ref]), [["pr_impact", "1.call_1_1"], ["testrun_run", "2.call_2_1"]]);
+  assert.equal(argvOf(w.fake, ["testrun", "run"]).length, 1);
+  assert.match(kaneComments(w.github).at(-1).body, /\n@octocat Done: 1 of 2 passed\./);
 });
 
 // --- batch 3: a moved head re-runs; run id; no overlapping kane-cli runs ----------------------
@@ -622,45 +710,33 @@ test("no verdict file → no policy check either (a required check never turns r
   assert.doesNotMatch(kaneComments(w.github).at(-1).body, /### 🛡️ Policy|badge\/policy-/);
 });
 
-const WHY = { understood: "why", reply: "It failed at step 6.", action: "answer", args: { tests: null, policy: null } };
 
-test("a moved head re-runs impact and tests for any PR question, and answers from the new run", async () => {
+test("a moved head is told to the turn; a run it asks for goes on the new head", async () => {
   const w = world();
   await job(w, human("@kane-cli check this", { minute: 0 }));
   assert.equal(readState(w.github.comments).state.run_sha, w.pr.headSha, "the state records the sha it ran on");
   w.github.pull.head.sha = "f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1"; // a push since
-  w.deps.converse = async (u, a, request) => (w.requests.push(request), request.state.results && request.state.head_sha_matches ? { ...WHY, reply: "Re-checked on the new head: still failing." } : WHY);
-  await job(w, human("@kane-cli the fix is pushed — check again", { minute: 1 }));
-  assert.equal(argvOf(w.fake, ["context", "impact"]).length, 2);
-  assert.equal(argvOf(w.fake, ["testrun", "run"]).length, 2);
-  assert.equal(readState(w.github.comments).state.last_action, "impact_then_run");
-
-  const w2 = world();
-  await job(w2, human("@kane-cli check this", { minute: 0 }));
-  w2.github.pull.head.sha = "f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2";
-  w2.deps.converse = async () => WHY;
-  await job(w2, human("@kane-cli why did gift wrap fail?", { minute: 1 }));
-  assert.equal(argvOf(w2.fake, ["testrun", "run"]).length, 2, "even a plain question re-runs on a moved head");
+  say(w, { tools: [{ name: "gh_results", args: {} }], answer: "Those results are from before the push." });
+  await job(w, human("@kane-cli why did gift wrap fail?", { minute: 1 }));
+  const read = w.conversation.results.find((r) => r.name === "gh_results");
+  assert.equal(read.result.data.head_moved, true);
+  assert.equal(argvOf(w.fake, ["testrun", "run"]).length, 1, "nothing re-runs unless the turn asks");
 });
 
-test("same head with results: a question answers from them; an explicit 'check again' or 'rerun' re-runs", async () => {
+test("rerun requests from the turn: impacted re-checks when the head moved, failed reruns the failed", async () => {
   const w = world();
   await job(w, human("@kane-cli check this", { minute: 0 }));
-  w.deps.converse = async () => WHY;
-  await job(w, human("@kane-cli why did gift wrap fail?", { minute: 1 }));
-  assert.equal(argvOf(w.fake, ["testrun", "run"]).length, 1, "answered from the results");
-  await job(w, human("@kane-cli check again", { minute: 2 }));
-  assert.equal(argvOf(w.fake, ["testrun", "run"]).length, 2);
-  await job(w, human("@kane-cli rerun", { minute: 3 }));
-  assert.equal(argvOf(w.fake, ["testrun", "run"]).length, 3);
-  assert.equal(argvOf(w.fake, ["context", "impact"]).length, 3, "impact_then_run: impact again too");
+  say(w, { tools: [{ name: "gh_run", args: { selection: "failed", ids: null, use_case: null, policy: null } }], answer: "Rerunning t-19.", relay: true });
+  await job(w, human("@kane-cli rerun the failed one", { minute: 1 }));
+  const [, args] = argvOf(w.fake, ["testrun", "run"]);
+  assert.deepEqual(args.filter((a) => a.endsWith("_test.md")), [GIFT]);
 });
 
-test("help, clarify and refusals never re-run on a moved head", async () => {
+test("help never runs anything, even on a moved head", async () => {
   const w = world();
   await job(w, human("@kane-cli check this", { minute: 0 }));
   w.github.pull.head.sha = "f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3";
-  w.deps.converse = async () => ({ understood: "help", reply: "I can check impact.", action: "help", args: { tests: null, policy: null } });
+  say(w, { understood: "help", reply: "I can check impact.", action: "help", args: { tests: null, policy: null } });
   await job(w, human("@kane-cli help", { minute: 1 }));
   assert.equal(argvOf(w.fake, ["testrun", "run"]).length, 1);
 });

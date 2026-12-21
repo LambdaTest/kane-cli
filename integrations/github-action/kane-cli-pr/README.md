@@ -2,12 +2,12 @@
 
 Ask Kane CLI about a pull request in a PR comment. A reviewer writes `@kane-cli does this break checkout?`; the action works out which of your existing tests the change affects, runs them in a real headless browser against the PR's own build, and answers in the PR with the results, a link to the sealed evidence pack, a policy verdict, and two checks you can require before merge.
 
-> **Needs the next kane-cli release after 0.10.0-rc.3.** The action calls `kane-cli testrun run --override-start-url` and `--policy`, and `kane-cli context impact` with a model judge. Those arrive in the next kane-cli release; until then, pin `kane-cli-version` to that release once it is out, or point the `kane-cli` input at a build that has them. With an older kane-cli, impact or the test run ends in an error reply on the PR, and the policy line says the policy is not available yet.
+> **Needs kane-cli 0.10.20 or newer**, which the default `kane-cli-version: latest` installs. With an older kane-cli, impact or the test run ends in an error reply on the PR.
 
 ## What it does
 
 1. Starts on a new `issue_comment` or `pull_request_review_comment` that contains `@kane-cli` (bots and other comments never start a job)
-2. Reads what the reviewer is asking through kane's conversation endpoint; when the endpoint can't be reached, it falls back to simple word rules and says so under its reply
+2. Answers in kane's conversation for the PR: one conversation per pull request, so later comments carry on where earlier ones left off. When the conversation can't be reached, it falls back to simple word rules and says so under its reply
 3. Checks impact: `kane-cli context impact` on the PR's diff names the existing tests the change affects, with a reason each, and splits them into **impacted** (the test exists on the base branch) and **new in this PR**
 4. Starts the PR's app on the runner (`app.start` in `.github/kane-cli.yml`) and runs those tests with `kane-cli testrun run --override-start-url <app.url> --policy <policy>`
 5. Edits one comment with live progress while it works, then posts the result and completes the checks `kane-cli / tests` and `kane-cli / policy`
@@ -101,7 +101,7 @@ kane reacts with 👀, edits one working comment while it checks impact and runs
 
 ## What `@kane-cli` understands
 
-Write `@kane-cli` at the start of a line, then ask in your own words. The conversation endpoint maps the request to one of these:
+Write `@kane-cli` at the start of a line, then ask in your own words. kane answers questions about the pull request and its linked Test Manager project, and starts work with these:
 
 | Ask | What happens |
 |---|---|
@@ -109,10 +109,14 @@ Write `@kane-cli` at the start of a line, then ask in your own words. The conver
 | `@kane-cli go ahead` / `@kane-cli run them` | Runs the impacted tests on the PR's build |
 | `@kane-cli rerun the failed ones` | Runs only the tests that failed last time |
 | `@kane-cli run them with the checkout policy` | Runs and judges against a named policy from `policies:` |
+| `@kane-cli run the "Apply a promo code" tests` | Runs any designed test of the linked project on the PR's build. A test that isn't committed in the branch is pulled first with `kane-cli context pull --use-case` |
 | `@kane-cli why did <test> fail?` | Answers from the last run's results without running anything |
+| `@kane-cli what does this PR change?` | Reads the PR's description, changed files and diff, and answers |
 | `@kane-cli help` | Lists what kane can do |
 
-When the endpoint can't be reached (or `converse-url` is unset and the credentials are empty), kane falls back to word rules: `help`; `go ahead` / `run` / `rerun` (with `fail` → the failed tests); `check` / `impact` / `break` / `affect`; anything else gets a short "couldn't read that" reply. Replies made this way carry the note *kane's reader was unavailable; matched by keywords*, and the job log carries a warning when an admin needs to fix the credentials.
+A check or a run is work that outlasts the reply: kane says it has started, and posts the result with its answer when the work is done. One request starts at most one test run per job.
+
+When the conversation can't be reached (or the credentials are empty, or the repository links no project), kane falls back to word rules: `help`; `go ahead` / `run` / `rerun` (with `fail` → the failed tests); `check` / `impact` / `break` / `affect`; anything else gets a short "couldn't read that" reply. Replies made this way carry the note *kane's reader was unavailable; matched by keywords*, and the job log carries a warning when an admin needs to fix the credentials.
 
 Who may ask and who may run is set by `access` in `.github/kane-cli.yml`. Anyone else gets a one-line refusal. A comment edited to add `@kane-cli` does not trigger a run (GitHub sends no event for it); post a new comment instead.
 
@@ -128,8 +132,8 @@ Who may ask and who may run is set by `access` in `.github/kane-cli.yml`. Anyone
 | `github-token` | no | `github.token` | Token for reading the PR and writing comments, reactions and checks |
 | `kane-cli-version` | no | `latest` | Version of `@testmuai/kane-cli` to install. Ignored when `kane-cli` is set |
 | `kane-cli` | no | `""` | A kane-cli command to use instead of installing one, e.g. `/opt/kane/bin/kane-cli`. Split like a shell would, never run through one |
-| `kane-env` | no | `prod` | TestMu environment kane-cli signs in to. Also picks the default `converse-url` |
-| `converse-url` | no | `""` | Conversation endpoint. Empty uses the kane controller: `https://kaneai-api.lambdatest.com/v16-controller/v1/integration/github/converse` |
+| `kane-env` | no | `prod` | TestMu environment kane-cli signs in to. Also picks the default `conversation-url` |
+| `conversation-url` | no | `""` | Base URL of kane's conversation API, ending in `/v1`. Empty uses the kane controller for `kane-env`: `https://kaneai-api.lambdatest.com/v16-controller/v1` |
 | `impact-base-url` | no | `""` | Advanced: point only the impact step at another controller. Leave empty |
 | `mention` | no | `@kane-cli` | The trigger word. The workflow's job-level `if` must test for the same word |
 | `bot-login` | no | `github-actions[bot]` | The login `github-token` writes as, so kane recognises its own comments. Change it with a GitHub App or user token |
@@ -188,7 +192,7 @@ The examples use `ubuntu-latest`: the app under test is built and started on the
 - **The PR's code runs on the runner.** `app.start` builds and serves the pull request's own code, as the runner user. Only people listed in `access.run` can make that happen, and kane refuses on pull requests from forks (the workflow carries secrets). Keep **Run workflows from fork pull requests** off for private repositories, and use an ephemeral runner (such as `ubuntu-latest`) rather than a long-lived machine that holds other credentials.
 - **The policy comes from the default branch.** The workflow's first checkout is the default branch by name, and kane reads `.github/kane-cli.yml` and the policy files from there, never from the PR.
 - **Secrets stay out of the app.** kane-cli signs in from flags into a per-job home directory that is removed when the job ends; the PR's app gets a separate home and an environment without `LT_*`, `GITHUB_TOKEN`, `ACTIONS_*` or the runner's output files.
-- The conversation endpoint receives the comment, the PR's title, description, changed files and diff, and kane's earlier replies on the PR, authenticated with your TestMu credentials.
+- kane's conversation receives the comment, the asker's login and association, the repository, PR number and head commit, and the linked project's id, authenticated with your TestMu credentials. It reads the PR's description, changed files and diff, test results and the list of tests only when its tools ask for them; those tools run inside the action, on the runner, and check `access` themselves, so the conversation can never run a test the asker may not run.
 
 ## Development
 
@@ -200,8 +204,26 @@ npm ci
 npm test
 ```
 
-The `kane-cli-pr check` workflow ([.github/workflows/kane-cli-pr-check.yml](../../../.github/workflows/kane-cli-pr-check.yml)) runs the same tests on demand from the Actions tab. `SNAPSHOT_UPDATE=1 npm test` rewrites the final-comment snapshots in `test/snapshots/`; review the diff before committing.
+The tools the conversation may call live in `conversation-pack/` (one JSON file per tool, a guide and the rules). `npm run pack:register` rebuilds `src/conversation/pack.json` from them and prints its sha256 hash; kane's controller accepts only packs whose hash it lists, so a changed tool needs its new hash listed before a release. `npm test` fails when `pack.json` is out of date.
+
+The `kane-cli-pr check` workflow ([.github/workflows/kane-cli-pr-check.yml](../../../.github/workflows/kane-cli-pr-check.yml)) runs the same tests on every pull request that touches the action, and on demand from the Actions tab. `SNAPSHOT_UPDATE=1 npm test` rewrites the final-comment snapshots in `test/snapshots/`; review the diff before committing.
+
+### Releasing
+
+Releases are git tags made by the `kane-cli-pr release` workflow ([.github/workflows/kane-cli-pr-release.yml](../../../.github/workflows/kane-cli-pr-release.yml)), started from the Actions tab on `main`. The action has no GitHub releases: that page is kane-cli's.
+
+1. Add a `## <version>` section to [CHANGELOG.md](CHANGELOG.md) in the pull request. If the tool pack changed, get its new hash listed by kane's controller first, and keep the old hash listed for the versions still in use.
+2. After the merge, run the workflow with `release` and the version. It runs the tests and creates `kane-cli-pr-v<version>`. Nobody on `kane-cli-pr-v1` is moved yet.
+3. Try that exact tag on a pull request, then run the workflow with `promote` and the same version. `kane-cli-pr-v1` now points to it.
+
+To roll back, `promote` the previous version. A change that makes people edit their workflow or `.github/kane-cli.yml` is a new major version. A stable release is refused while this README or the example workflow names any ref other than its major tag.
 
 ## Versioning
 
-`@main` tracks the latest action. Pin to a release tag of this repository for a fixed version.
+| Ref | What you get |
+|---|---|
+| `kane-cli-pr-v1` | The current 1.x: fixes and new features, nothing that breaks your setup |
+| `kane-cli-pr-v1.2.0` | Exactly that version, for good |
+| `main` | Unreleased changes |
+
+These tags exist from the first release on; [CHANGELOG.md](CHANGELOG.md) lists what each version changed.

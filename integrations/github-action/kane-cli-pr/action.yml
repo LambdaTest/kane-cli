@@ -45,11 +45,11 @@ inputs:
     required: false
     default: ""
   kane-env:
-    description: "The TestMu environment kane-cli signs in to (kane-cli login --env): prod, or stage for TestMu's own staging. It also picks the default converse-url and exchange-url."
+    description: "The TestMu environment kane-cli signs in to (kane-cli login --env): prod, or stage for TestMu's own staging. It also picks the default conversation-url and exchange-url."
     required: false
     default: "prod"
-  converse-url:
-    description: "Full URL of the endpoint that reads what a comment asks. Empty uses the kane controller for kane-env (prod: https://kaneai-api.lambdatest.com/v16-controller/v1/integration/github/converse). When it can't be reached, kane falls back to simple word rules and says so in its reply."
+  conversation-url:
+    description: "The conversation API kane answers PR comments through, ending in /v1. Empty uses the kane controller for kane-env (prod: https://kaneai-api.lambdatest.com/v16-controller/v1). When it can't be reached, kane falls back to simple word rules and says so in its reply."
     required: false
     default: ""
   impact-base-url:
@@ -150,8 +150,8 @@ runs:
         GITHUB_TOKEN: ${{ inputs.github-token }}
         LT_USERNAME: ${{ inputs.username }}
         LT_ACCESS_KEY: ${{ inputs.access-key }}
-        # Empty converse-url: the kane controller for kane-env.
-        KANE_CONVERSE_URL: ${{ inputs.converse-url != '' && inputs.converse-url || (inputs.kane-env == 'stage' && 'https://auteur-stage-automind.lambdatestinternal.com/v16-controller/v1/integration/github/converse' || 'https://kaneai-api.lambdatest.com/v16-controller/v1/integration/github/converse') }}
+        # Empty conversation-url: the kane controller for kane-env.
+        KANE_CONVERSATION_URL: ${{ inputs.conversation-url != '' && inputs.conversation-url || (inputs.kane-env == 'stage' && 'https://auteur-stage-automind.lambdatestinternal.com/v16-controller/v1' || 'https://kaneai-api.lambdatest.com/v16-controller/v1') }}
         KANE_MENTION: ${{ inputs.mention }}
         KANE_BOT_LOGIN: ${{ inputs.bot-login }}
         KANE_PIPELINE: ${{ inputs.pipeline }}

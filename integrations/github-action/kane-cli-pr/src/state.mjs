@@ -8,8 +8,14 @@ export const MAX_SAID = 600;
 
 const BLOCK = /<!-- kane-cli:state ([A-Za-z0-9_-]*) -->/g;
 
+/** The state block's version. A v1 block (before the conversation) still reads: it has no conversation yet. */
+export const STATE_VERSION = 2;
+
 export function emptyState(headSha = null) {
-  return { v: 1, head_sha: headSha, run_sha: null, turns: [], last_action: null, impacted: [], results: null, pending_question: null, answered_upto: null };
+  return {
+    v: STATE_VERSION, head_sha: headSha, run_sha: null, turns: [], last_action: null, impacted: [], results: null, pending_question: null, answered_upto: null,
+    conversation_id: null, project_id: null,
+  };
 }
 
 /** The hidden block for `state`. */
@@ -34,6 +40,9 @@ function normalise(s) {
     results: Array.isArray(s.results) ? named(s.results) : null,
     pending_question: strOrNull(s.pending_question),
     answered_upto: typeof s.answered_upto === "string" && !Number.isNaN(Date.parse(s.answered_upto)) ? s.answered_upto : null,
+    v: STATE_VERSION,
+    conversation_id: strOrNull(s.conversation_id),
+    project_id: strOrNull(s.project_id),
   };
 }
 
@@ -42,7 +51,7 @@ function parseBlock(body) {
   if (!last) return emptyState();
   try {
     const s = JSON.parse(Buffer.from(last[1], "base64url").toString("utf8"));
-    if (s === null || typeof s !== "object" || s.v !== 1) return emptyState();
+    if (s === null || typeof s !== "object" || (s.v !== 1 && s.v !== STATE_VERSION)) return emptyState();
     return normalise(s);
   } catch {
     return emptyState();
