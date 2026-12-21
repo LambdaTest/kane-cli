@@ -35,6 +35,12 @@ The panel always shows **both** axes: the pack's proven depth, then the live-gra
 - Depth is **risk-weighted and lenient**: a high-risk criterion weighs more, and a passed-but-stale criterion still counts as proven — staleness is surfaced (`· N stale`), never silently demoted. Per-use-case status is `covered` (every AC proved) · `blocked` (something couldn't run, nothing failed) · `partial` · `uncovered`.
 - Coverage reflects **this run**: sealed packs cover only what the run touched. Project-wide coverage lives in the graph axis, unaffected by any single pack.
 - `--json` emits the full panel as structured data.
+- *(0.10.21)* While [gaps](./design.md#gaps) are open or answers wait for an update, `cover` ends with their count, here and in a shared project (not with `--from`):
+
+  ```text
+  gaps: 2 open (1 high risk), 1 waiting for an update
+  next: kane-cli gap list
+  ```
 
 ## In a shared project
 
@@ -71,13 +77,15 @@ next: for UC-5 "Apply a coupon", run:
 - **Still working it out.** `coverage: "Checkout revamp" is still working it out; run the command again in a moment` means just that.
 - **A project with no runs yet** reads 0% with `nothing run yet`, and its `next` is `kane-cli testrun run`.
 - **`cover --from <pack>`** still reads one evidence pack's own figure, on this machine.
-- **`cover gaps`** isn't available in a linked folder. `cover` shows each use-case's state.
+- **`cover gaps`** isn't available in a linked folder. `cover` shows each use-case's state, and *(0.10.21)* `kane-cli gap list` lists the questions a design couldn't settle.
 
-In agent mode, `kane-cli cover --mode agent` prints one `coverage` event (`source: "project"`, with `pct`, `usecases` and `criteria`, and `recent_run` when a new run may not count yet), then `done` with a `next` list.
+In agent mode, `kane-cli cover --mode agent` prints one `coverage` event (`source: "project"`, with `pct`, `usecases` and `criteria`, `recent_run` when a new run may not count yet, and *(0.10.21)* `open_gaps` with the gap count), then `done` with a `next` list.
 
 ## `cover gaps` — the coverage ribbon *(0.8.2)*
 
 Not available in a folder linked to a shared project: use `kane-cli cover`.
+
+Not the same as *(0.10.21)* `kane-cli gap list`: the ribbon is coverage debt (what the design still owes), while `gap list` lists the questions a design couldn't settle by itself ([Gaps](./design.md#gaps)).
 
 The default output is one continuous band-table over two axes, entirely graph-fed — no pack is opened or needed:
 
@@ -107,7 +115,7 @@ with the run/design remediation second, carrying its own warning — a failed te
 
 ## Agents and CI *(0.7.1)*
 
-Both `cover` and `cover gaps` take `--mode agent|ci`: the run speaks the same NDJSON envelope as the other assurance commands — the whole `--json` payload arrives as a single `coverage` (or `gaps`) event — with a `<uc-id>`, the closed-over document *(0.8.2)* — `done` is always last, and `done`'s `next[]` carries the worklist's own ready-to-paste commands. A refusal is an `error` event plus `done` with exit `2`. See [Automation](./automation.md).
+Both `cover` and `cover gaps` take `--mode agent|ci`: the run speaks the same NDJSON envelope as the other assurance commands — the whole `--json` payload arrives as a single `coverage` (or `gaps`) event — with a `<uc-id>`, the closed-over document *(0.8.2)*; *(0.10.21)* `coverage` also carries `open_gaps` while gaps are open or waiting — `done` is always last, and `done`'s `next[]` carries the worklist's own ready-to-paste commands. A refusal is an `error` event plus `done` with exit `2`. See [Automation](./automation.md).
 
 ## The join: how a pack knows your graph
 

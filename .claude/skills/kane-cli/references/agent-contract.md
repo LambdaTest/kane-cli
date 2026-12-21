@@ -11,14 +11,15 @@ A folder is **linked** when `.testmuai/assurance.json` names a TestMu AI Test Ma
 | Sessions | `kane-cli context sessions`, `kane-cli context sessions save <sid>`, `kane-cli context sessions discard <sid>` |
 | Tests | `kane-cli design tests`, `kane-cli maintain evolve`, `kane-cli maintain reconcile`, `kane-cli context pull` (`shared-projects.md` §7) |
 | Runs and coverage | `kane-cli testmd run <designed>_test.md`, `kane-cli testrun run`, `kane-cli cover` |
+| Gaps (0.10.21+) | `kane-cli gap list`, `kane-cli gap show <gap>`, `kane-cli gap resolve <gap>` (§3.8) |
 
-Nothing reaches the project until `kane-cli context sessions save`. Other assurance commands are refused in a linked folder (`REMOTE_UNSUPPORTED`, §6). Local-store parsing stays in `references/assurance-parsing.md`.
+Nothing reaches the project until `kane-cli context sessions save`, except a `kane-cli gap resolve`: it settles the gap in the project at once. Other assurance commands are refused in a linked folder (`REMOTE_UNSUPPORTED`, §6). Local-store parsing stays in `references/assurance-parsing.md`.
 
 ## 1. Which flag
 
 | Command | Agent flag | The wrong one does |
 |---|---|---|
-| `context ingest`, `context extract`, `context list`, `context sessions` (list, save, discard), `design tests`, `maintain evolve`, `maintain reconcile`, `cover` | `--mode agent` | `--agent` is an unknown option: prose on stderr, no NDJSON, non-zero exit |
+| `context ingest`, `context extract`, `context list`, `context sessions` (list, save, discard), `design tests`, `maintain evolve`, `maintain reconcile`, `cover`, `gap list`, `gap show`, `gap resolve` | `--mode agent` | `--agent` is an unknown option: prose on stderr, no NDJSON, non-zero exit |
 | `testmd run` | `--agent` (`--mode agent` works too) | — |
 | `testrun run` | `--agent`, or stdin not a terminal | `--mode agent` is refused: `error` `USAGE` + `done` (exit 2); nothing runs |
 | `projects list`, `projects create` | `--agent` (or stdin/stdout not a terminal) | `--mode agent` is refused the same way |
@@ -31,7 +32,7 @@ Nothing reaches the project until `kane-cli context sessions save`. Other assura
 
 ## 2. Stream shape
 
-**Assurance stream** (`context …`, `design tests`, `maintain …`, `cover`): one JSON object per line, envelope `{"type": "<name>", "v": 1, "verb": "<verb>", …}`. No `stream_start`, and don't rely on a `ts` field here. Verbs: `sync` (`context pull` in a linked folder; refusals of its flags and at its entry carry `pull`), `extract` (ingest and extract; `reconcile` from the upload on when the ingest is a new version of a source the project holds), `design`, `evolve`, `reconcile`, `save`, `discard`, `cover`. Refusals of `context sessions` (list, show, clean) are stamped `save`, and those of `context list` are stamped `list`.
+**Assurance stream** (`context …`, `design tests`, `maintain …`, `cover`): one JSON object per line, envelope `{"type": "<name>", "v": 1, "verb": "<verb>", …}`. No `stream_start`, and don't rely on a `ts` field here. Verbs: `sync` (`context pull` in a linked folder; refusals of its flags and at its entry carry `pull`), `extract` (ingest and extract; `reconcile` from the upload on when the ingest is a new version of a source the project holds), `design`, `evolve`, `reconcile`, `save`, `discard`, `cover`, `gap` (the three `gap` commands). Refusals of `context sessions` (list, show, clean) are stamped `save`, and those of `context list` are stamped `list`.
 
 **Run stream** (`testmd run`, `testrun run`): opens with `stream_start {cli_version, surface, pid}`; every line carries `v` and `ts`. Shapes: `references/testmd.md`, `references/testrun.md`; linked-folder additions in §3.7.
 
@@ -46,6 +47,8 @@ Nothing reaches the project until `kane-cli context sessions save`. Other assura
 | `context sessions discard <sid>` | `session_discard{phase:"check"}` (or `error`) | `done` |
 | `context pull` (linked, or `--project`) | `folder_linked` (with `--project`), else `pull_test` or `error`; a project with no tests sends `done` alone | `done` (`shared-projects.md` §7a) |
 | `cover` | `coverage` | `done` |
+| `gap show <gap>` | `gap` (or `error`) | `done` |
+| `gap resolve <gap>` | `gap_resolved` (or `error`) | `done` |
 | `testmd run <designed test>`, stopped on its Test Manager case | `stream_start` | `error` (no `test_md_done`) |
 | `testrun run`, refused | `stream_start`; then `error` before any plan for `--from-context` in a linked folder; else `testrun_plan` | `PROJECT_MISMATCH`: `error`, the last line outside a linked folder. Another invalid plan, or no tests: no `error`, the stream ends at `testrun_plan` (read the exit code). **In a linked folder only**, from the release that carries the fix, every one of these (`PROJECT_MISMATCH` too) ends `error` then `testrun_done{overall_status:"refused"}` (the `--from-context` refusal still ends on its `error`); handle both shapes. Everywhere else these shapes don't change |
 
@@ -57,9 +60,10 @@ Outputs that are **not** the envelope and have **no `done`** (read the exit code
 | `projects create "<name>" --agent` | one line `{"id","name"}`. Errors on stderr. It does not link the folder |
 | `context list --mode agent` | one bare object per row: `{id, label, title, trust, fresh, tests_fresh?, next?}` (`trust: "derived"` = proposed, not approved yet; `"trusted"` = approved: say *proposed* or *approved*, never the value); `--undesigned` adds `designed: false`; nothing at all when nothing matches |
 | `context sessions --mode agent` | one line holding a JSON array of `{sid, verb, subject, title, state, added, updated?, last_activity_at, owner}` |
+| `gap list --mode agent` | as `context list`: one bare object per gap (the `--json` row, §3.8), plus `next[]` on an open gap or on one whose answer waits for an update; then, when old gaps are hidden, one `{hidden_old, next}` line (not a gap: it has no `id`); nothing at all when nothing matches |
 | `install skill` (stdin not a terminal) | one line `{"type":"skill_install_result","status":"installed"\|"already-installed"\|"failed","version","installed_targets","error?"}`; exit 1 only on `failed` |
 
-Refusals of `context list` and `context sessions` do use the envelope: `error` + `done`.
+Refusals of `context list`, `context sessions` and `gap list` do use the envelope: `error` + `done`.
 
 Dispatch on `type`, never on position. **The vocabulary is open:** tolerate unknown event types and unknown fields. A stream that should end in `done` and doesn't means the process died: check `kane-cli context sessions --mode agent` before retrying anything paid.
 
@@ -96,7 +100,7 @@ Dispatch on `type`, never on position. **The vocabulary is open:** tolerate unkn
 | `evolve_paused` | evolve asks once per use-case; exit 3 | `pending_questions[]` (id `evolve:<uc>`), `next` (update all, leave all out) | present the blast radius and ask (`references/assurance.md` §11) |
 | `child_start` / `child_end` | a design run inside a review or an evolve | `child`, `subject` / `ok`, `exit_code`, `next?` | "Designing tests for <uc>… done" / "didn't finish" |
 | `evolve_skipped` | a use-case evolve leaves alone | `use_case`, `reason` (`no-design`, `source_changed`, `up_to_date`, `archived`, `unreviewed`, `held`, `declined`), `held_by?`, `next?`, `remedy?` | the reason in words; offer `next` |
-| `session_complete` | the run finished; **nothing is saved yet** | `sid`, `next` (save, then discard), `no_start_page?[{test}]` | "Done. Save it to <project>?" Name tests with no start page. No `next` = it added nothing and was discarded. On a resume of a finished run whose ending was never recorded, `next` is the save alone |
+| `session_complete` | the run finished; **nothing is saved yet** | `sid`, `next` (save, then discard), `no_start_page?[{test}]`, `gaps_unanswered?[]` / `gaps_settled_before?[]` (0.10.21+, on a session that added nothing) | "Done. Save it to <project>?" Name tests with no start page. No `next` = it added nothing and was discarded; then any gap ids name answers given in it that the project doesn't hold, and `next` is a `kane-cli gap show <gap> --mode agent` for each. On a resume of a finished run whose ending was never recorded, `next` is the save alone |
 | `session_ended` | the session was saved or discarded in another terminal; exit 0 | `sid`, `reason`: `saved_elsewhere`, `discarded_elsewhere`, `ended_elsewhere` | say where it went; nothing to do |
 | `error` | a refusal or failure | `code?`, `message`, `remedy?`, `next?`, `held_by?`, `not_added?[]`, `final?` | §6 |
 | `done` | always last | `status`, `exit_code`, `next?`, `not_updated?` (evolve) | §4, §5 |
@@ -122,12 +126,12 @@ Every pause has `sid`, `expires_at: null` and `pending_questions[]` (empty unles
 
 | Event | When | Fields that matter | Tell the person |
 |---|---|---|---|
-| `session_save` `check` | first: what the save would land | `sid`, `project`, `adds{use_cases, acceptance_criteria, scenarios, tests, open_questions, sources, style_notes}`, `changes?`/`approves?`/`archives?`/`removes?`, `held_changes?`, `replaces?`, `marks_up_to_date?`, `other_work?`, `not_updated?[]` | "Saving adds N use-cases and M tests to <project>." Without `--yes` the command stops here (`CONFIRM_REQUIRED`): show this preview and get the person's word |
+| `session_save` `check` | first: what the save would land | `sid`, `project`, `adds{use_cases, acceptance_criteria, scenarios, tests, open_questions, sources, style_notes}`, `changes?`/`approves?`/`archives?`/`removes?`, `held_changes?`, `replaces?`, `marks_up_to_date?`, `other_work?`, `not_updated?[]` | "Saving adds N use-cases and M tests to <project>." Without `--yes` the command stops here (`CONFIRM_REQUIRED`): show this preview and get the person's word. |
 | `session_save` `saving` | the save is sent | `sid` | — |
-| `session_save` `saved` | landed | `saved` (records landed; `0` = nothing to save, and the session was discarded), `test_manager`, `test_files`, `next?` (evolve what is still out of date) | "Saved to <project>", then the two blocks below |
+| `session_save` `saved` | landed | `saved` (records landed; `0` = nothing to save, and the session was discarded), `test_manager`, `test_files`, `next?` (evolve what is still out of date), and 0.10.21+: `open_gaps?{total, high_risk, pending}` (after a design or update session, when gaps are open or wait for an update), `gaps_unanswered?[]` / `gaps_settled_before?[]` (answers given in the session the save couldn't record; each adds a `kane-cli gap show <gap> --mode agent` to `next`) | "Saved to <project>", then the two blocks below; then "N open gaps (M high risk)" with `kane-cli gap list --mode agent`, and name any answer that wasn't recorded |
 | `session_save` `behind` | a later save changed what this session touched; exit 2, no `error` | `conflict?{kind, id, title}` or `{kind:"link", from, to}`, `next` | "Another save changed <title>; nothing was saved." Offer `next` |
 | `session_save` `failed` | the project refused the save; exit 1, no `error` | `reason:"not_accepted"`, `code?` (`SCOPE_RECORD_REFUSED`) | "The project refused the save." Don't retry; ask for help |
-| `session_discard` | `check` (the same counts), then `discarded` | `sid`, `adds?` | "Discarded; nothing was saved." An already-discarded session gets `discarded` alone (exit 0) |
+| `session_discard` | `check` (the same counts), then `discarded` | `sid`, `adds?`; on `discarded` of any session but an extract, 0.10.21+: `gaps_unanswered?[]` / `gaps_settled_before?[]`, `next?` (`kane-cli gap show <gap> --mode agent` each) | "Discarded; nothing was saved." Name the gaps whose answers went with it. An already-discarded session gets `discarded` alone (exit 0) |
 
 `test_manager` (when the project's Test Manager takes the cases): `total`, `created`, `updated`, `already_there`, `waiting` with `waiting_on[{scenario, title, reason}]` (`changed_both_sides`, `not_pushable`, `archived`, `busy`, `not_accepted`), `next_run[{scenario, title}]` (written by the next `testmd run`), `not_covered?[]`, `error?`, `support_id?`, `next?`. Tell: "N test cases created and M updated in Test Manager"; name what waits and why.
 
@@ -148,7 +152,7 @@ Every pause has `sid`, `expires_at: null` and `pending_questions[]` (empty unles
 
 | Event | When | Fields that matter | Tell the person |
 |---|---|---|---|
-| `coverage` | `cover --mode agent` | `source: "project"`, `pct`, `usecases`, `criteria`, `perUc`, `perAc`, `flags`, `recent_run?{may_not_count_yet: true, up_to_minutes: 5}` | "Coverage is N% across <project>'s K use-cases." With `recent_run`: "a run from the last 5 minutes may not count yet" |
+| `coverage` | `cover --mode agent` | `source: "project"`, `pct`, `usecases`, `criteria`, `perUc`, `perAc`, `flags`, `recent_run?{may_not_count_yet: true, up_to_minutes: 5}`, `open_gaps?{total, high_risk, pending}` (0.10.21+) | "Coverage is N% across <project>'s K use-cases." With `recent_run`: "a run from the last 5 minutes may not count yet". With `open_gaps`: "N open gaps (M high risk), K waiting for an update", and `kane-cli gap list --mode agent` |
 | `coverage` (computing) | the project is still working it out; exit 0 | `{source: "project", state: "computing"}` | run `next` (`kane-cli cover --mode agent`) in a moment |
 | `done` | last | `next?`: designs to make, `testrun run` while nothing has run; `kane-cli context pull --mode agent` first (and no run) when the project has designs and this folder has no designed test files yet | offer them, adding the agent flag (§4) |
 
@@ -169,11 +173,25 @@ A file directly in `.testmuai/tests/` with an `assurance:` header runs on its sc
 | `testrun_done` | last (local run) | `overall_status` (`passed`, `failed`, `cancelled`; `refused` after a refusal, in a linked folder only, from the release that carries it), `coverage?` | the verdict |
 | `remote_error` (`--remote`) | one per member that stops before dispatch | `code`, `detail` (`<path>: <message>`), `remedy?`, `support_id?`; no `next` | nothing was sent to HyperExecute; `testrun_done{overall_status:"failed"}` and `remote_done{status:"failed", exit:2}` follow |
 
+### 3.8 Gaps (`gap list`, `gap show`, `gap resolve`; 0.10.21+)
+
+A linked folder reads and settles the **project's** gaps, so every folder linked to it sees the same ones; a folder with its own `.context/` reads its own (`assurance.md` §5.1). `gap list` prints rows with no `done` (§2); the row's fields are in `assurance.md` §5.1.
+
+| Event | When | Fields that matter | Tell the person |
+|---|---|---|---|
+| `gap` | `gap show <gap>` | `gap` (the row) | what it asks (`question`), what was assumed (`assumption`), why it matters (`why`), and its ways to settle (`actions[]` with `available: true`) |
+| `gap_resolved` | `gap resolve` settled, answered or reopened it | `gap` (the row as it reads now) | what was settled; when `done.next` names an update, that the tests don't match the answer yet |
+| `done` | last | `next?`. `gap show`: the ways to settle it (or answer it again, or reopen it), and an update for each use-case whose answer waits. `gap resolve`: `kane-cli maintain evolve <uc> --mode agent`, one per use-case whose tests don't match the answer yet | offer the update: it spends credits, pauses like any evolve, and in a linked folder ends in a session to save |
+
+- **One way per resolve:** exactly one of `--accept`, `--not-relevant`, `--manual` (a source gap), `--choose <n>`, `--text "<answer>"`, `--value <value>`, `--source <id>`, `--answer <id>`, `--reopen`; `--because "<note>"` keeps why. With none, agent mode refuses `GAP_USAGE` (`error` + `done{refused, 2}`) and `next` holds one command per way this gap takes: read them, ask the person, run one.
+- **What needs an update.** `--accept`, `--manual`, `--not-relevant` and choosing the option Kane assumed settle it with nothing to update. `--text`, `--value`, `--source` and any other option answer it: the tests don't match until `done.next`'s update runs. `--update` is refused with `--mode agent` and with `--json`.
+- **Reopen** only what `canReopen: true` marks. `GAP_APPLIED` and `GAP_ANSWER_IN_USE` mean an update followed or is using the answer: answer it again (the `remedy` names the flags) instead.
+
 ## 4. `next`
 
 Shape: `next: [{cmd, why}]`, one runnable command per item (design walls add `title`). Tolerate a plain string item.
 
-Where: `error`, `session_complete`, `session_paused`, `nothing_new`, `remote_overlap.sessions[]`, `gate_refused`, `evolve_paused`, `evolve_skipped`, `child_end`, `session_save` (`saved`, `behind`, and inside `test_manager` and `test_files`), a `context list` row whose tests are out of date, and `done` (it repeats a pause's `next`).
+Where: `error`, `session_complete`, `session_paused`, `nothing_new`, `remote_overlap.sessions[]`, `gate_refused`, `evolve_paused`, `evolve_skipped`, `child_end`, `session_save` (`saved`, `behind`, and inside `test_manager` and `test_files`), `session_discard`, a `context list` row whose tests are out of date, a `gap list` row and its `hidden_old` line, and `done` (it repeats a pause's `next`).
 
 - **Agent flag.** Each `cmd` already carries `--mode agent` (`--agent` for `testrun run`, `testmd run`, `projects`); end a `testrun run` line in `< /dev/null`. If a `cmd` has no agent flag, add the one that command takes (§1) before running it.
 - **One at a time.** Run each `cmd` as its own command. Never join them with `&&`.
@@ -183,7 +201,7 @@ Where: `error`, `session_complete`, `session_paused`, `nothing_new`, `remote_ove
 
 ## 5. Exit codes
 
-`done.status` follows the exit (`0` complete, `2` refused, `3` paused, `130` interrupted, any other `error`), with two exceptions: `context ingest` and `maintain reconcile` refusals can end `done{status:"refused", exit_code:1}`, and a failed read of `context list`, `context sessions` or `cover` ends `done{status:"error", exit_code:1}`. Branch on `exit_code`.
+`done.status` follows the exit (`0` complete, `2` refused, `3` paused, `130` interrupted, any other `error`), with two exceptions: `context ingest` and `maintain reconcile` refusals can end `done{status:"refused", exit_code:1}`, and a failed read of `context list`, `context sessions`, `cover` or a `gap` command ends `done{status:"error", exit_code:1}`. Branch on `exit_code`.
 
 | Command | 0 | 1 | 2 | 3 | 130 |
 |---|---|---|---|---|---|
@@ -196,6 +214,7 @@ Where: `error`, `session_complete`, `session_paused`, `nothing_new`, `remote_ove
 | `context sessions discard` | discarded; already discarded | `DISCARD_FAILED` | every other refusal | — | — |
 | `context sessions`, `context list` | the array / the rows | `LIST_FAILED` | `REMOTE_UNSUPPORTED`, `ASSURANCE_OFF`, sign-in, `USAGE`, `MODE_USAGE` | — | — |
 | `cover` | `coverage` (also computing) | `COVERAGE_FAILED` | `ASSURANCE_OFF`, sign-in, `REMOTE_UNSUPPORTED` (`cover gaps`) | — | — |
+| `gap list`, `gap show`, `gap resolve` | the rows / `gap` / `gap_resolved` | `LIST_FAILED` | every refusal (the Gaps rows in §6), `RESOLVE_FAILED` too, and sign-in and access | — | — |
 | `testmd run` (designed test) | passed | failed, `TEST_MANAGER_OUTDATED`, `TEST_CASE_ATTACH_FAILED`, `TEST_RUN_NOT_SAVED` | case and lookup refusals | — | — |
 | `testrun run` | all passed | a member failed, including one stopped on its case | `REMOTE_UNSUPPORTED`, `PROJECT_MISMATCH`, invalid plans, every `--remote` stop before dispatch | cancelled | — |
 
@@ -219,10 +238,11 @@ On the assurance verbs, `3` is a **pause** (resumable), not a failure: run the p
 | `PERMISSION_REQUIRED` | 2 | the project's first session needs permission to create test cases | ask the person: an admin grants it, or someone who has it starts the first session. A link made in this run was removed |
 | `ASSURANCE_OFF` | 2 (1 from `sessions save`) | assurance isn't available for the project | ask the person; no command |
 | `REMOTE_UNSUPPORTED` | 2 | `context review`, `context explain` | `kane-cli context list --mode agent` (the use-cases, their status, scenarios and tests) |
-| `REMOTE_UNSUPPORTED` | 2 | `cover gaps` | `kane-cli cover --mode agent` |
+| `REMOTE_UNSUPPORTED` | 2 | `cover gaps` | `kane-cli cover --mode agent`; for the questions a design couldn't settle, `kane-cli gap list --mode agent` (0.10.21+) |
 | `REMOTE_UNSUPPORTED` | 2 | `context sessions show`, `context sessions clean` | `kane-cli context sessions --mode agent` |
 | `REMOTE_UNSUPPORTED` | 2 | `--mode ci` on extract or design (a stderr line) | `<the command>` with `--mode agent` |
-| `REMOTE_UNSUPPORTED` | 2 | `context ingest --plan` or `--mode override`; `context list --all`, or a `--type` other than `source`, `usecase`, `scenario`, `test` | `<the command>` without that flag, with `--mode agent` |
+| `REMOTE_UNSUPPORTED` | 2 | `context ingest --plan` or `--mode override`; `context list --all`, or a `--type` other than `source`, `usecase`, `scenario`, `test` (`gap`: the next row) | `<the command>` without that flag, with `--mode agent` |
+| `REMOTE_UNSUPPORTED` | 2 | `context list --type gap` (0.10.21+; its `remedy` is `kane-cli gap list`) | `kane-cli gap list --mode agent` |
 | `REMOTE_UNSUPPORTED` | 2 | `maintain reconcile --plan`, `--apply`, `--mode ci`, or no `--source-id`; `--from <address>` | `kane-cli maintain reconcile --from <file> --source-id <id> --mode agent`; for an address, `kane-cli context ingest <address> --mode agent` |
 | `REMOTE_UNSUPPORTED` | 2 | `context sync`, `push`, `clone`, `fsck`, `view`, `retire`, `revert`, `rebuild`, `name`, `design explain` (and `context pull` where its help has no `--project`: `shared-projects.md` §7b) | no command in a linked folder; tell the person these work on a folder's own store. The project's tests come with `kane-cli context pull --mode agent` (`shared-projects.md` §7) |
 | `PULL_LOCATION_LINKED` | 2 | `context pull` with a location name, `--rebase`, `--yes` or `--answer` in a linked folder | `kane-cli context pull --mode agent` |
@@ -315,6 +335,21 @@ On the assurance verbs, `3` is a **pause** (resumable), not a failure: run the p
 | **Coverage** | | | |
 | `COVERAGE_FAILED` | 1 | the project's coverage couldn't be read | `kane-cli cover --mode agent` once more in a moment; then ask for help |
 | `coverage` computing | 0 | still being worked out | `kane-cli cover --mode agent` in a moment |
+| **Gaps** (`gap list`, `gap show`, `gap resolve`; 0.10.21+) | | | |
+| `GAP_USAGE` | 2 | a value a flag doesn't take; two ways to settle, or both `--update` and `--no-update`; `--update` with `--mode agent` or `--json`; a `--choose` past the options; a way this gap doesn't offer; no way given (agent mode) | run one `next` when there is one (one per way the gap takes), on the person's word; otherwise fix the command (`kane-cli gap resolve --help`) |
+| `GAP_INPUT_INVALID` | 2 | an empty or too long `--text` (2,000 characters) or `--value` (200); a value that isn't the number the gap asks for; a `--source` the project doesn't have | fix the value; the sources: `kane-cli context list --type source --mode agent` |
+| `GAP_SETTLED` | 2 | the gap was settled already, or already has that answer | `kane-cli gap show <gap> --mode agent`; `remedy` names the reopen, or the flags that answer it again |
+| `GAP_NOT_SETTLED` | 2 | `--reopen` of an open gap | nothing to reopen; settle it instead |
+| `GAP_APPLIED`, `GAP_ANSWER_IN_USE` | 2 | `--reopen` after an update followed its answer, or while one may be using it | don't reopen: answer it again with a flag `remedy` names |
+| `GAP_BUSY` | 2 | a save holds the gap right now | `<the command>` again in a moment |
+| `GAP_ACTION_UNKNOWN` | 2 | `--answer` names an answer the gap doesn't offer, or `--manual` on a gap that isn't a source gap | use one `remedy` lists (`kane-cli gap show <gap> --mode agent` shows them) |
+| `GAP_NOT_FOUND` | 2 | no such gap here | `kane-cli gap list --mode agent` |
+| `USE_CASE_NOT_FOUND` | 2 | `gap list --use-case` names none | `kane-cli context list --mode agent` |
+| `GAPS_NOT_AVAILABLE` | 2 | gaps aren't available for this project yet | tell the person; try again later |
+| `CONTEXT_IMPORTING` | 2 | the project is being imported | `<the command>` again in a moment |
+| `NO_STORE` | 2 | the folder is neither linked nor holds a `.context/` | link it or make a store first (`kane-cli context ingest <files> --mode agent`, with `--project <id>` for a shared project) |
+| `LIST_FAILED` | 1 | the gaps couldn't be read | `<the command>` once more; then ask for help |
+| `RESOLVE_FAILED` | 2 | the resolve failed for another reason | `<the command>` once more; then ask for help |
 
 ## 7. Support ids
 

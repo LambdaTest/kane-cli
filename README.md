@@ -341,6 +341,9 @@ kane-cli design tests --use-case <ref> # Design ACs, scenarios, and one test per
 kane-cli design explain <ref>          # Replay why a designed item exists (no AI call).
 kane-cli cover                         # Two-axis coverage: proven by a pack vs owed by the graph.
 kane-cli cover gaps                    # Ranked list of what to design next.
+kane-cli gap list                      # What a design couldn't settle by itself: open gaps by default (--json, --mode agent).
+kane-cli gap show <gap>                # One gap: what it asks, what was assumed, the ways to settle it.
+kane-cli gap resolve <gap> --accept    # Settle a gap (--choose <n>, --text, --value, --not-relevant, …; --reopen).
 kane-cli maintain reconcile            # Triage a changed source document into suite updates.
 
 # Kane Exploration (map your app, design tests from it)

@@ -110,7 +110,7 @@ Validation failures (bad inputs, unknown source, the fork guard) ride the stream
 | *(the design run's events)* | between the brackets, stamped `verb: "design"`: every event of `design tests --mode agent` except its `done`; a paused design session arrives as `session_paused` |
 | `evolve_diff` | after a clean design run: `use_case`, `generation` (`before`, `after`), `superseded[]`, `minted[]`, `retained[]` (pairs as `scenario` + `test`), `moves[]` (`ac`, `before[]`, `after[]`) |
 | `error` | a refusal or failure: `message`, `code?` (`MODE_USAGE`, `ANSWER_USAGE`) |
-| `done` | always last: `complete` (0), `refused` (2), `paused` (3, evolve's question or the design session), `error` with the design run's own code; `next[]` carries every paused session's resume, all of them, whatever the status |
+| `done` | always last: `complete` (0), `refused` (2), `paused` (3, evolve's question or the design session), `error` with the design run's own code; `next[]` carries every paused session's resume, all of them, whatever the status; *(0.10.21)* `open_gaps?` after a complete run that designed ([Gaps on the stream](#gaps-on-the-stream-01021)) |
 
 A `--from-stale` batch runs every use-case whatever the earlier ones did. Its exit is the first design-run code that is neither 0 nor 3; otherwise 3 if any paused; otherwise 0.
 
@@ -194,6 +194,21 @@ The rule stands: there is no auto-approve. These paths land **your** decisions f
 ## Coverage on the stream *(0.7.1)*
 
 `cover --mode agent` and `cover gaps --mode agent` speak the same envelope (`verb: "cover"` / `"gaps"`): the full `--json` payload arrives as **one** `coverage` (or `gaps`) event — *(0.8.2)* `cover gaps <uc-id>` emits the document closed over that use-case — and `done` closes the stream carrying the worklist's ready-to-paste commands in `next[]`. `--mode ci` speaks the identical stream. Any refusal is an `error` event + `done` with exit `2`.
+
+## Gaps on the stream *(0.10.21)*
+
+The three [gap](./design.md#gaps) commands take `--mode agent` (stamped `verb: "gap"`):
+
+| Command | stdout |
+|---|---|
+| `kane-cli gap list --mode agent` | one JSON object per gap, the `--json` row plus `next[]` (the commands that settle an open gap, and the update an answered one waits for); then, when old gaps are hidden, one `{hidden_old, next}` line, which is not a gap. **No `done`**, as with `context list`: read the exit code. Nothing matches: nothing at all |
+| `kane-cli gap show <gap> --mode agent` | `gap` (the row), then `done` with the ways to settle it in `next` |
+| `kane-cli gap resolve <gap> --<way> --mode agent` | `gap_resolved` (the row as it reads now), then `done`. When the tests don't match the answer yet, `done.next` holds `kane-cli maintain evolve <use-case> --mode agent` for each use-case: the update, which uses credits |
+
+- In the row, `type` is `decision`, `product_number` (what `--type value` lists), `source` or `limit`; `id` is `gap-3` where a table shows `GAP-3`. Its `actions[]` are the ways to settle it, and `pending` with `pendingUseCases[]` says an answer waits for an update.
+- `gap resolve` with no way to settle refuses `GAP_USAGE`, with one `next` per way that gap takes. `--update` is refused with `--mode agent` and with `--json`: run `done.next` instead.
+- Exit codes: `0` done, `1` the gaps couldn't be read, `2` every refusal.
+- The gap count other commands print rides their stream as `open_gaps` (`total`, `high_risk`, `pending`): on a local design's and evolve's `done`, on `cover`'s `coverage` event, and, in a shared project, on the save's `session_save` (`phase: "saved"`). Answers a run couldn't record arrive as `gaps_unanswered[]` and `gaps_settled_before[]`, each with a `kane-cli gap show <gap> --mode agent` in `next`.
 
 <a name="the-sync-verbs-on-the-stream"></a>
 ## The sync verbs on the stream *(0.8.14)*

@@ -70,7 +70,7 @@ Three things to notice:
 - **`{{variables}}`** appear wherever the requirements didn't pin a value (the store URL, a known in-stock product). Design reads every `*.json` in your variable directories first and reuses a name you already have; each name it has to invent is **declared** — an empty stub lands in `.testmuai/variables/assurance.json`, never a value, and a key that already exists anywhere is never overwritten. You hear about it twice: a `⚒ declared 2 new variables — store_url · in_stock_product (values needed)` line as the phase commits, and a closing `2 variable(s) need values — see .testmuai/variables/assurance.json`. Fill the values before authoring — a run warns on a name with no value and types it as written. An agent fills the values it already has from your documents or your messages and asks you for the rest; a secret value goes straight into the file, never through chat. See [Variables & context](../variables-and-context.md#variables-declared-by-kane-cli-design-tests).
 - The `assurance:` frontmatter links the file to its design entry in the graph, so coverage lookups are exact even after the file moves.
 
-Alongside the tests, the run records the ACs and scenarios themselves, the wiring between them, **gap nodes** with full context for everything it could not resolve, and a rationale sidecar per test (under `.context/design/rationale/`) that `design explain` replays. You'll also see **warnings** at commit time — for example when a test's `@verifies` list claims more criteria than its written check actually asserts.
+Alongside the tests, the run records the ACs and scenarios themselves, the wiring between them, **gap nodes** with full context for everything it could not resolve ([Gaps](#gaps)), and a rationale sidecar per test (under `.context/design/rationale/`) that `design explain` replays. You'll also see **warnings** at commit time — for example when a test's `@verifies` list claims more criteria than its written check actually asserts.
 
 Design output is derived like everything else — review it with [`kane-cli context review`](./context.md#review), or browse it with [`kane-cli context view`](./context.md#inspect).
 
@@ -84,6 +84,73 @@ kane-cli testrun run --match 't-'                          # from then on: batch
 ```
 
 Until a test's first authored run, [`kane-cli cover`](./coverage.md) reads its criteria as covered-on-paper but unproven — that reading is deliberate. *(0.8.4)* [`kane-cli testrun`](../testrun.md) authors fresh members itself (they classify as `author` at preflight and consolidate after the run); `kane-cli testmd run` remains the single-test path — see [Coverage](./coverage.md#the-authoring-bridge).
+
+<a name="gaps"></a>
+## Gaps *(0.10.21)*
+
+A **gap** is something the design couldn't settle by itself. Rather than invent an answer, it records the gap and what the tests assume instead. There are four types:
+
+| Type | What the design couldn't settle |
+|---|---|
+| `decision` | which of two or more options the requirement means |
+| `value` | a number or value the sources never state (a limit, a duration, an amount) |
+| `source` | a check that needs a source the design doesn't have, or a person to check it by hand |
+| `limit` | a test that wasn't written because the use-case reached its limit of scenarios (`--max`) |
+
+Each design is handed the gaps already known and says what it did with each. A design ends with a count, and so do `kane-cli context list` and `kane-cli cover`, whenever gaps are open or waiting for an update:
+
+```text
+gaps: 2 open (1 high risk)
+next: kane-cli gap list --use-case uc-1
+```
+
+Three commands read and settle them:
+
+```bash
+kane-cli gap list                    # the open gaps: id, type, risk, status, title
+kane-cli gap show gap-3              # what it asks, what was assumed, why it matters, the ways to settle it
+kane-cli gap resolve gap-3 --accept  # settle it
+```
+
+`gap list` takes `--use-case <id>`, `--type decision|value|source|limit`, `--risk high|medium|low`, `--status open|accepted|resolved|dismissed|all` (default `open`), `--pending` (answered gaps whose tests still need an update), `--sort raised|risk`, `--legacy` (also old gaps, raised before gaps had a type), `--limit <n>` and `--json`. `gap show` numbers a decision's options; `gap resolve` with no flag, at a terminal, lets you pick.
+
+`gap resolve` takes one way to settle the gap, and the way decides whether your tests have to change:
+
+| You run `gap resolve <gap>` with | The gap is | Your tests |
+|---|---|---|
+| `--accept` (keep what the tests assume; for a decision, the option Kane assumed), or `--choose <n>` of that option | accepted | stay as they are |
+| `--manual` (a source gap: you check it by hand) | accepted | stay as they are |
+| `--not-relevant` | dismissed | stay as they are |
+| `--choose <n>` of another option, `--text "<your answer>"`, `--value <value>` or `--source <id>` | answered | **don't match it yet** |
+| `--reopen` | open again | — |
+
+`--answer <id>` picks a way by its id (`gap list --json` shows them), and `--because "<note>"` keeps why with the answer.
+
+**An answer needs an update.** Answering a gap doesn't change your tests by itself. They follow the answer when you update the use-case with [`kane-cli maintain evolve <use-case>`](./maintain.md#evolve), which designs again and uses credits. At a terminal, when one use-case is waiting, `gap resolve` asks and runs the update on a yes:
+
+```text
+$ kane-cli gap resolve gap-3 --value 10
+answered gap-3: <title>
+  uc-1's tests don't match it yet
+update uc-1's tests now? [y/N]
+```
+
+`--update` runs it without asking; `--no-update` saves the answer only and ends with `next: kane-cli maintain evolve uc-1`. A gap raised in several use-cases never asks: it prints one `next:` line per use-case. `gap list --pending` lists the answers still waiting.
+
+**Reopening.** `--reopen` opens a settled gap again only while no update has followed its answer or may be using it. After that, answer it again instead: the refusal names the flags that do.
+
+**Answers stick.**
+
+- A gap settled for the whole project is never raised again by a later design. Only a reopen opens it, and kane-cli offers a reopen only when it would be taken.
+- An answer given in a design that didn't finish is kept, waiting for an update. A design's end, a save or a discard names any answer it couldn't record, with the `kane-cli gap resolve` or `kane-cli gap show` to run.
+- A local folder records what was done to each gap in its `.context/` store.
+- Answers are checked against the gap's own options. Free text typed next to an option keeps the option.
+- `gap show` gives an answer's date before the answer, and a duration or amount always states its unit.
+- A gap id keeps finding its gap after updates, even when a redesign gives the gap a new id.
+
+**Where the gaps live.** In a local folder, in its `.context/` store. In a folder linked to a [shared project](./shared-projects.md), in the project: every linked folder sees the same gaps, and `gap resolve` settles a gap in the project at once, with no session to save. A folder with neither stops with `no context store here`. Not the same as [`kane-cli cover gaps`](./coverage.md#cover-gaps--the-coverage-ribbon-082), the coverage worklist.
+
+For agents, all three commands take `--mode agent`: see [Automation](./automation.md#gaps-on-the-stream-01021).
 
 ## Gates, re-runs, and `--force`
 

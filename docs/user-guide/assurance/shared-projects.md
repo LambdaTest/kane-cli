@@ -137,6 +137,8 @@ kane-cli cover                                     # the project's coverage
 
 To see what's in the project at any point, run `kane-cli context list`.
 
+**Gaps are the project's** *(0.10.21)*. The [gaps](./design.md#gaps) a design couldn't settle are kept in the project, so every folder linked to it sees the same ones. The save of a design or an update ends with their count. List them with `kane-cli gap list` and settle one from any linked folder with `kane-cli gap resolve <gap>`: that writes to the project at once, with no session to save. An answer reaches the tests with the next `kane-cli maintain evolve <use-case>`, saved like any session.
+
 ## Where everything lives
 
 <!-- release: needs context pull -->
@@ -231,7 +233,8 @@ Some commands work only on a local store. In a linked folder they stop with `isn
 | Refused in a linked folder | Use instead |
 |---|---|
 | `kane-cli context review`, `kane-cli context explain`, `kane-cli context view` | `kane-cli context list` |
-| `kane-cli cover gaps` | `kane-cli cover` |
+| `kane-cli cover gaps` | `kane-cli cover`; for the questions a design couldn't settle, `kane-cli gap list` *(0.10.21)* |
+| `kane-cli context list --type gap` | `kane-cli gap list` *(0.10.21)* |
 | `kane-cli context sessions show`, `kane-cli context sessions clean` | `kane-cli context sessions` |
 | `kane-cli context sync`, `push`, `clone`, and `pull` with a location name | a shared project is already shared: your teammates join it |
 | `kane-cli context fsck`, `rebuild`, `retire`, `revert`, `name`, `kane-cli design explain` | none: these work on a local store only |
