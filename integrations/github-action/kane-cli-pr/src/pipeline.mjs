@@ -7,7 +7,8 @@ import { tmpdir } from "node:os";
 import { basename, dirname, join, resolve, sep } from "node:path";
 import { splitCommand } from "./argv.mjs";
 import { kaneRunner, login, PipelineError } from "./kane.mjs";
-import { runImpact, splitByBase, headline, prDiff } from "./impact.mjs";
+import { writeTokenProfile, NO_REFRESH } from "./oidc.mjs";
+import { runImpact, splitByBase, headline, prDiff, forCommittedFile } from "./impact.mjs";
 import { runTestrun, testrunArgs, supportsPolicy, progressLines } from "./testrun.mjs";
 import { startApp } from "./app.mjs";
 import { waitForOtherRuns, psList, WAITING, OVERLAP_POLL_MS, OVERLAP_TIMEOUT_MS } from "./overlap.mjs";
@@ -34,11 +35,16 @@ const git = (cwd, ...args) => new Promise((res, rej) => execFile("git", args, { 
 const stem = (p) => basename(String(p ?? "")).replace(/_test\.md$/, "");
 
 /** Names never passed to kane-cli or the PR's app (which runs the PR's own code). */
-const SECRET = /^(GITHUB_TOKEN|GH_TOKEN|LT_USERNAME|LT_ACCESS_KEY|KANE_CONVERSE_URL|ACTIONS_RUNTIME_TOKEN|ACTIONS_ID_TOKEN_REQUEST_TOKEN|INPUT_.*)$/;
+const SECRET = /^(GITHUB_TOKEN|GH_TOKEN|LT_USERNAME|LT_ACCESS_KEY|KANE_LT_TOKEN|KANE_CONVERSATION_URL|ACTIONS_RUNTIME_TOKEN|ACTIONS_ID_TOKEN_REQUEST_TOKEN|INPUT_.*)$/;
 
 /** `env` without the secrets: kane-cli signs in from login's flags, and reads no LT_* env. */
 export function childEnv(env) {
   return Object.fromEntries(Object.entries(env).filter(([k, v]) => v !== undefined && !SECRET.test(k)));
+}
+
+/** kane-cli's env: childEnv with its own HOME; on stage, its project commands use the stage controller too. */
+export function kaneEnvOf(env, home, kaneEnv) {
+  return { ...childEnv(env), HOME: home, ...(kaneEnv === "stage" ? { TESTMUAI_ENV: "stage" } : {}) };
 }
 
 /**
@@ -82,8 +88,21 @@ export function makePipeline(env, deps = {}) {
       throw new PipelineError(`kane can't run kane-cli: ${e.message}.`);
     }
     mkdirSync(homes.kane, { recursive: true, mode: 0o700 });
-    return (kane = kaneRunner({ cmd, env: { ...childEnv(deps.kaneEnv ?? process.env), HOME: homes.kane } }));
+    kane = kaneRunner({ cmd, env: kaneEnvOf(deps.kaneEnv ?? process.env, homes.kane, env.KANE_ENV) });
+    // a long job's oidc tokens are refreshed before each kane-cli call
+    const exec = kane.exec;
+    kane.exec = async (...args) => {
+      await refresher.ensure();
+      return exec(...args);
+    };
+    return kane;
   };
+  const refresher = deps.refresher ?? NO_REFRESH;
+  const writeProfile = () => {
+    const t = refresher.tokens;
+    writeTokenProfile(homes.kane, { token: t?.ltToken ?? env.KANE_LT_TOKEN, expiresIn: t?.ltExpiresIn ?? (env.KANE_LT_EXPIRES_IN || 3600), env: env.KANE_ENV || "prod" });
+  };
+  if (env.KANE_LT_TOKEN) refresher.onRefresh(writeProfile);
   const p = {
     workspace,
     cwd,
@@ -96,11 +115,15 @@ export function makePipeline(env, deps = {}) {
       return appEnvOf(deps.kaneEnv ?? process.env, homes.app);
     },
     repo: env.GITHUB_REPOSITORY ?? "",
+    project: env.KANE_PROJECT || "",
     deferred: null,
     get kane() {
       return kaneOf();
     },
-    ready: memo(() => login(kaneOf(), { username: env.LT_USERNAME, accessKey: env.LT_ACCESS_KEY, env: env.KANE_ENV || "prod" })),
+    ready: memo(async () => {
+      if (!env.KANE_LT_TOKEN) return login(kaneOf(), { username: env.LT_USERNAME, accessKey: env.LT_ACCESS_KEY, env: env.KANE_ENV || "prod" });
+      writeProfile();
+    }),
     policySupported: memo(() => supportsPolicy(kaneOf(), cwd)),
     headTested: memo(async () => {
       if (!existsSync(cwd)) throw new PipelineError(`kane found no PR checkout at ${cwd}; the workflow checks out refs/pull/<n>/head there.`);
@@ -117,6 +140,20 @@ export function makePipeline(env, deps = {}) {
 export function homesOf(env, stateDir) {
   const root = resolve(env.RUNNER_TEMP || stateDir);
   return { kane: join(root, "kane-home"), app: join(root, "app-home") };
+}
+
+/**
+ * Writes .testmuai/assurance.json from the exchange's project (KANE_PROJECT) when the checkout has none:
+ * a committed file always wins. True when it wrote one.
+ */
+export function linkProject(cwd, raw) {
+  if (!raw) return false;
+  const file = join(cwd, ".testmuai", "assurance.json");
+  if (existsSync(file)) return false;
+  const { id, name } = JSON.parse(raw);
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(file, `${JSON.stringify({ projectId: id, projectName: name }, null, 2)}\n`);
+  return true;
 }
 
 /** The checkout's designed tests: [{test (assurance id, else stem), id, stem, title, path}]. */
@@ -150,11 +187,27 @@ function resolveNames(names, prev, cwd) {
   const files = scanTests(cwd);
   return names.map((n) => {
     const s = saved.find((t) => t.path && (same(t.test, n) || same(stem(t.path), n)));
-    const f = files.find((t) => same(t.id, n) || same(t.stem, n) || (s && t.path === s.path));
+    const f = files.find((t) => same(t.id, n) || same(t.stem, n) || same(t.title, n) || (s && t.path === s.path));
     if (!s && !f) throw new PipelineError(`kane doesn't know a test named ${n} on this PR.`);
     const imp = (prev.impacted ?? []).find((t) => t.path === (s?.path ?? f.path));
     return { test: s?.test ?? f.test, title: imp?.title ?? f?.title ?? null, why: imp?.why || "named in the request", path: s?.path ?? f.path };
   });
+}
+
+/** A use case id as kane-cli names one (uc-3): nothing else ever reaches its argv. */
+export const USE_CASE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
+
+/**
+ * Brings a use case's tests from the linked project into the PR checkout (kane-cli context pull
+ * --use-case), so a project test that the branch doesn't carry can run on the PR's build.
+ */
+export async function pullUseCase(p, useCase) {
+  if (!USE_CASE.test(useCase)) throw new PipelineError(`kane can't pull ${JSON.stringify(String(useCase).slice(0, 64))}: that isn't a use case id.`);
+  const { code, events } = await p.kane.exec(["context", "pull", "--use-case", useCase, "--mode", "agent"], { cwd: p.cwd });
+  if (code !== 0) {
+    const e = events.find((x) => x.type === "error" || x.code);
+    throw new PipelineError(`kane couldn't pull ${useCase}'s tests from the project${e?.message ? `: ${String(e.message).slice(0, 200)}` : "."}`);
+  }
 }
 
 /** The b/ paths a unified diff changes. */
@@ -229,6 +282,9 @@ export async function pipelineTurn(ctx, t) {
       writePending(p, { ...t.pending, phase: "running", checkId, headTested });
     }
     await p.ready();
+    const fromPage = linkProject(p.cwd, p.project);
+    if (fromPage) ctx.log(`kane: #${ctx.number} linked the checkout to the project set on the integrations page`);
+    const committedLink = !fromPage && existsSync(join(p.cwd, ".testmuai", "assurance.json"));
 
     let impacted = savedImpacted;
     let rows;
@@ -239,7 +295,9 @@ export async function pipelineTurn(ctx, t) {
       // the checkout's own diff: the API refuses big ones (406), and an empty diff would read as "nothing ran"
       const diff = await prDiff(p.cwd, t.pull.base?.sha);
       files = filesOf(diff);
-      const matched = await runImpact({ kane: p.kane, cwd: p.cwd, baseSha: t.pull.base?.sha, diff, judge: config.impact.judge, tmp: p.stateDir, baseUrl: process.env.KANE_IMPACT_BASE_URL || null });
+      const matched = await runImpact({ kane: p.kane, cwd: p.cwd, baseSha: t.pull.base?.sha, diff, judge: config.impact.judge, tmp: p.stateDir, baseUrl: process.env.KANE_IMPACT_BASE_URL || null }).catch((e) => {
+        throw forCommittedFile(e, committedLink);
+      });
       // fileless matches are only counted, in one note under "Why these tests": never rows, badges or runs
       impacted = matched.filter((r) => r.path);
       fileless = matched.length - impacted.length;
@@ -256,6 +314,10 @@ export async function pipelineTurn(ctx, t) {
         { cwd: p.cwd, baseSha: t.pull.base?.sha },
       );
     } else {
+      if (t.pullUseCase) {
+        await t.progress([`Pulling ${t.pullUseCase}'s tests from the project…`], { force: true });
+        await pullUseCase(p, t.pullUseCase);
+      }
       rows = await splitByBase(resolveNames(tests, prev, p.cwd), { cwd: p.cwd, baseSha: t.pull.base?.sha });
     }
     const selection = rows.filter((r) => r.path);

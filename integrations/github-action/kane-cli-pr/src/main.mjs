@@ -10,13 +10,15 @@ import { readState, addTurns, emptyState, answeredUpto, KANE_LOGIN } from "./sta
 import { renderComment, renderWorking, oneLine } from "./render.mjs";
 import { fallbackAnswer, COULDNT_READ } from "./fallback.mjs";
 import { decide } from "./decide.mjs";
-import { buildRequest } from "./converse-request.mjs";
 import { GitHub } from "./github.mjs";
-import { converse as postConverse, basicAuth, fallbackWarning } from "./converse-client.mjs";
+import { conversationClient, converse, fallbackLines, finishTask, followTurn, linkedOnPage, projectOf, runFinished, taskReporter, PROJECT_FILE } from "./conversation/turn.mjs";
+import { makeTools } from "./conversation/tools.mjs";
+import { exchangeTokens, withTokens, makeRefresher, signInProblem, NO_REFRESH } from "./oidc.mjs";
+import { publishViewer } from "./viewer.mjs";
 import { PipelineError } from "./kane.mjs";
 import { makePipeline, pipelineTurn, knownNames, writePending, homesOf, PIPELINE_ACTIONS, THROTTLE_MS, BUSY, PENDING, TESTS_CHECK, POLICY_CHECK } from "./pipeline.mjs";
 import { policyLine } from "./report.mjs";
-import { renderRunReport, hasVerdict } from "./final.mjs";
+import { renderRunReport, hasVerdict, evidenceLink } from "./final.mjs";
 import { testsConclusion, policyConclusion } from "./testrun.mjs";
 import { stopApp } from "./app.mjs";
 
@@ -39,6 +41,7 @@ export const FORK = "kane doesn't answer on pull requests from forks: the workfl
 const askRefusal = (ask) => `Only ${ask.join(", ")} can ask kane here.`;
 
 const isBot = (user) => user?.type === "Bot" || /\[bot\]$/.test(user?.login ?? "");
+const mentionOf = (env) => (/^@[A-Za-z0-9_-]+$/.test(env.KANE_MENTION ?? "") ? env.KANE_MENTION : DEFAULT_MENTION);
 
 /** Repo permissions that count as MEMBER when the comment's association isn't listed. */
 export const WRITE_PLUS = ["admin", "maintain", "write"];
@@ -122,7 +125,7 @@ async function postResult(ctx, working, body) {
  * The progress writer for a request's working comment: forced lines (a phase starting) always
  * edit; per-member lines edit at most once per THROTTLE_MS.
  */
-function progressWriter(ctx, working, asked, state) {
+function progressWriter(ctx, working, asked, state, answer = null) {
   let lastMember = -Infinity;
   let chain = Promise.resolve();
   let timer = null;
@@ -130,7 +133,7 @@ function progressWriter(ctx, working, asked, state) {
   // every edit goes through one chain, so they land in order and a slow one never lands last
   const write = (lines) =>
     (chain = chain.then(() =>
-      ctx.github.updateComment(working.id, renderWorking({ asked, progress: lines, state, mention: ctx.mention })).then(
+      ctx.github.updateComment(working.id, renderWorking({ asked, progress: lines, state, mention: ctx.mention, answer })).then(
         () => {},
         (e) => ctx.log(`kane: #${ctx.number} progress edit failed: ${e.message}`),
       ),
@@ -177,22 +180,11 @@ function progressWriter(ctx, working, asked, state) {
 export function ranSentence(out, head) {
   const n = (out.results ?? []).filter((r) => r.verdict !== "not_run").length;
   const failing = (out.results ?? []).filter((r) => ["failed", "broken", "interrupted"].includes(r.verdict)).length;
-  const impacted = (out.rows ?? []).length > 0 && out.rows === out.impacted;
+  const impacted = (out.rows ?? []).length > 0 && (out.rows === out.impacted || (Array.isArray(out.impacted) && JSON.stringify(out.rows) === JSON.stringify(out.impacted)));
   const what = `${n === 1 ? "the 1" : `the ${n}`} ${impacted ? "impacted " : ""}test${n === 1 ? "" : "s"}`;
   return `I ran ${what} on this PR's build (${String(head ?? "").slice(0, 7)}): ${failing} failing.`;
 }
 
-/** kane's line after a run: the endpoint's answer to the same words with the real results, else ranSentence. */
-async function replyAfterRun(ctx, request, out, head) {
-  let answer = null;
-  try {
-    answer = await ctx.ask(request);
-  } catch (e) {
-    ctx.log(`kane: #${ctx.number} the after-run converse call failed: ${e.message}`);
-  }
-  const reply = typeof answer?.reply === "string" ? Array.from(answer.reply.trim()).slice(0, 600).join("") : "";
-  return reply && !/^\s*I would\b/i.test(reply) ? reply : ranSentence(out, head);
-}
 
 /** The actions that are about the PR itself (a moved head re-runs them). */
 const ASKS_ABOUT_PR = new Set(["answer", "impact", "run", "impact_then_run"]);
@@ -212,6 +204,18 @@ async function refuse(ctx, target, reply) {
   await github.addReaction(target.kind, target.comment.id, "confused");
   ctx.log(`kane: #${ctx.number} comment ${target.comment.id} refused`);
   return true;
+}
+
+/** Leaves a run's result for the report step (it links the evidence the workflow uploads in between). */
+function deferResult(ctx, pending, decision, out) {
+  writePending(ctx.pipeline, {
+    ...pending, phase: "done", lastAction: decision.action, picture: out.picture, impacted: out.impacted, results: out.results,
+    rows: out.rows, policy: out.policy, verdict: out.verdict ?? null, runError: out.runError ?? null,
+    evidencePath: out.evidencePath, logsPath: out.logsPath, checkId: out.checkId, headTested: out.headTested,
+    files: out.files, fileless: out.fileless ?? 0, durationS: out.durationS, policyDoc: out.policyDoc,
+  });
+  ctx.pipeline.output("evidence-path", out.evidencePath ?? "");
+  ctx.pipeline.output("logs-path", out.logsPath ?? "");
 }
 
 /** Answers one mention comment. False when kane had already reacted to it (answered before). */
@@ -258,23 +262,41 @@ async function answerComment(ctx, target) {
 
     const diff = await ctx.diff();
     const files = changedFiles(diff);
-    const requestFor = (s) =>
-      buildRequest({
-        event: target.event,
-        words,
-        author: { login: comment.user.login, association },
-        may,
-        pr: { number: pull.number ?? ctx.number, title: pull.title ?? "", body: pull.body ?? "", draft: pull.draft, head_sha: head, changed_files: files },
-        diff,
-        line: target.line,
-        state: s,
-        config,
-        dryRun: !ctx.pipeline,
-      });
-    const request = requestFor(state);
-    const asked = await ctx.ask(request);
-    const fallback = asked == null;
-    const answer = asked ?? fallbackAnswer(words);
+    // who and what a run's result is for: the early pending file (a cancelled run) and the full one
+    const identity = {
+      number: ctx.number, botLogin: ctx.botLogin, notify: ctx.notify, mention: ctx.mention,
+      kind, commentId: comment.id, eyes, workingId: working?.id ?? null, asker: comment.user.login,
+      association, asked: words, createdAt: comment.created_at, head, defaultBranch: pull.base?.repo?.default_branch ?? undefined,
+    };
+
+    // the PR's conversation answers when it can; the word rules below when it can't
+    if (ctx.conversation && !thanks) {
+      const io = {
+        BUSY,
+        progressWriter,
+        resultBody,
+        receipt,
+        postResult: (...a) => {
+          phase = "posting";
+          return postResult(...a);
+        },
+        nextState: (s, reply, extra = {}) => ({
+          ...answeredUpto(addTurns(s, association, words, reply), comment.created_at),
+          head_sha: head,
+          pending_question: null,
+          ...(s.head_sha === head ? {} : { picture: null }),
+          ...extra,
+        }),
+        defer: (pending, decision, out) => deferResult(ctx, pending, decision, out),
+      };
+      const out = await converse(ctx, { target, pull, config, may, prev, head, working, files, identity, io });
+      if (out.handled) return true;
+      for (const line of fallbackLines(out.fallback)) ctx.log(line);
+    } else if (!ctx.conversation) {
+      ctx.log("conversation: fallback (no-config)");
+    }
+    const fallback = true;
+    const answer = fallbackAnswer(words);
     const known = ctx.pipeline ? knownNames(ctx.pipeline.cwd, state) : [];
     let decision = decide(answer, { may, policies: config.policies, state, dryRun: !ctx.pipeline, runAccess: config.access.run, known });
     // a moved head (or an explicit "check again") re-runs: kane never answers about the PR from an older run
@@ -297,15 +319,9 @@ async function answerComment(ctx, target) {
 
     if (ctx.pipeline && !decision.refused && PIPELINE_ACTIONS.has(decision.action)) {
       const progress = progressWriter(ctx, working, words, prev);
-      // who and what this result is for: the early pending file (a cancelled run) and the full one
-      const identity = {
-        number: ctx.number, botLogin: ctx.botLogin, notify: ctx.notify, mention: ctx.mention,
-        kind, commentId: comment.id, eyes, workingId: working?.id ?? null, asker: comment.user.login,
-        association, asked: words, reply: decision.reply, fallback, createdAt: comment.created_at, head,
-      };
       let out;
       try {
-        out = await pipelineTurn(ctx, { decision, prev, head, pull, config, mayRun: may.includes("run"), pending: identity, progress, files, defaultBranch: pull.base?.repo?.default_branch ?? null });
+        out = await pipelineTurn(ctx, { decision, prev, head, pull, config, mayRun: may.includes("run"), pending: { ...identity, reply: decision.reply, fallback }, progress, files, defaultBranch: pull.base?.repo?.default_branch ?? undefined });
       } finally {
         await progress.flush();
       }
@@ -318,18 +334,8 @@ async function answerComment(ctx, target) {
         ...(out.busy ? {} : { picture: out.picture, impacted: out.impacted, results: out.results }),
       };
       if (out.deferred) {
-        // the pre-run reply says what kane was about to do; after a real run kane asks again with
-        // the results, so its line is about what happened (never "I would …")
-        const afterReply = await replyAfterRun(ctx, requestFor({ ...next, turns: prev.turns }), out, head);
         // the result needs the evidence link, so the report step posts it after the upload
-        writePending(ctx.pipeline, {
-          ...identity, phase: "done", reply: afterReply, lastAction: decision.action, picture: out.picture, impacted: out.impacted, results: out.results,
-          rows: out.rows, policy: out.policy, verdict: out.verdict ?? null, runError: out.runError ?? null,
-          evidencePath: out.evidencePath, logsPath: out.logsPath, checkId: out.checkId, headTested: out.headTested,
-          files: out.files, fileless: out.fileless ?? 0, durationS: out.durationS, policyDoc: out.policyDoc, defaultBranch: pull.base?.repo?.default_branch ?? null,
-        });
-        ctx.pipeline.output("evidence-path", out.evidencePath ?? "");
-        ctx.pipeline.output("logs-path", out.logsPath ?? "");
+        deferResult(ctx, { ...identity, reply: ranSentence(out, head), fallback }, decision, out);
         ctx.log(`kane: #${ctx.number} comment ${comment.id} → ${decision.action}: tests ran; the report step posts the result`);
         return true;
       }
@@ -367,7 +373,8 @@ async function answerComment(ctx, target) {
     if (phase === "working" && stateRead && !thanks) {
       try {
         // FAILED is not a turn: the model never sees it, and it pushes no real turn out of the cap.
-        const state = answeredUpto(prev, comment.created_at);
+        // a conversation turn that started a new conversation keeps it, even when its work failed
+        const state = answeredUpto(e?.conversation ? { ...prev, ...e.conversation } : prev, comment.created_at);
         // kane's own words for what stopped it (a PipelineError) are shown; anything else stays in the log
         const reply = e instanceof PipelineError ? e.message : FAILED;
         await postResult(ctx, working, resultBody(ctx, comment.user.login, { latest: { asked: words, reply }, picture: null, state }));
@@ -431,11 +438,11 @@ async function sweep(ctx, trigger, triggerKind, bound) {
 
 /**
  * Handles one issue_comment / pull_request_review_comment event.
- * env: GITHUB_EVENT_NAME, KANE_CONVERSE_URL, LT_USERNAME, LT_ACCESS_KEY, KANE_MENTION, KANE_BOT_LOGIN.
- * deps: {github, converse, now, log, notifyOnResult (default NOTIFY_ON_RESULT)}.
+ * env: GITHUB_EVENT_NAME, KANE_CONVERSATION_URL, LT_USERNAME, LT_ACCESS_KEY, KANE_LT_TOKEN, KANE_MENTION, KANE_BOT_LOGIN.
+ * deps: {github, conversation (a client; default from env), now, log, notifyOnResult (default NOTIFY_ON_RESULT)}.
  */
 export async function run(event, env, deps) {
-  const { github, converse = postConverse, now = Date.now, log = () => {}, notifyOnResult = NOTIFY_ON_RESULT } = deps;
+  const { github, now = Date.now, log = () => {}, notifyOnResult = NOTIFY_ON_RESULT } = deps;
   const comment = event?.comment;
   const botLogin = env.KANE_BOT_LOGIN?.trim() || KANE_LOGIN;
   const isKane = (user) => isBot(user) || user?.login === botLogin;
@@ -444,11 +451,7 @@ export async function run(event, env, deps) {
   const review = env.GITHUB_EVENT_NAME === "pull_request_review_comment";
   const number = review ? event.pull_request?.number : event.issue?.number;
   if (number == null) return;
-  const mention = /^@[A-Za-z0-9_-]+$/.test(env.KANE_MENTION ?? "") ? env.KANE_MENTION : DEFAULT_MENTION;
-  const url = env.KANE_CONVERSE_URL;
-  const auth = env.LT_USERNAME && env.LT_ACCESS_KEY ? basicAuth(env.LT_USERNAME, env.LT_ACCESS_KEY) : null;
-
-  let warnedNoConfig = false;
+  const mention = mentionOf(env);
   const ctx = {
     github,
     pipeline: makePipeline(env, deps),
@@ -465,13 +468,18 @@ export async function run(event, env, deps) {
     notify: notifyOnResult,
     isKane,
     isPR: review || Boolean(event.issue?.pull_request),
-    ask: (request) => {
-      if (url && auth) return converse(url, auth, request, { log });
-      log("converse: fallback (no-config)");
-      if (!warnedNoConfig) log(fallbackWarning("no-config"));
-      warnedNoConfig = true;
-      return null;
-    },
+    repo: env.GITHUB_REPOSITORY ?? "",
+    conversation: deps.conversation !== undefined ? deps.conversation : conversationClient(env, { refresher: deps.refresher }),
+    // The default branch's link file (never the PR's own copy), else the project the exchange named. A file
+    // that is there but can't be read is not replaced: the conversation could be about the wrong project.
+    projectLink: memo(async () => {
+      try {
+        const file = await github.getDefaultBranchFile(PROJECT_FILE);
+        return file === null ? linkedOnPage(env.KANE_PROJECT) : projectOf(file);
+      } catch {
+        return null;
+      }
+    }),
     // Best effort: GitHub refuses big diffs (406), and the turn can still answer without one.
     diff: memo(() => github.getDiff(number).catch((e) => `[diff unavailable: ${e?.status ?? "error"}]`)),
     prContext: memo(async () => {
@@ -550,30 +558,59 @@ export async function report(env, deps) {
   const pend = JSON.parse(readFileSync(file, "utf8"));
   rmSync(file, { force: true });
   const ctx = { github, log, number: pend.number, botLogin: pend.botLogin, notify: pend.notify, mention: pend.mention };
-  if (pend.phase === "running") return reportStopped(ctx, pend);
+  if (pend.phase === "running") return reportStopped(ctx, pend, deps, env);
   // the name kane.yml gives the upload: kane-evidence-<run id>-<attempt>
   const artifactName = env.KANE_ARTIFACT_NAME || (env.GITHUB_RUN_ID ? `kane-evidence-${env.GITHUB_RUN_ID}-${env.GITHUB_RUN_ATTEMPT || 1}` : null);
-  const evidence = { path: pend.evidencePath, repo: env.GITHUB_REPOSITORY ?? "", artifactId: env.KANE_ARTIFACT_ID || null, artifactName };
+  const evidence = { path: pend.evidencePath, repo: env.GITHUB_REPOSITORY ?? "", artifactId: env.KANE_ARTIFACT_ID || null, artifactName, viewerUrl: null };
   const repo = env.GITHUB_REPOSITORY ?? "";
   const runUrl = env.GITHUB_RUN_ID ? `${env.GITHUB_SERVER_URL || "https://github.com"}/${repo}/actions/runs/${env.GITHUB_RUN_ID}` : repo ? `https://github.com/${repo}/actions` : null;
-  const md = renderRunReport({
-    rows: pend.rows, results: pend.results, ran: true, mention: pend.mention, evidence, policy: pend.policy, verdict: pend.verdict,
-    policyDoc: pend.policyDoc, runError: pend.runError, files: pend.files ?? [], fileless: pend.fileless ?? 0, sha: pend.headTested ?? pend.head,
-    durationS: pend.durationS, runUrl, repo, defaultBranch: pend.defaultBranch || "main", runId: env.GITHUB_RUN_ID || null,
-  });
+  const render = () =>
+    renderRunReport({
+      rows: pend.rows, results: pend.results, ran: true, mention: pend.mention, evidence, policy: pend.policy, verdict: pend.verdict,
+      policyDoc: pend.policyDoc, runError: pend.runError, files: pend.files ?? [], fileless: pend.fileless ?? 0, sha: pend.headTested ?? pend.head,
+      durationS: pend.durationS, runUrl, repo, defaultBranch: pend.defaultBranch || "main", runId: env.GITHUB_RUN_ID || null,
+    });
+  let md = render();
   const members = new Map((pend.results ?? []).map((r) => [r.test, { status: r.verdict }]));
   const title = String(pend.picture ?? "").replace(/^for \S+ · /, "");
 
+  // a run the conversation started: its end goes to the conversation, and the turn that starts is the answer
+  if (pend.conversation !== undefined) {
+    const links = { ...(evidence.artifactId && evidence.repo ? { evidence: evidenceLink(evidence.repo, evidence.artifactId) } : {}), ...(runUrl ? { job: runUrl } : {}) };
+    const answered = await reportToConversation(env, deps, p, pend, links);
+    // without the task's turn, the pre-run acknowledgement ("running them…") would be stale: say what ran
+    pend.reply = answered?.answer ?? ranSentence({ results: pend.results, rows: pend.rows, impacted: pend.impacted }, pend.headTested ?? pend.head);
+    pend.blocks = answered?.blocks ?? [];
+  }
+
   let failure = null;
+  let posted = null;
+  let bodyOf = null;
   try {
     const found = readState(await github.listComments(pend.number), pend.botLogin);
     const state = finalState(found?.state ?? emptyState(pend.head), pend);
     const working = pend.workingId ? { id: pend.workingId } : null;
-    await postResult(ctx, working, resultBody(ctx, pend.asker, { latest: { asked: pend.asked, reply: pend.reply }, picture: pend.picture, state, fallback: pend.fallback, report: md }));
+    bodyOf = (report) => resultBody(ctx, pend.asker, { latest: { asked: pend.asked, reply: pend.reply, blocks: pend.blocks }, picture: pend.picture, state, fallback: pend.fallback, report });
+    posted = await postResult(ctx, working, bodyOf(md));
     await github.addReaction(pend.kind, pend.commentId, pend.runError ? "confused" : "rocket");
     if (pend.eyes != null) await github.deleteReaction(pend.kind, pend.commentId, pend.eyes).catch(() => {});
   } catch (e) {
     failure = e;
+  }
+  // the result is already posted: the viewer link is added by an edit, and a failure leaves the comment as it is
+  if (posted?.id != null && pend.evidencePath && existsSync(pend.evidencePath)) {
+    try {
+      evidence.viewerUrl = await (deps.publishViewer ?? publishViewer)({
+        github, number: pend.number, headSha: pend.headTested ?? pend.head, packPath: pend.evidencePath,
+        runId: env.GITHUB_RUN_ID, runAttempt: env.GITHUB_RUN_ATTEMPT, server: env.GITHUB_SERVER_URL, log,
+      });
+      if (evidence.viewerUrl) {
+        md = render();
+        await github.updateComment(posted.id, bodyOf(md));
+      }
+    } catch (e) {
+      log(`kane: #${pend.number} evidence viewer not published: ${e.message}`);
+    }
   }
   // the checks are completed even when the comment couldn't be posted
   if (pend.checkId) {
@@ -593,9 +630,45 @@ export async function report(env, deps) {
   if (failure) throw failure;
 }
 
+/**
+ * Sends a finished run's end to the PR's conversation and reads the turn that starts: kane's answer about
+ * the results. Null when there is no client, the end wasn't taken, or no turn came back; the result is then
+ * posted with the run's own sentence. The turn may read the PR and the results; it can't start a run here.
+ */
+async function reportToConversation(env, deps, p, pend, links) {
+  const { github, log = () => {} } = deps;
+  const client = deps.conversation !== undefined ? deps.conversation : conversationClient(env, { refresher: deps.refresher });
+  const c = pend.conversation;
+  if (!client || !c?.task_id) return null;
+  p.deferred = true;
+  const ctx = {
+    github, log, now: deps.now ?? Date.now, number: pend.number, repo: env.GITHUB_REPOSITORY ?? "", pipeline: p, conversation: client,
+    diff: memo(() => github.getDiff(pend.number).catch((e) => `[diff unavailable: ${e?.status ?? "error"}]`)),
+  };
+  const reporter = taskReporter(ctx, client, c.conversation_id, c.task_id, c.seq ?? 0);
+  const ended = await finishTask(ctx, reporter, runFinished({ results: pend.results ?? [], runError: pend.runError, policy: pend.policy, verdict: pend.verdict, links, sha: pend.headTested ?? pend.head }), deps.queuedWait ?? {});
+  const next = ended?.turn;
+  if (!next?.turn) return null;
+  const pull = await github.getPull(pend.number).catch(() => ({ number: pend.number, head: { sha: pend.head }, base: {} }));
+  const state = { ...emptyState(pend.head), run_sha: pend.headTested ?? pend.head, impacted: pend.impacted ?? [], results: pend.results ?? [] };
+  const tools = makeTools({
+    ctx, pull, config: { policies: [], access: { run: [] } }, may: ["ask"], state, projectLinked: true, queue: [],
+    closed: "this run's result is being posted; start another run from a new comment",
+  });
+  return followTurn(ctx, next.conversation_id ?? c.conversation_id, next.turn, tools);
+}
+
 /** The report for a run that never finished: the check is cancelled and the asker is told, through the normal result path. */
-async function reportStopped(ctx, pend) {
+async function reportStopped(ctx, pend, deps = {}, env = {}) {
   const { github } = ctx;
+  if (pend.conversation?.task_id) {
+    const client = deps.conversation !== undefined ? deps.conversation : conversationClient(env, { refresher: deps.refresher });
+    if (client) {
+      const c = pend.conversation;
+      await taskReporter({ ...ctx, now: deps.now ?? Date.now }, client, c.conversation_id, c.task_id, c.seq ?? 0)
+        .send("finished", { status: "cancelled", summary: "the run was stopped before it finished", reason: "the job was cancelled or timed out" });
+    }
+  }
   let failure = null;
   try {
     const found = readState(await github.listComments(pend.number), pend.botLogin);
@@ -613,10 +686,69 @@ async function reportStopped(ctx, pend) {
   if (failure) throw failure;
 }
 
+/**
+ * The env, GitHub client and token refresher a phase runs with. auth: oidc trades the job's OIDC token
+ * for both tokens, and the refresher re-exchanges them before GitHub requests and kane-cli calls once
+ * they are near expiry. secrets mode never refreshes.
+ */
+export async function setup(env, { exchange = exchangeTokens, now = Date.now, log = () => {} } = {}) {
+  // the always-step only stops the app; it needs no tokens
+  if (env.KANE_AUTH !== "oidc" || env.KANE_PHASE === "stop-app") {
+    return { env, github: new GitHub(env.GITHUB_TOKEN, env.GITHUB_REPOSITORY, env.GITHUB_API_URL || undefined), refresher: NO_REFRESH };
+  }
+  let tokens;
+  try {
+    tokens = await exchange(env);
+  } catch (e) {
+    await postSignInFailure(env, e, log);
+    throw e;
+  }
+  const refresher = makeRefresher({ env, tokens, exchange, now, log });
+  const github = new GitHub(tokens.githubToken, env.GITHUB_REPOSITORY, env.GITHUB_API_URL || undefined, { beforeRequest: () => refresher.ensure() });
+  refresher.onRefresh((t) => {
+    github.token = t.githubToken;
+  });
+  return { env: withTokens(env, tokens), github, refresher };
+}
+
+/**
+ * Who is waiting on this step: the run step's mention, or in the report step the run it would report.
+ * The run step leaves that only after its own sign-in worked, so one failure gets one comment.
+ */
+async function signInWaiter(env) {
+  if (env.KANE_PHASE === "report") {
+    const file = pendingFile(makePipeline({ ...env, KANE_PIPELINE: "true" }).stateDir);
+    if (!existsSync(file)) return null;
+    const pend = JSON.parse(readFileSync(file, "utf8"));
+    return { number: pend.number, asker: pend.asker };
+  }
+  const event = JSON.parse(await readFile(env.GITHUB_EVENT_PATH, "utf8"));
+  const comment = event?.comment;
+  if (!comment || isBot(comment.user) || isBot(event.sender) || extractMention(comment.body, mentionOf(env)) === null) return null;
+  const number = env.GITHUB_EVENT_NAME === "pull_request_review_comment" ? event.pull_request?.number : event.issue?.number;
+  return number == null ? null : { number, asker: comment.user?.login };
+}
+
+/** The sign-in failure, posted with the workflow's own token (the App token never came); a failed post only warns. */
+async function postSignInFailure(env, error, log) {
+  try {
+    const waiter = await signInWaiter(env);
+    if (!waiter) return;
+    const runUrl = env.GITHUB_RUN_ID ? `${env.GITHUB_SERVER_URL || "https://github.com"}/${env.GITHUB_REPOSITORY}/actions/runs/${env.GITHUB_RUN_ID}` : null;
+    const body = [
+      `${waiter.asker ? `@${waiter.asker} ` : ""}kane-cli couldn't sign in: ${signInProblem(error)}`,
+      ...(runUrl ? ["", `Details are in the [workflow run](${runUrl}).`] : []),
+    ].join("\n");
+    await new GitHub(env.GITHUB_TOKEN, env.GITHUB_REPOSITORY, env.GITHUB_API_URL || undefined).createComment(waiter.number, body);
+  } catch (e) {
+    log(`::warning::kane-cli couldn't post the sign-in failure on the PR (the workflow token needs issues: write): ${e.message}`);
+  }
+}
+
 async function main() {
-  const env = process.env;
-  const github = new GitHub(env.GITHUB_TOKEN, env.GITHUB_REPOSITORY, env.GITHUB_API_URL || undefined);
-  const deps = { github, converse: postConverse, now: Date.now, log: (m) => console.log(m) };
+  const log = (m) => console.log(m);
+  const { env, github, refresher } = await setup(process.env, { log });
+  const deps = { github, refresher, now: Date.now, log };
   if (env.KANE_PHASE === "report") return report(env, deps);
   // the always-step's safety net: stop the PR's app if a crash left it running
   if (env.KANE_PHASE === "stop-app") return stopPhase(env, deps);

@@ -153,8 +153,9 @@ export function whySection({ rows, results, ran, files = [], fileless = 0, defau
   return lines.join("\n");
 }
 
-export function evidenceSection({ path, repo, artifactId, artifactName, ran }) {
+export function evidenceSection({ path, repo, artifactId, artifactName, viewerUrl, ran }) {
   const lines = ["### 🧾 Evidence"];
+  if (viewerUrl) lines.push(`[${badge("Open the evidence viewer", "↗", C.blue, "Open the evidence viewer on this pull request")}](${viewerUrl})`);
   if (!path) lines.push("No evidence pack was produced for this run.");
   else if (!artifactId) lines.push("The evidence pack wasn't uploaded (see the workflow run).");
   else {

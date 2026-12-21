@@ -8,7 +8,7 @@ import { dirname, join } from "node:path";
 const dir = process.env.FAKE_KANE_DIR;
 const argv = process.argv.slice(2);
 const cwd = process.cwd();
-appendFileSync(join(dir, "calls.ndjson"), JSON.stringify({ argv, cwd, home: process.env.HOME, homeExists: existsSync(process.env.HOME ?? "") }) + "\n");
+appendFileSync(join(dir, "calls.ndjson"), JSON.stringify({ argv, cwd, home: process.env.HOME, homeExists: existsSync(process.env.HOME ?? ""), testmuEnv: process.env.TESTMUAI_ENV ?? null }) + "\n");
 const read = (name) => (existsSync(join(dir, name)) ? readFileSync(join(dir, name), "utf8") : null);
 const exitOf = (name, dflt) => Number(read(name)?.trim() ?? dflt);
 const print = (text) => process.stdout.write(text.replaceAll("${CWD}", cwd).replaceAll("${FAKE}", dir));
