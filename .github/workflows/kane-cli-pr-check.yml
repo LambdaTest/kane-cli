@@ -1,11 +1,17 @@
 name: kane-cli-pr check
 
-# On-demand check of integrations/github-action/kane-cli-pr: installs the action's
+# Check of integrations/github-action/kane-cli-pr: installs the action's
 # dependencies on a clean runner and runs its unit tests (node:test), which cover the
 # conversation, impact, run, report and comment rendering against fakes of GitHub and
 # kane-cli, plus the shipped example workflow and config. Needs no secrets.
+# Runs on every pull request that touches the action, before each release, and on demand.
 
 on:
+  pull_request:
+    paths:
+      - "integrations/github-action/**"
+      - ".github/workflows/kane-cli-pr-*.yml"
+  workflow_call:
   workflow_dispatch:
     inputs:
       node-version:
@@ -28,7 +34,7 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: ${{ inputs.node-version }}
+          node-version: ${{ inputs.node-version || '24' }}
 
       - name: Install dependencies
         run: npm ci --no-audit --no-fund

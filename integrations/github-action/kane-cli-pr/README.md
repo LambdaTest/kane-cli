@@ -2,7 +2,7 @@
 
 Ask Kane CLI about a pull request in a PR comment. A reviewer writes `@kane-cli does this break checkout?`; the action works out which of your existing tests the change affects, runs them in a real headless browser against the PR's own build, and answers in the PR with the results, a link to the sealed evidence pack, a policy verdict, and two checks you can require before merge.
 
-> **Needs the next kane-cli release after 0.10.0-rc.3.** The action calls `kane-cli testrun run --override-start-url` and `--policy`, and `kane-cli context impact` with a model judge. Those arrive in the next kane-cli release; until then, pin `kane-cli-version` to that release once it is out, or point the `kane-cli` input at a build that has them. With an older kane-cli, impact or the test run ends in an error reply on the PR, and the policy line says the policy is not available yet.
+> **Needs kane-cli 0.10.20 or newer**, which the default `kane-cli-version: latest` installs. With an older kane-cli, impact or the test run ends in an error reply on the PR.
 
 ## What it does
 
@@ -206,8 +206,24 @@ npm test
 
 The tools the conversation may call live in `conversation-pack/` (one JSON file per tool, a guide and the rules). `npm run pack:register` rebuilds `src/conversation/pack.json` from them and prints its sha256 hash; kane's controller accepts only packs whose hash it lists, so a changed tool needs its new hash listed before a release. `npm test` fails when `pack.json` is out of date.
 
-The `kane-cli-pr check` workflow ([.github/workflows/kane-cli-pr-check.yml](../../../.github/workflows/kane-cli-pr-check.yml)) runs the same tests on demand from the Actions tab. `SNAPSHOT_UPDATE=1 npm test` rewrites the final-comment snapshots in `test/snapshots/`; review the diff before committing.
+The `kane-cli-pr check` workflow ([.github/workflows/kane-cli-pr-check.yml](../../../.github/workflows/kane-cli-pr-check.yml)) runs the same tests on every pull request that touches the action, and on demand from the Actions tab. `SNAPSHOT_UPDATE=1 npm test` rewrites the final-comment snapshots in `test/snapshots/`; review the diff before committing.
+
+### Releasing
+
+Releases are git tags made by the `kane-cli-pr release` workflow ([.github/workflows/kane-cli-pr-release.yml](../../../.github/workflows/kane-cli-pr-release.yml)), started from the Actions tab on `main`. The action has no GitHub releases: that page is kane-cli's.
+
+1. Add a `## <version>` section to [CHANGELOG.md](CHANGELOG.md) in the pull request. If the tool pack changed, get its new hash listed by kane's controller first, and keep the old hash listed for the versions still in use.
+2. After the merge, run the workflow with `release` and the version. It runs the tests and creates `kane-cli-pr-v<version>`. Nobody on `kane-cli-pr-v1` is moved yet.
+3. Try that exact tag on a pull request, then run the workflow with `promote` and the same version. `kane-cli-pr-v1` now points to it.
+
+To roll back, `promote` the previous version. A change that makes people edit their workflow or `.github/kane-cli.yml` is a new major version. A stable release is refused while this README or the example workflow names any ref other than its major tag.
 
 ## Versioning
 
-`@main` tracks the latest action. Pin to a release tag of this repository for a fixed version.
+| Ref | What you get |
+|---|---|
+| `kane-cli-pr-v1` | The current 1.x: fixes and new features, nothing that breaks your setup |
+| `kane-cli-pr-v1.2.0` | Exactly that version, for good |
+| `main` | Unreleased changes |
+
+These tags exist from the first release on; [CHANGELOG.md](CHANGELOG.md) lists what each version changed.

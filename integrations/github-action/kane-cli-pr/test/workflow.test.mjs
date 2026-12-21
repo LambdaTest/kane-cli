@@ -34,7 +34,9 @@ test("the workflow answers comments only, skips bots and comments without the me
 test("the workflow uses the published action for both phases, uploading the pack between them", () => {
   const steps = wf.jobs.kane.steps;
   const uses = steps.filter((s) => String(s.uses ?? "").includes("kane-cli-pr"));
-  assert.deepEqual(uses.map((s) => s.uses), Array(2).fill("LambdaTest/kane-cli/integrations/github-action/kane-cli-pr@main"));
+  assert.equal(uses.length, 2);
+  assert.match(uses[0].uses, /^LambdaTest\/kane-cli\/integrations\/github-action\/kane-cli-pr@(main|kane-cli-pr-v\d+)$/);
+  assert.equal(uses[1].uses, uses[0].uses);
   assert.deepEqual(uses.map((s) => s.with.phase), ["run", "report"]);
   const run = steps.indexOf(uses[0]);
   const upload = steps.findIndex((s) => s.id === "evidence");
