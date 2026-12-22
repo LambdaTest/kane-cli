@@ -96,6 +96,7 @@ kane-cli maintain reconcile    # update the suite after a requirement changes
 - [Commit tests as Markdown (`testmd`)](#commit-tests-as-markdown-testmd)
 - [Every run produces evidence](#every-run-produces-evidence)
 - [Kane Exploration](docs/user-guide/exploration.md)
+- [KaneAI on GitHub pull requests](docs/user-guide/github-app.md)
 - [Commands](#commands)
 - [Troubleshooting](#troubleshooting)
 - [Updating](#updating)
