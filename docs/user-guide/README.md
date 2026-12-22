@@ -81,5 +81,5 @@ Every page below is standalone — start wherever your job starts.
 - [Test Manager integration](./test-manager-integration.md) — projects, folders, uploads.
 - [CI/CD recipes](./cicd.md) — GitHub Actions, GitLab, Jenkins, Docker.
 <!-- release: needs kane-cli-pr 1.1.0 -->
-- **[KaneAI on GitHub pull requests](./github-app.md)**: comment `@KaneAI` on a pull request and KaneAI runs the tests the change affects against the PR's own build, then answers with results, evidence and merge checks. Setup with the Kane GitHub App, comment examples, and configuration.
+- **[KaneAI on GitHub pull requests](./github-app.md)**: comment `@kane-cli` on a pull request and KaneAI runs the tests the change affects against the PR's own build, then answers with results, evidence and merge checks. Setup with the Kane GitHub App, comment examples, and configuration.
 - [Troubleshooting](./troubleshooting.md) — failure patterns and the debugging flow.
