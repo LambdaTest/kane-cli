@@ -1,7 +1,7 @@
 // kane's comments on the PR, one per request: the working comment while it runs, then the
 // result (latest answer, current picture, hidden state). The PR thread is the history.
 import { MARKER, writeState } from "./state.mjs";
-import { HEADER } from "./final.mjs";
+import { HEADER, splitCard } from "./final.mjs";
 import { renderBlocks, unlinkBlocks } from "./conversation/blocks.mjs";
 import { alert, iconize, iconizeAll, nextLine, quoteAsk, tryNext } from "./look.mjs";
 
@@ -71,18 +71,33 @@ export function renderWorking({ asked, askedBy = null, progress = [], state, men
  */
 export function renderComment({ asker, askedBy = asker, latest, picture, state, mention = "@kane-cli", fallback = false, report = null, verdict = null }) {
   const who = asker == null ? "" : `${/^[A-Za-z0-9-]+$/.test(asker) ? `@${asker}` : safe(asker, mention)} `;
-  const parts = [HEADER, "", quote(askedBy, latest.asked, mention), ""];
+  // a run's scorecard floats top right, beside the ask, the alert and the answer
+  const [card, rest] = report ? splitCard(safe(report, mention).trim()) : [null, null];
+  const parts = [HEADER, ""];
+  if (card) parts.push(card, "");
+  parts.push(quote(askedBy, latest.asked, mention), "");
   if (verdict) parts.push(verdict, "");
-  parts.push(`${who}${iconizeAll(safe(unlinkBlocks(latest.reply, latest.blocks), mention).trim())}`);
+  const answer = iconizeAll(safe(unlinkBlocks(latest.reply, latest.blocks), mention).trim());
+  parts.push(`${who}${report ? leadOf(answer) : answer}`);
   if (fallback) parts.push(FALLBACK_NOTE);
   // the tables, figures and charts the conversation built from the tools' own numbers, under the answer
   const blocks = renderBlocks(latest.blocks, mention);
   if (blocks) parts.push("", blocks);
-  if (report) parts.push("", safe(report, mention).trim());
+  if (report) parts.push("", rest);
   else {
     if (picture) parts.push("", `**Current picture** · ${safe(picture, mention).trim()}`);
     parts.push("", tryNext(ANSWER_ASKS, mention));
   }
   parts.push("", MARKER, writeState(state));
   return parts.join("\n");
+}
+
+/**
+ * Above a run report the answer keeps its first paragraph; the rest (kane often lists each test
+ * again, which the report already shows) is folded.
+ */
+function leadOf(answer) {
+  const [first, ...more] = answer.split(/\n\s*\n/);
+  const rest = more.join("\n\n").trim();
+  return rest ? [first, "", "<details>", "<summary>More from kane</summary>", "<br>", "", rest, "", "</details>"].join("\n") : first;
 }

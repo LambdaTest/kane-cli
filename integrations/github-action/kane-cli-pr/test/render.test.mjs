@@ -123,3 +123,13 @@ test("status emoji in kane's answer become the line icons, so a comment never mi
   assert.ok(body.includes(`- ${icon("passed")} t-3 passed\n- ${icon("failed")} t-9 failed`));
   assert.doesNotMatch(body, /✅|❌/);
 });
+
+test("above a run report the answer keeps its first paragraph and folds the rest; the scorecard goes to the top", () => {
+  const report = '<table align="right">\n<tr>\n<td align="center"><b>1</b><br><sub>impacted</sub></td>\n</tr>\n</table>\n\nREPORT';
+  const body = renderComment({ ...input, latest: { asked: "run them", reply: "1 of 3 passed.\n\n- ✅ t-3\n- ❌ t-9" }, report });
+  assert.ok(body.startsWith(`${HEADER}\n\n<table align="right">`), body.slice(0, 200));
+  assert.ok(body.includes("@octocat 1 of 3 passed.\n\n<details>\n<summary>More from kane</summary>\n<br>\n\n- "), body);
+  assert.ok(body.indexOf("REPORT") > body.indexOf("</details>"));
+  const plain = renderComment({ ...input, latest: { asked: "x", reply: "one.\n\ntwo." } });
+  assert.match(plain, /one\.\n\ntwo\./, "without a report the answer is whole");
+});

@@ -6,6 +6,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { renderRunReport, verdictAlert, scorecard, toMerge, HEADER, MAX_SQUARES, MAX_TODO } from "../src/final.mjs";
 import { icon } from "../src/look.mjs";
+const td = (v, l) => `<td align="center"><b>${v}</b><br><sub>${l}</sub></td>`;
 import { renderComment } from "../src/render.mjs";
 import { emptyState } from "../src/state.mjs";
 
@@ -62,16 +63,16 @@ const full = (data, reply = "**Yes — this PR breaks checkout.** Every test tha
 test("snapshot: a failing run, policy failed (the reference)", () => {
   const md = full({ ...base, results: FAILING, policy: POLICY, verdict: verdict("fail", ["all-pass", "checkout-green"]), policyDoc: { id: "checkout-pr", yaml: YAML, gates: gates(false) } });
   snapshot("failing-policy-failed", md);
-  assert.ok(md.startsWith(`${HEADER}\n\n> **@\u200Boctocat** · does this break checkout?\n\n> [!CAUTION]\n> **Merge blocked.** 4 of 4 tests failed, so the \`checkout-pr\` policy failed.\n\n@octocat **Yes`));
-  assert.ok(md.includes(`| **4** | **0** | **${icon("failed")} 4** | **${icon("failed")} Failed** |\n|:---:|:---:|:---:|:---:|\n| impacted | new in PR | failing | policy \`checkout-pr\` |`));
+  assert.ok(md.startsWith(`${HEADER}\n\n<table align="right">\n<tr>\n`), "the scorecard first, floated right");
+  assert.ok(md.includes(`</table>\n\n> **@\u200Boctocat** · does this break checkout?\n\n> [!CAUTION]\n> **Merge blocked.** 4 of 4 tests failed, so the \`checkout-pr\` policy failed.\n\n@octocat **Yes`));
+  assert.ok(md.includes([td("4", "impacted"), td("0", "new in PR"), td(`${icon("failed")} 4`, "failing"), td(`${icon("failed")} Failed`, "policy <code>checkout-pr</code>")].join("\n")));
   assert.ok(md.includes("**To merge**\n- [ ] Fix the change, or update **Apply SPRING2026 without changing free shipping** if the new behaviour is intended\n"));
   assert.ok(md.includes("- [ ] Checkout tests green · required 100 %, this run 0 %"));
-  assert.ok(md.includes("<b>Tests</b> · 4 ran · 4 failed\n\n| | Test | What went wrong |"), "shown, not folded, when something failed");
+  assert.ok(md.includes("<details>\n<summary><b>Tests</b> · 4 ran · 4 failed</summary>\n<br>\n\n| Test | What went wrong |"), "folded, closed");
   assert.ok(md.includes(`- **Apply a promo code to a cart** — ${icon("failed")}${icon("failed")} 2 of 2 failing`));
-  assert.ok(md.includes(`**Policy \`checkout-pr\`** · ${icon("failed")} failed · 2 of 3 blocking gates failed, so the \`kane-cli / policy\` check blocks the merge`));
-  assert.ok(md.includes(`| ${icon("failed")} | Checkout tests green | 100 % | 0 % |`));
-  assert.ok(md.includes("<summary>2 gates passed · all gates and the policy file</summary>"));
-  assert.ok(md.includes(`| ${icon("passed")} | No healed tests *(warning)* | 0 | 0 |`), "the passed gates are in the fold");
+  assert.ok(md.includes(`<details>\n<summary><b>Policy</b> <code>checkout-pr</code> · ${icon("failed")} failed · 2 of 3 blocking gates failed</summary>`));
+  assert.ok(md.includes(`| ${icon("failed")} Checkout tests green | 100 % | 0 % |`));
+  assert.ok(md.indexOf(`| ${icon("passed")} No healed tests *(warning)* | 0 | 0 |`) > md.indexOf(`| ${icon("failed")} Checkout tests green`), "gates that didn't pass first");
   assert.ok(md.includes("**Try next**\n- `@kane-cli rerun the failed ones` · after you push a fix\n- `@kane-cli why did “Apply SPRING2026 without changing free…” fail?` · kane reads the evidence"));
   assert.doesNotMatch(md, /\(0\.\d+\)/, "no scores");
 });
@@ -80,10 +81,10 @@ test("snapshot: a passing run, policy passed", () => {
   const md = full({ ...base, results: ROWS.map((r) => passed(r.test)), policy: POLICY, verdict: verdict("pass"), policyDoc: { id: "checkout-pr", yaml: YAML, gates: gates(true) } }, "No — checkout still works: all 4 impacted tests pass.");
   snapshot("passing-policy-passed", md);
   assert.ok(md.includes("> [!TIP]\n> **Clear to merge.** 4 of 4 tests passed, and the `checkout-pr` policy passed."));
-  assert.ok(md.includes(`| **${icon("passed")} 4** | **${icon("passed")} Passed** |`));
-  assert.ok(md.includes(`**Policy \`checkout-pr\`** · ${icon("passed")} passed · all blocking gates passed`));
-  assert.ok(md.includes("<details>\n<summary><b>Tests</b> · 4 ran · 0 failed</summary>"), "folded: nothing failed");
-  assert.ok(md.includes(`| ${icon("passed")} | **Checkout below the threshold keeps $5 shipping** | passed in 41 s |`));
+  assert.ok(md.includes(td(`${icon("passed")} 4`, "passing")) && md.includes(td(`${icon("passed")} Passed`, "policy <code>checkout-pr</code>")));
+  assert.ok(md.includes(`<summary><b>Policy</b> <code>checkout-pr</code> · ${icon("passed")} passed · all blocking gates passed</summary>`));
+  assert.ok(md.includes("<details>\n<summary><b>Tests</b> · 4 ran · 0 failed</summary>"));
+  assert.ok(md.includes(`| ${icon("passed")} **Checkout below the threshold keeps $5 shipping** | passed in 41 s |`));
   assert.doesNotMatch(md, /To merge|To fix|rerun the failed/, "nothing to fix or rerun");
 });
 
@@ -157,8 +158,7 @@ test("the alert: only for a judged run; a policy that failed with every test pas
 });
 
 test("before a run the scorecard says the policy has not run; To merge caps its tests", () => {
-  assert.ok(scorecard({ rows: ROWS, results: null, ran: false, policy: POLICY }).endsWith("| impacted | new in PR | policy |"));
-  assert.ok(scorecard({ rows: ROWS, results: null, ran: false, policy: POLICY }).startsWith("| **4** | **0** | **Not run** |"));
+  assert.ok(scorecard({ rows: ROWS, results: null, ran: false, policy: POLICY }).includes([td("4", "impacted"), td("0", "new in PR"), td("Not run", "policy")].join("\n")));
   const rows = Array.from({ length: MAX_TODO + 2 }, (_, i) => row(`t-${i}`, `T ${i}`, null));
   const todo = toMerge({ rows, results: rows.map((r) => failed(r.test, "x")), ran: true, policy: { configured: false } });
   assert.equal(todo.split("\n").length, 1 + MAX_TODO + 1);
@@ -178,9 +178,9 @@ test("a healed test shows in the scorecard and says so on its row, with the heal
   const rows = [{ test: "t-1", path: "a_test.md", new: false }, { test: "t-2", path: "b_test.md", new: false }];
   const results = [{ test: "t-1", verdict: "passed", duration_s: 60, healed: true }, { test: "t-2", verdict: "failed", note: "step 6: discount", healed: true }];
   const b = scorecard({ rows, results, ran: true });
-  assert.ok(b.includes(`**${icon("healed")} 2**`) && b.includes("| healed |"));
+  assert.ok(b.includes(td(`${icon("healed")} 2`, "healed")));
   const s = testsSection(rows, results);
-  assert.ok(s.includes(`| ${icon("healed")} | **t-1** | passed in 1 m 00 s · healed: kane re-recorded`), s);
+  assert.ok(s.includes(`| ${icon("healed")} **t-1** | passed in 1 m 00 s · healed: kane re-recorded`), s);
   assert.match(s, /heal tried, still failing/);
   const none = scorecard({ rows, results: results.map((r) => ({ ...r, healed: false })), ran: true });
   assert.doesNotMatch(none, /healed/);

@@ -13,6 +13,7 @@ import { NOT_LINKED, NO_ACCESS, NO_ACCESS_COMMITTED } from "../src/impact.mjs";
 import { prCheckout, kaneScenario, kaneCalls, KANE_CMD, FIXTURES } from "./helpers.mjs";
 import { FakeConversation, turnOf } from "./fake-conversation.mjs";
 import { icon } from "../src/look.mjs";
+const td = (v, l) => `<td align="center"><b>${v}</b><br><sub>${l}</sub></td>`;
 
 const LINK = JSON.stringify({ projectId: "proj-test-1", projectName: "Shop" });
 
@@ -138,10 +139,10 @@ test("auto_continue true: impact then run in one turn; the final comment comes a
   assert.equal(all.length, 1, "the working comment is replaced by the result");
   const body = all[0].body;
   assert.match(body, /\n@octocat /);
-  assert.ok(body.includes(`| **1** | **1** | **${icon("failed")} 1** |`), "the scorecard: impacted, new, failing");
-  assert.match(body, /<b>Tests<\/b> · 2 ran · 1 failed\n\n\| \| Test \|/);
-  assert.ok(body.includes(`| ${icon("failed")} | **Apply gift wrap at checkout** | step 6: discount −$10.00, expected −$9.00 |`));
-  assert.ok(body.includes(`| ${icon("passed")} | **Open cart from home banner** | passed in 41 s |`));
+  assert.ok(body.includes([td("1", "impacted"), td("1", "new in PR"), td(`${icon("failed")} 1`, "failing")].join("\n")), "the scorecard: impacted, new, failing");
+  assert.match(body, /<summary><b>Tests<\/b> · 2 ran · 1 failed<\/summary>/);
+  assert.ok(body.includes(`| ${icon("failed")} **Apply gift wrap at checkout** | step 6: discount −$10.00, expected −$9.00 |`));
+  assert.ok(body.includes(`| ${icon("passed")} **Open cart from home banner** | passed in 41 s |`));
   assert.doesNotMatch(body, /Not in this folder/, "a fileless match is never a row");
   assert.ok(body.includes(`- **Apply a promo code to a cart** — ${icon("failed")} 1 of 1 failing\n  - Apply gift wrap at checkout`));
   assert.ok(body.includes("(https://evidence.lambdatest.com/?pack=gh-artifact:octo-org/shop/4242)"));
@@ -154,7 +155,7 @@ test("auto_continue false: impact lists impacted and new and asks; `run them` ru
   await job(w, human("@kane-cli check this", { minute: 0 }));
   assert.equal(argvOf(w.fake, ["testrun", "run"]).length, 0, "nothing ran");
   let body = kaneComments(w.github).at(-1).body;
-  assert.ok(body.includes("| **1** | **1** |\n|:---:|:---:|\n| impacted | new in PR |"));
+  assert.ok(body.includes([td("1", "impacted"), td("1", "new in PR")].join("\n")));
   assert.doesNotMatch(body, /failing/);
   assert.match(body, /- `@kane-cli run them` · run the 2 tests/);
   assert.ok(body.includes("- **Apply a promo code to a cart** — 1 test\n  - Apply gift wrap at checkout"), body);
@@ -168,7 +169,7 @@ test("auto_continue false: impact lists impacted and new and asks; `run them` ru
   const [runArgs] = argvOf(w.fake, ["testrun", "run"]);
   assert.deepEqual(runArgs.slice(2, 4), [CART, GIFT], "the saved runnable set");
   body = kaneComments(w.github).at(-1).body;
-  assert.ok(body.includes(`**${icon("failed")} 1**`));
+  assert.ok(body.includes(td(`${icon("failed")} 1`, "failing")));
 
   await job(w, human("@kane-cli run t-4", { minute: 2 }));
   const one = argvOf(w.fake, ["testrun", "run"])[1];
@@ -309,8 +310,8 @@ test("policy supported: --policy is the default branch's file; a fail lists its 
   const before = process.exitCode;
   await report({ ...w.env, KANE_ARTIFACT_ID: "1" }, w.deps);
   assert.equal(process.exitCode, before, "a failing policy doesn't fail the job");
-  assert.match(kaneComments(w.github).at(-1).body, /\*\*Policy `checkout-pr`\*\* · <img [^>]*alt="failed"> failed · 2 of 3 blocking gates failed, so the `kane-cli \/ policy` check blocks the merge/);
-  assert.ok(kaneComments(w.github).at(-1).body.includes(`| ${icon("failed")} | All tests pass | 0 failed | 1 failed |`));
+  assert.match(kaneComments(w.github).at(-1).body, /<summary><b>Policy<\/b> <code>checkout-pr<\/code> · <img [^>]*alt="failed"> failed · 2 of 3 blocking gates failed<\/summary>[\s\S]*The `kane-cli \/ policy` check blocks the merge\./);
+  assert.ok(kaneComments(w.github).at(-1).body.includes(`| ${icon("failed")} All tests pass | 0 failed | 1 failed |`));
   const policy = w.github.check("kane-cli / policy");
   assert.equal(policy.status, "completed");
   assert.equal(policy.conclusion, "failure");
@@ -322,7 +323,7 @@ test("policy pass → the policy check succeeds", async () => {
   const passVerdict = readFileSync(join(FIXTURES, "verdict-fail.json"), "utf8").replaceAll('"status":"fail"', '"status":"pass"').replace('"result":"fail"', '"result":"pass"');
   const w = world({ kane: { extra: { "testrun.ndjson": pass, "verdict.json": passVerdict } } });
   await job(w, human("@kane-cli check this"));
-  assert.match(kaneComments(w.github).at(-1).body, /\*\*Policy `checkout-pr`\*\* · <img [^>]*alt="passed"> passed · all blocking gates passed/);
+  assert.match(kaneComments(w.github).at(-1).body, /<summary><b>Policy<\/b> <code>checkout-pr<\/code> · <img [^>]*alt="passed"> passed · all blocking gates passed<\/summary>/);
   assert.equal(w.github.check("kane-cli / policy").conclusion, "success");
 });
 
@@ -373,7 +374,7 @@ test("checks: kane-cli / tests is in_progress on the PR head at the start, then 
   await job(n, human("@kane-cli check this"));
   assert.equal(argvOf(n.fake, ["testrun", "run"]).length, 0);
   assert.equal(n.github.check("kane-cli / tests").conclusion, "neutral");
-  assert.match(kaneComments(n.github).at(-1).body, /\| \*\*0\*\* \| \*\*0\*\* \|[\s\S]*The engine named no tests for this change, so nothing ran\./);
+  assert.match(kaneComments(n.github).at(-1).body, /<b>0<\/b><br><sub>impacted<\/sub>[\s\S]*The engine named no tests for this change, so nothing ran\./);
 });
 
 test("state carries real impacted and results, and the next turn reads them through gh_results", async () => {
@@ -419,7 +420,7 @@ test("one test run per job: a second run request in the same job's sweep is told
   const bodies = kaneComments(w.github).map((k) => k.body);
   assert.equal(bodies.length, 2);
   assert.ok(bodies.some((b) => /a test run is already going in this job; ask again once its result is posted/.test(b)));
-  assert.ok(bodies.some((b) => b.includes(`**${icon("failed")} 1**`)));
+  assert.ok(bodies.some((b) => b.includes(td(`${icon("failed")} 1`, "failing"))));
   const { state } = readState(w.github.comments);
   assert.equal(state.results.length, 2, "the deferred result's state wins and keeps the sweep's turns");
   assert.ok(state.turns.some((t) => t.said === "go ahead"));
@@ -686,7 +687,7 @@ test("an impact check alone: its end goes to the conversation as found, and the 
   assert.equal(argvOf(w.fake, ["testrun", "run"]).length, 0);
   const body = kaneComments(w.github).at(-1).body;
   assert.match(body, /\n@octocat 2 tests affected by this PR: t-4, t-19\./);
-  assert.ok(body.includes("| **1** | **1** |"), "the code-drawn impact scorecard is below");
+  assert.ok(body.includes([td("1", "impacted"), td("1", "new in PR")].join("\n")), "the code-drawn impact scorecard");
   assert.doesNotMatch(body, /exists on `null`/);
 });
 
@@ -775,8 +776,8 @@ test("a fileless match is left out of the table, the counts, the badges and the 
   assert.deepEqual(args.filter((a) => a.endsWith("_test.md")), [CART, GIFT]);
   const body = kaneComments(w.github).at(-1).body;
   assert.doesNotMatch(body, /Not in this folder|no file in this PR|t-9/);
-  assert.ok(body.includes("| **1** | **1** |"));
-  assert.match(body, /<b>Tests<\/b> · 2 ran · 1 failed\n\n\| \| Test \|/);
+  assert.ok(body.includes([td("1", "impacted"), td("1", "new in PR")].join("\n")));
+  assert.match(body, /<summary><b>Tests<\/b> · 2 ran · 1 failed<\/summary>/);
   const why = body.slice(body.indexOf("<b>Why these tests</b>"), body.indexOf("**Evidence** ·"));
   assert.match(why, /the change touches 2 requirements/, "the fileless test's requirement isn't counted");
   assert.match(why, /<sub>1 more matched test isn't in this repository, so it wasn't run\.<\/sub>\n<\/details>/);

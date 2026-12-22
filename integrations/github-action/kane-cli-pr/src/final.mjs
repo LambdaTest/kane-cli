@@ -53,9 +53,14 @@ const RESULT = { pass: ["passed", "Passed"], fail: ["failed", "Failed"] };
 /** The blocking gates that failed, from the verdict file. */
 const failedBlocking = (doc) => (doc?.gates ?? []).filter((g) => g.severity !== "warning" && (g.status === "fail" || g.status === "errored"));
 
+const html = (v) => String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+/** How a scorecard opens: renderComment lifts it to the top of the comment. */
+export const CARD_OPEN = '<table align="right">';
+
 /**
- * The scorecard: one table row of numbers over their labels (impacted, new, failing or passing,
- * healed, policy). Before a run the policy reads "Not run".
+ * The scorecard: a small box floated top right, a number over its label in each cell
+ * (impacted, new, failing or passing, healed, policy). Before a run the policy reads "Not run".
  */
 export function scorecard({ rows, results, ran, policy, verdict, policyDoc }) {
   const t = tally(rows, results);
@@ -65,10 +70,18 @@ export function scorecard({ rows, results, ran, policy, verdict, policyDoc }) {
     if (t.healed > 0) cells.push([`${icon("healed")} ${t.healed}`, "healed"]);
     if (hasVerdict(policy, verdict, policyDoc)) {
       const [status, word] = RESULT[verdict.result] ?? ["warning", "Errored"];
-      cells.push([`${icon(status)} ${word}`, `policy \`${cell(policyIdOf(policy, verdict, policyDoc))}\``]);
+      cells.push([`${icon(status)} ${word}`, `policy <code>${html(policyIdOf(policy, verdict, policyDoc))}</code>`]);
     }
   } else if (policy?.configured) cells.push(["Not run", "policy"]);
-  return [`| ${cells.map(([v]) => `**${v}**`).join(" | ")} |`, `|${":---:|".repeat(cells.length)}`, `| ${cells.map(([, l]) => l).join(" | ")} |`].join("\n");
+  return [CARD_OPEN, "<tr>", ...cells.map(([v, l]) => `<td align="center"><b>${v}</b><br><sub>${l}</sub></td>`), "</tr>", "</table>"].join("\n");
+}
+
+/** A report → [its scorecard, the rest]; the scorecard is null when the report doesn't open with one. */
+export function splitCard(report) {
+  const s = String(report ?? "");
+  if (!s.startsWith(CARD_OPEN)) return [null, s];
+  const end = s.indexOf("</table>") + "</table>".length;
+  return [s.slice(0, end), s.slice(end).replace(/^\s+/, "")];
 }
 
 /**
@@ -116,15 +129,14 @@ function testRow(r, res) {
 
 export function testsSection(rows, results) {
   const t = tally(rows, results);
-  const table = [`| | Test | ${t.failed > 0 ? "What went wrong" : "Result"} |`, `|:---:|---|---|`];
+  const lines = [`<details>`, `<summary><b>Tests</b> · ${t.ran} ran · ${t.failed} failed</summary>`, `<br>`, ``, `| Test | ${t.failed > 0 ? "What went wrong" : "Result"} |`, `|---|---|`];
   for (const r of rows) {
     const [mark, text] = testRow(r, t.byTest.get(r.test));
-    table.push(`| ${mark} | **${cell(nameOf(r))}** | ${cell(text)} |`);
+    // the icon leads the name: a narrow icon column draws it smaller than the text around it
+    lines.push(`| ${mark} **${cell(nameOf(r))}** | ${cell(text)} |`);
   }
-  const head = `<b>Tests</b> · ${t.ran} ran · ${t.failed} failed`;
-  // shown when something failed: the failures are what the reader came for (GitHub drops <details open>)
-  if (t.failed > 0) return [head, ``, ...table].join("\n");
-  return [`<details>`, `<summary>${head}</summary>`, `<br>`, ``, ...table, `</details>`].join("\n");
+  lines.push(`</details>`);
+  return lines.join("\n");
 }
 
 function squares(list, byTest) {
@@ -232,15 +244,15 @@ export function required(g) {
 const GATE_STATUS = { pass: "passed", fail: "failed", warn: "warning", errored: "warning" };
 
 const gateTable = (gates) => [
-  "| | Gate | Required | This run |",
-  "|:---:|---|:---:|:---:|",
-  ...gates.map((g) => `| ${icon(GATE_STATUS[g.status] ?? "warning")} | ${cell(g.message || g.id)}${g.severity === "warning" ? " *(warning)*" : ""} | ${cell(required(g))} | ${cell(gateValue(g.metric, g.actual))} |`),
+  "| Gate | Required | This run |",
+  "|---|:---:|:---:|",
+  ...gates.map((g) => `| ${icon(GATE_STATUS[g.status] ?? "warning")} ${cell(g.message || g.id)}${g.severity === "warning" ? " *(warning)*" : ""} | ${cell(required(g))} | ${cell(gateValue(g.metric, g.actual))} |`),
 ];
 
 /**
- * The Policy section; null when no policy is configured. `doc`: {id, path, yaml, gates[] from
- * the verdict file} gathered in the run step. Only the gates that didn't pass show; the rest,
- * and the policy file, are folded.
+ * The Policy section, folded; null when no policy is configured. `doc`: {id, path, yaml, gates[]
+ * from the verdict file} gathered in the run step. The fold's title says the result; inside, the
+ * gates (those that didn't pass first) and the policy file.
  */
 export function policySection({ policy, verdict, doc, repo, defaultBranch = "main" }) {
   if (!hasVerdict(policy, verdict, doc)) return null;
@@ -250,23 +262,17 @@ export function policySection({ policy, verdict, doc, repo, defaultBranch = "mai
   const gates = doc?.gates ?? [];
   const blocking = gates.filter((g) => g.severity !== "warning");
   const fb = gates.length ? failedBlocking(doc).length : (v.failed_gate_ids ?? []).length;
-  const head = `**Policy \`${id}\`** · ${icon(status)} ${word.toLowerCase()}`;
-  const lines = [fb > 0 ? `${head} · ${fb} of ${gates.length ? blocking.length : v.counts?.total ?? fb} blocking gates failed, so the \`kane-cli / policy\` check blocks the merge` : `${head} · all blocking gates passed`];
-  const shown = gates.filter((g) => g.status !== "pass");
-  if (shown.length) lines.push("", ...gateTable(shown));
-  else if (!gates.length && (v.failed_gate_ids ?? []).length) lines.push("", `Failed gates: ${v.failed_gate_ids.map((g) => `\`${g}\``).join(", ")}`);
-  const passedN = gates.length - shown.length;
-  if (gates.length || doc?.yaml) {
-    const label = [passedN ? `${plural(passedN, "gate")} passed` : null, "all gates and the policy file"].filter(Boolean).join(" · ");
-    const body = [`<details>`, `<summary>${label}</summary>`, `<br>`, ``];
-    if (gates.length) body.push(...gateTable(gates), ``);
-    if (doc?.yaml) {
-      const url = `https://github.com/${repo}/blob/${defaultBranch}/${policy.path}`;
-      body.push(`<code>${policy.path}</code> on <code>${defaultBranch}</code> · [open the file](${url})`, ``, "```yaml", doc.yaml.replace(/```/g, "ˋˋˋ").trimEnd(), "```");
-    }
-    body.push(`</details>`);
-    lines.push("", ...body);
+  const what = fb > 0 ? `${fb} of ${gates.length ? blocking.length : v.counts?.total ?? fb} blocking gates failed` : "all blocking gates passed";
+  const lines = [`<details>`, `<summary><b>Policy</b> <code>${html(id)}</code> · ${icon(status)} ${word.toLowerCase()} · ${what}</summary>`, `<br>`, ``];
+  if (fb > 0) lines.push("The `kane-cli / policy` check blocks the merge.", "");
+  const ordered = [...gates.filter((g) => g.status !== "pass"), ...gates.filter((g) => g.status === "pass")];
+  if (ordered.length) lines.push(...gateTable(ordered), "");
+  else if ((v.failed_gate_ids ?? []).length) lines.push(`Failed gates: ${v.failed_gate_ids.map((g) => `\`${g}\``).join(", ")}`, "");
+  if (doc?.yaml) {
+    const url = `https://github.com/${repo}/blob/${defaultBranch}/${policy.path}`;
+    lines.push(`<code>${html(policy.path)}</code> on <code>${html(defaultBranch)}</code> · [open the file](${url})`, ``, "```yaml", doc.yaml.replace(/```/g, "ˋˋˋ").trimEnd(), "```");
   }
+  lines.push(`</details>`);
   return lines.join("\n");
 }
 

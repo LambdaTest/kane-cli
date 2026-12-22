@@ -16,7 +16,7 @@ Ask Kane CLI about a pull request in a PR comment. A reviewer writes `@kane-cli 
 A result looks like this (trimmed):
 
 ```markdown
-## kane-cli · gate-keeper
+## kane-cli · gate-keeper                       ┌ 4 impacted │ 0 new │ ✕ 2 failing │ ✕ Failed policy ┐
 
 > @octocat · does this break checkout?
 
@@ -24,16 +24,14 @@ A result looks like this (trimmed):
 > Merge blocked. 2 of 4 tests failed, so the checkout-pr policy failed.
 
 @octocat **Yes — this PR breaks checkout.** Every test that reads the subtotal fails.
-
-| 4 impacted | 0 new in PR | ✕ 2 failing | ✕ Failed policy checkout-pr |
+▸ More from kane
 
 To merge
 - [ ] Fix the change, or update Apply SPRING2026 without changing free shipping if the new behaviour is intended
 - [ ] All tests pass · required 0 failed, this run 2 failed
 
-▾ Tests · 4 ran · 2 failed
-  | ✕ | Apply SPRING2026 without changing free shipping | discount −$13.00 instead of −$12.00 |
-Policy checkout-pr · ✕ failed · 1 of 3 blocking gates failed (the gates that didn't pass; the rest folded)
+▸ Tests · 4 ran · 2 failed
+▸ Policy checkout-pr · ✕ failed · 1 of 3 blocking gates failed
 ▸ Why these tests · the change touches 2 requirements
 Evidence · Open the evidence pack · screenshots, network and console for every step
 

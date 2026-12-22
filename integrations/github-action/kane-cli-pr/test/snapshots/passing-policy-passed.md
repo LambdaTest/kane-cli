@@ -1,5 +1,14 @@
 ## <img src="https://raw.githubusercontent.com/LambdaTest/kane-cli/main/integrations/github-action/kane-cli-pr/assets/kane-mascot.png" width="30" height="23" align="absmiddle" alt=""> kane-cli · gate-keeper
 
+<table align="right">
+<tr>
+<td align="center"><b>4</b><br><sub>impacted</sub></td>
+<td align="center"><b>0</b><br><sub>new in PR</sub></td>
+<td align="center"><b><img src="https://raw.githubusercontent.com/LambdaTest/kane-cli/main/integrations/github-action/kane-cli-pr/assets/status-passed.svg?v=2" width="16" height="16" align="absmiddle" alt="passed"> 4</b><br><sub>passing</sub></td>
+<td align="center"><b><img src="https://raw.githubusercontent.com/LambdaTest/kane-cli/main/integrations/github-action/kane-cli-pr/assets/status-passed.svg?v=2" width="16" height="16" align="absmiddle" alt="passed"> Passed</b><br><sub>policy <code>checkout-pr</code></sub></td>
+</tr>
+</table>
+
 > **@​octocat** · does this break checkout?
 
 > [!TIP]
@@ -7,34 +16,28 @@
 
 @octocat No — checkout still works: all 4 impacted tests pass.
 
-| **4** | **0** | **<img src="https://raw.githubusercontent.com/LambdaTest/kane-cli/main/integrations/github-action/kane-cli-pr/assets/status-passed.svg?v=2" width="16" height="16" align="absmiddle" alt="passed"> 4** | **<img src="https://raw.githubusercontent.com/LambdaTest/kane-cli/main/integrations/github-action/kane-cli-pr/assets/status-passed.svg?v=2" width="16" height="16" align="absmiddle" alt="passed"> Passed** |
-|:---:|:---:|:---:|:---:|
-| impacted | new in PR | passing | policy `checkout-pr` |
-
 <details>
 <summary><b>Tests</b> · 4 ran · 0 failed</summary>
 <br>
 
-| | Test | Result |
-|:---:|---|---|
-| <img src="https://raw.githubusercontent.com/LambdaTest/kane-cli/main/integrations/github-action/kane-cli-pr/assets/status-passed.svg?v=2" width="16" height="16" align="absmiddle" alt="passed"> | **Apply SPRING2026 without changing free shipping** | passed in 41 s |
-| <img src="https://raw.githubusercontent.com/LambdaTest/kane-cli/main/integrations/github-action/kane-cli-pr/assets/status-passed.svg?v=2" width="16" height="16" align="absmiddle" alt="passed"> | **Apply SPRING2026 without changing paid shipping** | passed in 41 s |
-| <img src="https://raw.githubusercontent.com/LambdaTest/kane-cli/main/integrations/github-action/kane-cli-pr/assets/status-passed.svg?v=2" width="16" height="16" align="absmiddle" alt="passed"> | **Checkout below the threshold keeps $5 shipping** | passed in 41 s |
-| <img src="https://raw.githubusercontent.com/LambdaTest/kane-cli/main/integrations/github-action/kane-cli-pr/assets/status-passed.svg?v=2" width="16" height="16" align="absmiddle" alt="passed"> | **Checkout at the $50 threshold keeps free shipping** | passed in 41 s |
+| Test | Result |
+|---|---|
+| <img src="https://raw.githubusercontent.com/LambdaTest/kane-cli/main/integrations/github-action/kane-cli-pr/assets/status-passed.svg?v=2" width="16" height="16" align="absmiddle" alt="passed"> **Apply SPRING2026 without changing free shipping** | passed in 41 s |
+| <img src="https://raw.githubusercontent.com/LambdaTest/kane-cli/main/integrations/github-action/kane-cli-pr/assets/status-passed.svg?v=2" width="16" height="16" align="absmiddle" alt="passed"> **Apply SPRING2026 without changing paid shipping** | passed in 41 s |
+| <img src="https://raw.githubusercontent.com/LambdaTest/kane-cli/main/integrations/github-action/kane-cli-pr/assets/status-passed.svg?v=2" width="16" height="16" align="absmiddle" alt="passed"> **Checkout below the threshold keeps $5 shipping** | passed in 41 s |
+| <img src="https://raw.githubusercontent.com/LambdaTest/kane-cli/main/integrations/github-action/kane-cli-pr/assets/status-passed.svg?v=2" width="16" height="16" align="absmiddle" alt="passed"> **Checkout at the $50 threshold keeps free shipping** | passed in 41 s |
 </details>
 
-**Policy `checkout-pr`** · <img src="https://raw.githubusercontent.com/LambdaTest/kane-cli/main/integrations/github-action/kane-cli-pr/assets/status-passed.svg?v=2" width="16" height="16" align="absmiddle" alt="passed"> passed · all blocking gates passed
-
 <details>
-<summary>4 gates passed · all gates and the policy file</summary>
+<summary><b>Policy</b> <code>checkout-pr</code> · <img src="https://raw.githubusercontent.com/LambdaTest/kane-cli/main/integrations/github-action/kane-cli-pr/assets/status-passed.svg?v=2" width="16" height="16" align="absmiddle" alt="passed"> passed · all blocking gates passed</summary>
 <br>
 
-| | Gate | Required | This run |
-|:---:|---|:---:|:---:|
-| <img src="https://raw.githubusercontent.com/LambdaTest/kane-cli/main/integrations/github-action/kane-cli-pr/assets/status-passed.svg?v=2" width="16" height="16" align="absmiddle" alt="passed"> | All tests pass | 0 failed | 0 failed |
-| <img src="https://raw.githubusercontent.com/LambdaTest/kane-cli/main/integrations/github-action/kane-cli-pr/assets/status-passed.svg?v=2" width="16" height="16" align="absmiddle" alt="passed"> | Checkout tests green | 100 % | 100 % |
-| <img src="https://raw.githubusercontent.com/LambdaTest/kane-cli/main/integrations/github-action/kane-cli-pr/assets/status-passed.svg?v=2" width="16" height="16" align="absmiddle" alt="passed"> | Every test has a check | 0 without | 0 without |
-| <img src="https://raw.githubusercontent.com/LambdaTest/kane-cli/main/integrations/github-action/kane-cli-pr/assets/status-passed.svg?v=2" width="16" height="16" align="absmiddle" alt="passed"> | No healed tests *(warning)* | 0 | 0 |
+| Gate | Required | This run |
+|---|:---:|:---:|
+| <img src="https://raw.githubusercontent.com/LambdaTest/kane-cli/main/integrations/github-action/kane-cli-pr/assets/status-passed.svg?v=2" width="16" height="16" align="absmiddle" alt="passed"> All tests pass | 0 failed | 0 failed |
+| <img src="https://raw.githubusercontent.com/LambdaTest/kane-cli/main/integrations/github-action/kane-cli-pr/assets/status-passed.svg?v=2" width="16" height="16" align="absmiddle" alt="passed"> Checkout tests green | 100 % | 100 % |
+| <img src="https://raw.githubusercontent.com/LambdaTest/kane-cli/main/integrations/github-action/kane-cli-pr/assets/status-passed.svg?v=2" width="16" height="16" align="absmiddle" alt="passed"> Every test has a check | 0 without | 0 without |
+| <img src="https://raw.githubusercontent.com/LambdaTest/kane-cli/main/integrations/github-action/kane-cli-pr/assets/status-passed.svg?v=2" width="16" height="16" align="absmiddle" alt="passed"> No healed tests *(warning)* | 0 | 0 |
 
 <code>.github/kane/checkout-policy.yaml</code> on <code>main</code> · [open the file](https://github.com/octo-org/shop/blob/main/.github/kane/checkout-policy.yaml)
 
