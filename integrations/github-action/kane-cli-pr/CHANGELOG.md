@@ -4,18 +4,34 @@ What changed in the kane-cli-pr action. Each version is the tag `kane-cli-pr-v<v
 
 ## 1.1.0
 
-A new look for kane's comments.
+A new look for kane's comments, tests named by their Test Manager case, a note on each new PR, and `@KaneAI` as a trigger word.
 
-- The ask is quoted at the top like a GitHub quote reply, naming who asked without notifying them.
+### Comments
+
+- A small scorecard at the top right replaces the badges: impacted, new, failing or passing, healed, policy.
+- The ask is quoted on one line, naming who asked without notifying them.
 - A judged run opens with an alert: a red "Merge blocked" when the policy failed, a green "Clear to merge" when it passed.
-- The badges are now a small scorecard at the top right (impacted, new, failing or passing, healed, policy), and a run with failures lists what to do before merging.
-- Status marks are small line icons in GitHub's alert colours, also in kane's own answer. Tests and Policy are folded, with the counts and the result in each title.
-- Above a run report, kane's answer keeps its first paragraph; the rest is folded.
-- Tests are named by their Test Manager case (`TC-123`), linked to the case page. New input `test-manager-url` for a Test Manager at another address.
-- kane leaves a note on each new PR: what it changes, the linked project and policy, and what to ask. It needs no sign-in and no credits; `intro: false` in `.github/kane-cli.yml` turns it off. The example workflow adds the `pull_request` event and a small `intro` job.
-- The trigger word can be `@KaneAI` instead of `@kane-cli` (the `mention` input; the default stays `@kane-cli`). Only these two are accepted. kane's comments, hints, fallback lines and its note on new PRs name the chosen word, and its answers are rewritten to it. The example workflow's `if` starts the job for either word.
-- Every comment ends with Try next: up to three `@kane-cli` asks that fit what just happened.
+- A run with failures lists what to do before merging, as a checklist.
+- Tests and Policy are folded, with the counts and the result in each title. Above a run report, kane's answer keeps its first paragraph; the rest is folded.
+- Status marks are small line icons in GitHub's alert colours, also in kane's own answer.
+- Every comment ends with Try next: up to three asks that fit what just happened.
 - Charts are horizontal bars in blue, with failing verdicts in red and the value on each bar, readable on GitHub's light and dark themes.
+
+### Test Manager cases
+
+- Tests are named by their Test Manager case (`TC-123`), linked to the case page, in the report, the progress lines and kane's answer.
+- New input `test-manager-url` for a Test Manager at another address.
+
+### A note on each new PR
+
+- kane leaves one note on a new PR (opened, reopened, or marked ready for review): what it changes, the linked project and policy, and what to ask. It needs no sign-in and no credits.
+- `intro: false` in `.github/kane-cli.yml` turns it off. The example workflow adds the `pull_request` event and a small `intro` job; a repo needs both to get the note.
+
+### Trigger word
+
+- The `mention` input takes `@kane-cli` (the default) or `@KaneAI`, in any case. Any other value warns and uses `@kane-cli`.
+- kane answers only the chosen word, and its comments, hints, fallback lines and note on new PRs all name it; any other trigger word in its answers is rewritten to it. Set the same value on every kane step.
+- The example workflow's `if` starts the job for either word.
 
 ## 1.0.1
 
