@@ -14,6 +14,7 @@ import { startApp } from "./app.mjs";
 import { waitForOtherRuns, psList, WAITING, OVERLAP_POLL_MS, OVERLAP_TIMEOUT_MS } from "./overlap.mjs";
 import { resultOf } from "./report.mjs";
 import { renderRunReport } from "./final.mjs";
+import { withCases } from "./cases.mjs";
 
 export const TESTS_CHECK = "kane-cli / tests";
 export const POLICY_CHECK = "kane-cli / policy";
@@ -320,6 +321,9 @@ export async function pipelineTurn(ctx, t) {
       }
       rows = await splitByBase(resolveNames(tests, prev, p.cwd), { cwd: p.cwd, baseSha: t.pull.base?.sha });
     }
+    // each test's Test Manager case (TC-123 and its page), so the comment names tests as the team knows them
+    rows = withCases(rows, p.cwd);
+    impacted = withCases(impacted, p.cwd);
     const selection = rows.filter((r) => r.path);
     const base = { impacted, rows, checkId, headTested };
 
@@ -362,6 +366,9 @@ export async function pipelineTurn(ctx, t) {
     p.deferred = true;
     return {
       ...base,
+      // a test authored by this run has its case only now
+      rows: withCases(rows, p.cwd),
+      impacted: withCases(impacted, p.cwd),
       deferred: true,
       results,
       picture: `for ${sha7(head)} · ${headline({ impacted: rows, results })}`,

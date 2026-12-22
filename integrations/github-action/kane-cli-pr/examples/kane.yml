@@ -15,6 +15,10 @@ on:
     types: [created]
   pull_request_review_comment:
     types: [created]
+  # kane's note on each new PR: what it changes and what to ask (`intro: false` in
+  # .github/kane-cli.yml turns it off). Remove this event to never post it.
+  pull_request:
+    types: [opened, reopened, ready_for_review]
 
 permissions:
   contents: read
@@ -23,6 +27,16 @@ permissions:
   checks: write
 
 jobs:
+  intro:
+    # Needs only the workflow token: no checkout, no sign-in, no secrets.
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: LambdaTest/kane-cli/integrations/github-action/kane-cli-pr@kane-cli-pr-v1
+        with:
+          phase: intro
+
   kane:
     # Bot comments and comments without the trigger word never start a job, so they can't take
     # the one waiting slot a person's comment needs (contains() is case-insensitive).

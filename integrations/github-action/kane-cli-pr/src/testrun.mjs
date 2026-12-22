@@ -1,4 +1,5 @@
 // `kane-cli testrun run`: the flags, the member stream, the pack, the verdict, the checks.
+import { caseRef } from "./cases.mjs";
 import { existsSync, realpathSync } from "node:fs";
 import { readFile, stat } from "node:fs/promises";
 import { isAbsolute, join, relative, resolve } from "node:path";
@@ -162,7 +163,8 @@ export function failureText(m) {
   return `${step}${m.failure.message}`.trim() || null;
 }
 
-const label = (r) => [r.test, r.title].filter(Boolean).join(" ");
+// the Test Manager case (TC-123, linked) when known, else the test id
+const label = (r) => [caseRef(r) ?? r.test, r.title].filter(Boolean).join(" ");
 
 /** One progress line per selected test: done members with their result, started ones running, the rest waiting. */
 export function progressLines(rows, members, started = new Set()) {

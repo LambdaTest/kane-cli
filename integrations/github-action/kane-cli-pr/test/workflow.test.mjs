@@ -20,8 +20,9 @@ test("the first checkout is the default branch, even on pull_request_review_comm
   for (const c of checkouts()) assert.equal(c.with["persist-credentials"], false);
 });
 
-test("the workflow answers comments only, skips bots and comments without the mention, and runs one job per PR", () => {
-  assert.deepEqual(Object.keys(wf.on).sort(), ["issue_comment", "pull_request_review_comment"]);
+test("the workflow answers comments, skips bots and comments without the mention, and runs one job per PR", () => {
+  assert.deepEqual(Object.keys(wf.on).sort(), ["issue_comment", "pull_request", "pull_request_review_comment"]);
+  assert.deepEqual(wf.on.pull_request.types, ["opened", "reopened", "ready_for_review"]);
   const job = wf.jobs.kane;
   assert.match(job.if, /github\.event\.comment\.user\.type != 'Bot'/);
   assert.match(job.if, /contains\(github\.event\.comment\.body, '@kane-cli'\)/);
@@ -29,6 +30,15 @@ test("the workflow answers comments only, skips bots and comments without the me
   assert.match(job.concurrency.group, /github\.event\.issue\.number \|\| github\.event\.pull_request\.number/);
   assert.equal(job["runs-on"], "ubuntu-latest");
   assert.deepEqual(wf.permissions, { contents: "read", issues: "write", "pull-requests": "write", checks: "write" });
+});
+
+test("a new PR gets kane's note from its own job: the intro phase, no checkout and no secrets", () => {
+  const job = wf.jobs.intro;
+  assert.equal(job.if, "github.event_name == 'pull_request'");
+  assert.equal(job.steps.length, 1);
+  assert.match(job.steps[0].uses, /^LambdaTest\/kane-cli\/integrations\/github-action\/kane-cli-pr@(main|kane-cli-pr-v\d+)$/);
+  assert.deepEqual(job.steps[0].with, { phase: "intro" });
+  assert.doesNotMatch(JSON.stringify(job), /secrets\./);
 });
 
 test("the workflow uses the published action for both phases, uploading the pack between them", () => {

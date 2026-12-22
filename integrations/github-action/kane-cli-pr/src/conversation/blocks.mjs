@@ -60,7 +60,36 @@ function seriesTable(b, mention) {
   return table([b.x || "", ...series.map((s) => s.name || b.y || "")], rows, null, mention);
 }
 
-/** A Mermaid xychart for one series of a bar or line chart; null when it would not be true to the numbers. */
+/** Chart colours: blue, and red for a failing verdict. They read on GitHub light and dark, and apart for colour-blind readers. */
+export const BLUE = "#2f81f7";
+export const RED = "#e5534b";
+const MUTED = "#6e7781";
+const FAILING_VERDICT = /^(failed|failing|broken|interrupted)$/i;
+
+/** The chart's look: one theme for both GitHub themes (transparent ground, muted axis text), values on the bars. */
+function style(palette, horizontal) {
+  return [
+    "---",
+    "config:",
+    "  theme: base",
+    "  themeVariables:",
+    "    xyChart:",
+    '      backgroundColor: "transparent"',
+    `      plotColorPalette: "${palette.join(", ")}"`,
+    ...["titleColor", "xAxisLabelColor", "yAxisLabelColor", "xAxisTitleColor", "yAxisTitleColor", "xAxisLineColor", "yAxisLineColor", "xAxisTickColor", "yAxisTickColor"].map((k) => `      ${k}: "${MUTED}"`),
+    "  xyChart:",
+    "    showDataLabel: true",
+    ...(horizontal ? ["    chartOrientation: horizontal"] : []),
+    "---",
+  ];
+}
+
+/**
+ * A Mermaid xychart for one series of a bar or line chart; null when it would not be true to
+ * the numbers. Bars are horizontal (names stay readable) and blue; a bar whose name is a failing
+ * verdict is red, drawn as its own series (Mermaid colours by series, not by bar). The title is
+ * the comment's bold line, so the chart has none.
+ */
 function mermaid(b) {
   const series = b.series ?? [];
   if (series.length !== 1 || (b.kind !== "bar_chart" && b.kind !== "line_chart")) return null;
@@ -68,13 +97,19 @@ function mermaid(b) {
   if (points.length < 2 || points.length > MAX_POINTS || points.some((p) => num(p.y) == null || p.y < 0)) return null;
   const max = Math.max(...points.map((p) => p.y));
   const top = max <= 0 ? 1 : Math.ceil(max * 1.1);
+  const bar = b.kind === "bar_chart";
+  const red = bar ? points.map((p) => FAILING_VERDICT.test(text(p.x).trim())) : points.map(() => false);
+  const lines = bar && red.some(Boolean) && !red.every(Boolean)
+    ? [`    bar [${points.map((p, i) => (red[i] ? 0 : p.y)).join(", ")}]`, `    bar [${points.map((p, i) => (red[i] ? p.y : 0)).join(", ")}]`]
+    : [`    ${bar ? "bar" : "line"} [${points.map((p) => p.y).join(", ")}]`];
+  const palette = red.every(Boolean) && bar ? [RED] : [BLUE, RED];
   return [
     "```mermaid",
-    "xychart-beta",
-    ...(b.title ? [`    title "${label(b.title)}"`] : []),
+    ...style(palette, bar),
+    `xychart-beta${bar ? " horizontal" : ""}`,
     `    x-axis [${points.map((p) => `"${label(p.x)}"`).join(", ")}]`,
     `    y-axis "${label(b.y || series[0].name || "")}" 0 --> ${top}`,
-    `    ${b.kind === "bar_chart" ? "bar" : "line"} [${points.map((p) => p.y).join(", ")}]`,
+    ...lines,
     "```",
   ].join("\n");
 }
@@ -91,7 +126,8 @@ function render(b, mention) {
     if (!numbers) return null;
     const chart = mermaid(b);
     if (!chart) return [title, numbers].filter(Boolean).join("\n\n");
-    return [chart, "<details>", "<summary>The numbers</summary>", "", numbers, "", "</details>"].join("\n");
+    // the title is the bold line above the chart; no backtick in it, so it can never look like a fence
+    return [...(title ? [title.replace(/`/g, "'")] : []), chart, "<details>", "<summary>The numbers</summary>", "", numbers, "", "</details>"].join("\n");
   }
   return null;
 }

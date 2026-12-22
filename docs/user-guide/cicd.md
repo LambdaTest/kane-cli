@@ -2,6 +2,8 @@
 
 kane-cli works in any CI that can run a Node binary and reach Chrome. To make a run non-interactive, you authenticate with basic auth from CI secrets, force the browser into headless mode, set a wall-clock timeout, and check the exit code.
 
+To test pull requests from a comment instead of on every push, see [kane-cli on GitHub pull requests](./github-app.md): a reviewer comments `@kane-cli` and kane-cli runs the tests the change affects.
+
 ## Common patterns
 
 These patterns apply to every CI system; the recipes below differ only in how they wire up the secrets.
