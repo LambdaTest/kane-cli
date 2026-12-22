@@ -1,8 +1,8 @@
-# KaneAI on GitHub pull requests
+# kane-cli on GitHub pull requests
 
 <!-- release: needs kane-cli-pr 1.1.0 (the new comment layout, Test Manager case links, the note on new PRs) -->
 
-KaneAI tests a pull request when someone comments `@kane-cli` on it. KaneAI works out which of your team's existing tests the change affects, starts the pull request's own build on a GitHub runner, runs those tests in Chrome, and answers in the pull request with the results, the sealed evidence pack, a policy verdict and two checks you can require before merge.
+kane-cli tests a pull request when someone comments `@kane-cli` on it. kane-cli works out which of your team's existing tests the change affects, starts the pull request's own build on a GitHub runner, runs those tests in Chrome, and answers in the pull request with the results, the sealed evidence pack, a policy verdict and two checks you can require before merge.
 
 This page is the integration guide: how the pieces fit, how to set a repository up, what to write in a comment, and worked examples. Every input and output of the underlying GitHub Action is listed in the [kane-cli-pr README](../../integrations/github-action/kane-cli-pr/README.md).
 
@@ -21,15 +21,15 @@ This page is the integration guide: how the pieces fit, how to set a repository 
 
 1. A reviewer posts a new comment on a pull request that starts a line with `@kane-cli`.
 2. The `kane-cli` workflow in the repository starts on a GitHub runner. Comments from bots, and comments without the trigger word, never start a job.
-3. KaneAI reads the comment in one conversation per pull request, so a later comment carries on where the earlier one left off.
+3. kane-cli reads the comment in one conversation per pull request, so a later comment carries on where the earlier one left off.
 4. To check impact, Kane CLI runs `kane-cli context impact` on the pull request's diff. It names the tests the change affects, with a reason for each, and splits them into **impacted** (the test exists on the base branch) and **new in this PR**.
 5. The workflow starts the pull request's app with the `app.start` command from `.github/kane-cli.yml`. Kane CLI then runs the tests against that build with `kane-cli testrun run --override-start-url <app.url> --policy <policy>`.
-6. While it works, KaneAI edits one comment with live progress. It then posts the result and completes the checks `kane-cli / tests` and `kane-cli / policy`.
+6. While it works, kane-cli edits one comment with live progress. It then posts the result and completes the checks `kane-cli / tests` and `kane-cli / policy`.
 7. The sealed evidence pack is uploaded as a workflow artifact and linked to the hosted viewer at https://evidence.lambdatest.com.
 
-When a pull request opens, KaneAI also leaves one note on it: what the pull request changes, the linked project and policy, and what to ask. See [The note on a new pull request](#the-note-on-a-new-pull-request).
+When a pull request opens, kane-cli also leaves one note on it: what the pull request changes, the linked project and policy, and what to ask. See [The note on a new pull request](#the-note-on-a-new-pull-request).
 
-The tests are the ones your team designed in Test Manager. KaneAI selects and runs them; it does not write new tests on the pull request.
+The tests are the ones your team designed in Test Manager. kane-cli selects and runs them; it does not write new tests on the pull request.
 
 ## Before you start
 
@@ -45,21 +45,21 @@ This is the recommended route. The repository needs no secrets, and replies and 
 
 ### 1. Connect GitHub
 
-Open the Integrations page in your TestMu AI account and choose **Connect GitHub**. Pick the repositories KaneAI should test. An owner of the GitHub organization approves the install.
+Open the Integrations page in your TestMu AI account and choose **Connect GitHub**. Pick the repositories kane-cli should test. An owner of the GitHub organization approves the install.
 
 ### 2. Link each repository to a Test Manager project
 
 In the repository table on the Integrations page, choose **Link project** for each repository and pick the Test Manager project that holds its tests.
 
-When the pull request checkout has no `.testmuai/assurance.json`, KaneAI writes one from this link before it runs. A committed `.testmuai/assurance.json` always wins.
+When the pull request checkout has no `.testmuai/assurance.json`, kane-cli writes one from this link before it runs. A committed `.testmuai/assurance.json` always wins.
 
 ### 3. Fill in `app.start`
 
-`app.start` is the command that builds and serves the pull request's app on the runner. Type it yourself, or turn on **Fill in app.start for me**: KaneAI reads build files such as `package.json` or a `Dockerfile` to suggest how the app starts. It never reads `.env` files.
+`app.start` is the command that builds and serves the pull request's app on the runner. Type it yourself, or turn on **Fill in app.start for me**: kane-cli reads build files such as `package.json` or a `Dockerfile` to suggest how the app starts. It never reads `.env` files.
 
 ### 4. Review and merge the setup pull request
 
-Choose **Open setup PR**. KaneAI opens a pull request on the repository with the workflow and the KaneAI configuration (`.github/kane-cli.yml`). The setup pull request adds no secrets.
+Choose **Open setup PR**. kane-cli opens a pull request on the repository with the workflow and the kane-cli configuration (`.github/kane-cli.yml`). The setup pull request adds no secrets.
 
 The workflow signs in with `auth: oidc`. Each Kane step trades the job's GitHub OIDC token (`permissions: id-token: write`) at the Kane exchange for a Kane App token scoped to this repository and a TestMu AI token that lasts one hour. A long run exchanges new tokens before the old ones expire.
 
@@ -97,7 +97,7 @@ Both Kane steps need `auth: oidc`, because each one exchanges its own tokens. Me
 
 Impact compares the pull request's diff with the requirements your tests verify. Commit the designed tests in `.testmuai/tests/*_test.md`, and commit each test's `output-<name>/` folder beside it so CI replays the recorded steps instead of authoring them again.
 
-A test that is in the linked project but not committed in the branch can still run: ask for it by name, and KaneAI pulls it first with `kane-cli context pull --use-case`.
+A test that is in the linked project but not committed in the branch can still run: ask for it by name, and kane-cli pulls it first with `kane-cli context pull --use-case`.
 
 ### 6. Comment on a pull request
 
@@ -107,7 +107,7 @@ Open a pull request and comment:
 @kane-cli does this break checkout?
 ```
 
-KaneAI reacts with 👀, edits one working comment while it checks impact and runs the tests, then posts its answer and mentions you so you are notified.
+kane-cli reacts with 👀, edits one working comment while it checks impact and runs the tests, then posts its answer and mentions you so you are notified.
 
 ## Set up without the App
 
@@ -123,9 +123,9 @@ The action signs Kane CLI in with `kane-cli login --username … --access-key �
 
 ## What to write in a comment
 
-Write `@kane-cli` at the start of a line, then ask in your own words. KaneAI answers questions about the pull request and its linked Test Manager project, and starts work with asks like these:
+Write `@kane-cli` at the start of a line, then ask in your own words. kane-cli answers questions about the pull request and its linked Test Manager project, and starts work with asks like these:
 
-| Ask | What KaneAI does |
+| Ask | What kane-cli does |
 |---|---|
 | `@kane-cli check impact` | Lists the tests the change affects, with the reason for each. With `auto_continue: true` it runs them straight away |
 | `@kane-cli does this break checkout?` | Checks impact for the question, runs the affected tests and answers the question |
@@ -135,9 +135,9 @@ Write `@kane-cli` at the start of a line, then ask in your own words. KaneAI ans
 | `@kane-cli run the "Apply a promo code" tests` | Runs any designed test of the linked project on the pull request's build |
 | `@kane-cli why did <test> fail?` | Answers from the last run's results without running anything |
 | `@kane-cli what does this PR change?` | Reads the pull request's description, changed files and diff, and answers |
-| `@kane-cli help` | Lists what KaneAI can do |
+| `@kane-cli help` | Lists what kane-cli can do |
 
-A check or a run outlasts the reply: KaneAI says it has started, and posts the result with its answer when the work is done. One comment starts at most one test run per job.
+A check or a run outlasts the reply: kane-cli says it has started, and posts the result with its answer when the work is done. One comment starts at most one test run per job.
 
 A comment that is edited to add `@kane-cli` does not start a run, because GitHub sends no event for an edit. Post a new comment instead.
 
@@ -151,7 +151,7 @@ A developer changes how the cart limits quantities and wants to know whether che
 @kane-cli does this break checkout?
 ```
 
-KaneAI checks impact, runs the affected tests against the pull request's build and answers. A trimmed result:
+kane-cli checks impact, runs the affected tests against the pull request's build and answers. A trimmed result:
 
 ```markdown
 ## kane-cli · gate-keeper                 ┌ 4 impacted │ 0 new │ ✕ 2 failing │ ✕ Failed policy ┐
@@ -188,7 +188,7 @@ Set `auto_continue: false` in `.github/kane-cli.yml`, then ask for impact only:
 @kane-cli check impact
 ```
 
-KaneAI lists the impacted tests and the tests new in this pull request, with a reason for each, and waits. Reply when the list looks right:
+kane-cli lists the impacted tests and the tests new in this pull request, with a reason for each, and waits. Reply when the list looks right:
 
 ```text
 @kane-cli go ahead
@@ -208,7 +208,7 @@ After pushing a fix, run only the tests that failed on the last run:
 @kane-cli run the "Apply a promo code" tests
 ```
 
-If that test is in the linked project but not committed in the branch, KaneAI pulls it first.
+If that test is in the linked project but not committed in the branch, kane-cli pulls it first.
 
 ### Ask about a failure without running anything
 
@@ -216,7 +216,7 @@ If that test is in the linked project but not committed in the branch, KaneAI pu
 @kane-cli why did "Change the quantity in the bag" fail?
 ```
 
-KaneAI answers from the last run's results and evidence. No test runs and no runner time is spent on a new run.
+kane-cli answers from the last run's results and evidence. No test runs and no runner time is spent on a new run.
 
 ### `.github/kane-cli.yml` for a Node.js app
 
@@ -250,7 +250,7 @@ app:
   timeout_seconds: 600
 ```
 
-`app.timeout_seconds` is how long KaneAI waits for `app.url` to answer, from 1 to 900 seconds. Allow for the build.
+`app.timeout_seconds` is how long kane-cli waits for `app.url` to answer, from 1 to 900 seconds. Allow for the build.
 
 ### A policy that blocks merges on any failed checkout test
 
@@ -297,7 +297,7 @@ The report step uploads the sealed [evidence pack](./evidence.md) as a workflow 
 
 ## The note on a new pull request
 
-When a pull request is opened, reopened or marked ready for review, KaneAI posts one note on it:
+When a pull request is opened, reopened or marked ready for review, kane-cli posts one note on it:
 
 - what the pull request changes: the number of files, the lines added and removed, and the target branch
 - the linked Test Manager project, the policy that judges each run, and whether tests run straight after an impact check
@@ -307,13 +307,13 @@ A draft gets the note when it is marked ready for review. The note is built from
 
 ## Configuration
 
-KaneAI reads `.github/kane-cli.yml` from the default branch on every comment, so a pull request cannot change who may run tests or which policy applies. A missing file uses the defaults; an invalid one gets a reply that names the bad key.
+kane-cli reads `.github/kane-cli.yml` from the default branch on every comment, so a pull request cannot change who may run tests or which policy applies. A missing file uses the defaults; an invalid one gets a reply that names the bad key.
 
 | Key | Default | Meaning |
 |---|---|---|
 | `intro` | `true` | `true` posts the note on each new pull request; `false` turns it off |
-| `access.ask` | `[OWNER, MEMBER, COLLABORATOR]` | Who may ask KaneAI questions. A commenter with write access or above counts as `MEMBER` |
-| `access.run` | `[OWNER, MEMBER, COLLABORATOR]` | Who may make KaneAI run tests |
+| `access.ask` | `[OWNER, MEMBER, COLLABORATOR]` | Who may ask kane-cli questions. A commenter with write access or above counts as `MEMBER` |
+| `access.run` | `[OWNER, MEMBER, COLLABORATOR]` | Who may make kane-cli run tests |
 | `policies` | `{}` | Named policies a comment can pick: `name: path` |
 | `policy` | none | The policy every run is judged against |
 | `auto_continue` | `true` | `true` runs the impacted tests straight after an impact check; `false` lists them and waits for `go ahead` |
@@ -328,7 +328,7 @@ The workflow inputs (`auth`, `kane-cli-version`, `install-chrome`, `test-manager
 
 ## Security
 
-- **The pull request's code runs on the runner.** `app.start` builds and serves the pull request's own code. Only people in `access.run` can make that happen, and KaneAI refuses pull requests from forks. Keep **Run workflows from fork pull requests** off for private repositories, and use an ephemeral runner such as `ubuntu-latest`.
+- **The pull request's code runs on the runner.** `app.start` builds and serves the pull request's own code. Only people in `access.run` can make that happen, and kane-cli refuses pull requests from forks. Keep **Run workflows from fork pull requests** off for private repositories, and use an ephemeral runner such as `ubuntu-latest`.
 - **The policy comes from the default branch.** The workflow checks out the default branch by name and reads `.github/kane-cli.yml` and the policy files from there, never from the pull request.
 - **Secrets stay out of the app.** Kane CLI signs in to a per-job home directory that is removed when the job ends. The app gets its own home directory and an environment without `LT_*`, `GITHUB_TOKEN` or `ACTIONS_*` variables.
 - **With the Kane GitHub App, the repository stores no keys.** Each run trades GitHub's OIDC token for short-lived tokens, and the TestMu AI token lasts one hour.
@@ -339,11 +339,11 @@ The workflow inputs (`auth`, `kane-cli-version`, `install-chrome`, `test-manager
 |---|---|
 | No reply after a comment | Check that the comment is new (an edited comment does not trigger), that it contains `@kane-cli`, and that the workflow file is on the default branch |
 | A one-line refusal | The commenter is not in `access.ask` or `access.run` in `.github/kane-cli.yml` |
-| A reply that says KaneAI's reader was unavailable and matched by keywords | The conversation service could not be reached, the credentials are empty, or the repository links no project. Check the job log for a warning and the repository's project link |
+| A reply that says kane-cli's reader was unavailable and matched by keywords | The conversation service could not be reached, the credentials are empty, or the repository links no project. Check the job log for a warning and the repository's project link |
 | An error reply about impact or the test run | The runner has a Kane CLI older than 0.10.20. Use `kane-cli-version: latest` |
 | The run waits for the app and times out | Raise `app.timeout_seconds`, and check that `app.url` and `app.ready_path` match how the app serves |
 | A reply on the pull request that Kane CLI could not sign in | With `auth: oidc`, the exchange refused the sign-in. Check that the Kane GitHub App is installed on the repository and that the workflow has `id-token: write` |
-| A pull request from a fork gets no run | By design: KaneAI refuses fork pull requests because the workflow runs the pull request's code |
+| A pull request from a fork gets no run | By design: kane-cli refuses fork pull requests because the workflow runs the pull request's code |
 
 On a self-hosted runner, keep `install-chrome: "true"` or point `KANE_CLI_CHROME_PATH` at Chrome, and make sure the port in `app.url` is free.
 
