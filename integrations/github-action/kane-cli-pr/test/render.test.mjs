@@ -107,10 +107,10 @@ test("the icons load from the ref the action runs at, and from main when that is
   const was = process.env.KANE_ASSETS_REF;
   try {
     process.env.KANE_ASSETS_REF = "kane-cli-pr-v1.1.0";
-    assert.match(icon("passed"), /kane-cli\/kane-cli-pr-v1\.1\.0\/integrations\/github-action\/kane-cli-pr\/assets\/status-passed\.svg" width="16" height="16" align="absmiddle" alt="passed">/);
+    assert.match(icon("passed"), /kane-cli\/kane-cli-pr-v1\.1\.0\/integrations\/github-action\/kane-cli-pr\/assets\/status-passed\.svg\?v=\d+" width="16" height="16" align="absmiddle" alt="passed">/);
     for (const odd of ["", "../x", "a b", "x\"onerror=y"]) {
       process.env.KANE_ASSETS_REF = odd;
-      assert.match(icon("failed"), /kane-cli\/main\/integrations\/github-action\/kane-cli-pr\/assets\/status-failed\.svg/, odd);
+      assert.match(icon("failed"), /kane-cli\/main\/integrations\/github-action\/kane-cli-pr\/assets\/status-failed\.svg\?v=/, odd);
     }
   } finally {
     if (was === undefined) delete process.env.KANE_ASSETS_REF;

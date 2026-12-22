@@ -10,6 +10,9 @@ const assets = () => {
   return `https://raw.githubusercontent.com/LambdaTest/kane-cli/${at}/integrations/github-action/kane-cli-pr/assets`;
 };
 
+/** Bumped when an icon file changes: GitHub caches comment images by URL. */
+const ICONS_VERSION = 2;
+
 /** Status name → icon file and alt text. */
 const ICONS = {
   passed: ["passed", "passed"],
@@ -26,7 +29,7 @@ const ICONS = {
 /** A 16 px line icon for a status, centred on the text line; the alt text reads where images don't load. */
 export function icon(status) {
   const [file, alt] = ICONS[status] ?? ICONS.warning;
-  return `<img src="${assets()}/status-${file}.svg" width="16" height="16" align="absmiddle" alt="${alt}">`;
+  return `<img src="${assets()}/status-${file}.svg?v=${ICONS_VERSION}" width="16" height="16" align="absmiddle" alt="${alt}">`;
 }
 
 /** Leading status emoji (progress lines, gate rows) → the matching line icon. */

@@ -7,7 +7,7 @@
 
 @octocat **Yes — this PR breaks checkout.** Every test that reads the subtotal fails.
 
-| **4** | **0** | **<img src="https://raw.githubusercontent.com/LambdaTest/kane-cli/main/integrations/github-action/kane-cli-pr/assets/status-failed.svg" width="16" height="16" align="absmiddle" alt="failed"> 4** | **<img src="https://raw.githubusercontent.com/LambdaTest/kane-cli/main/integrations/github-action/kane-cli-pr/assets/status-failed.svg" width="16" height="16" align="absmiddle" alt="failed"> Failed** |
+| **4** | **0** | **<img src="https://raw.githubusercontent.com/LambdaTest/kane-cli/main/integrations/github-action/kane-cli-pr/assets/status-failed.svg?v=2" width="16" height="16" align="absmiddle" alt="failed"> 4** | **<img src="https://raw.githubusercontent.com/LambdaTest/kane-cli/main/integrations/github-action/kane-cli-pr/assets/status-failed.svg?v=2" width="16" height="16" align="absmiddle" alt="failed"> Failed** |
 |:---:|:---:|:---:|:---:|
 | impacted | new in PR | failing | policy `checkout-pr` |
 
@@ -23,17 +23,17 @@
 
 | | Test | What went wrong |
 |:---:|---|---|
-| <img src="https://raw.githubusercontent.com/LambdaTest/kane-cli/main/integrations/github-action/kane-cli-pr/assets/status-failed.svg" width="16" height="16" align="absmiddle" alt="failed"> | **Apply SPRING2026 without changing free shipping** | discount −$13.00 instead of −$12.00 · total $52.00 instead of $48.00 |
-| <img src="https://raw.githubusercontent.com/LambdaTest/kane-cli/main/integrations/github-action/kane-cli-pr/assets/status-failed.svg" width="16" height="16" align="absmiddle" alt="failed"> | **Apply SPRING2026 without changing paid shipping** | discount −$10.00 instead of −$9.00 · shipping $0.00 instead of $5.00 |
-| <img src="https://raw.githubusercontent.com/LambdaTest/kane-cli/main/integrations/github-action/kane-cli-pr/assets/status-failed.svg" width="16" height="16" align="absmiddle" alt="failed"> | **Checkout below the threshold keeps $5 shipping** | shipping $0.00 instead of $5.00 |
-| <img src="https://raw.githubusercontent.com/LambdaTest/kane-cli/main/integrations/github-action/kane-cli-pr/assets/status-failed.svg" width="16" height="16" align="absmiddle" alt="failed"> | **Checkout at the $50 threshold keeps free shipping** | confirmation $50.00, but the cart charged $55.00 |
+| <img src="https://raw.githubusercontent.com/LambdaTest/kane-cli/main/integrations/github-action/kane-cli-pr/assets/status-failed.svg?v=2" width="16" height="16" align="absmiddle" alt="failed"> | **Apply SPRING2026 without changing free shipping** | discount −$13.00 instead of −$12.00 · total $52.00 instead of $48.00 |
+| <img src="https://raw.githubusercontent.com/LambdaTest/kane-cli/main/integrations/github-action/kane-cli-pr/assets/status-failed.svg?v=2" width="16" height="16" align="absmiddle" alt="failed"> | **Apply SPRING2026 without changing paid shipping** | discount −$10.00 instead of −$9.00 · shipping $0.00 instead of $5.00 |
+| <img src="https://raw.githubusercontent.com/LambdaTest/kane-cli/main/integrations/github-action/kane-cli-pr/assets/status-failed.svg?v=2" width="16" height="16" align="absmiddle" alt="failed"> | **Checkout below the threshold keeps $5 shipping** | shipping $0.00 instead of $5.00 |
+| <img src="https://raw.githubusercontent.com/LambdaTest/kane-cli/main/integrations/github-action/kane-cli-pr/assets/status-failed.svg?v=2" width="16" height="16" align="absmiddle" alt="failed"> | **Checkout at the $50 threshold keeps free shipping** | confirmation $50.00, but the cart charged $55.00 |
 
-**Policy `checkout-pr`** · <img src="https://raw.githubusercontent.com/LambdaTest/kane-cli/main/integrations/github-action/kane-cli-pr/assets/status-failed.svg" width="16" height="16" align="absmiddle" alt="failed"> failed · 2 of 3 blocking gates failed, so the `kane-cli / policy` check blocks the merge
+**Policy `checkout-pr`** · <img src="https://raw.githubusercontent.com/LambdaTest/kane-cli/main/integrations/github-action/kane-cli-pr/assets/status-failed.svg?v=2" width="16" height="16" align="absmiddle" alt="failed"> failed · 2 of 3 blocking gates failed, so the `kane-cli / policy` check blocks the merge
 
 | | Gate | Required | This run |
 |:---:|---|:---:|:---:|
-| <img src="https://raw.githubusercontent.com/LambdaTest/kane-cli/main/integrations/github-action/kane-cli-pr/assets/status-failed.svg" width="16" height="16" align="absmiddle" alt="failed"> | All tests pass | 0 failed | 4 failed |
-| <img src="https://raw.githubusercontent.com/LambdaTest/kane-cli/main/integrations/github-action/kane-cli-pr/assets/status-failed.svg" width="16" height="16" align="absmiddle" alt="failed"> | Checkout tests green | 100 % | 0 % |
+| <img src="https://raw.githubusercontent.com/LambdaTest/kane-cli/main/integrations/github-action/kane-cli-pr/assets/status-failed.svg?v=2" width="16" height="16" align="absmiddle" alt="failed"> | All tests pass | 0 failed | 4 failed |
+| <img src="https://raw.githubusercontent.com/LambdaTest/kane-cli/main/integrations/github-action/kane-cli-pr/assets/status-failed.svg?v=2" width="16" height="16" align="absmiddle" alt="failed"> | Checkout tests green | 100 % | 0 % |
 
 <details>
 <summary>2 gates passed · all gates and the policy file</summary>
@@ -41,10 +41,10 @@
 
 | | Gate | Required | This run |
 |:---:|---|:---:|:---:|
-| <img src="https://raw.githubusercontent.com/LambdaTest/kane-cli/main/integrations/github-action/kane-cli-pr/assets/status-failed.svg" width="16" height="16" align="absmiddle" alt="failed"> | All tests pass | 0 failed | 4 failed |
-| <img src="https://raw.githubusercontent.com/LambdaTest/kane-cli/main/integrations/github-action/kane-cli-pr/assets/status-failed.svg" width="16" height="16" align="absmiddle" alt="failed"> | Checkout tests green | 100 % | 0 % |
-| <img src="https://raw.githubusercontent.com/LambdaTest/kane-cli/main/integrations/github-action/kane-cli-pr/assets/status-passed.svg" width="16" height="16" align="absmiddle" alt="passed"> | Every test has a check | 0 without | 0 without |
-| <img src="https://raw.githubusercontent.com/LambdaTest/kane-cli/main/integrations/github-action/kane-cli-pr/assets/status-passed.svg" width="16" height="16" align="absmiddle" alt="passed"> | No healed tests *(warning)* | 0 | 0 |
+| <img src="https://raw.githubusercontent.com/LambdaTest/kane-cli/main/integrations/github-action/kane-cli-pr/assets/status-failed.svg?v=2" width="16" height="16" align="absmiddle" alt="failed"> | All tests pass | 0 failed | 4 failed |
+| <img src="https://raw.githubusercontent.com/LambdaTest/kane-cli/main/integrations/github-action/kane-cli-pr/assets/status-failed.svg?v=2" width="16" height="16" align="absmiddle" alt="failed"> | Checkout tests green | 100 % | 0 % |
+| <img src="https://raw.githubusercontent.com/LambdaTest/kane-cli/main/integrations/github-action/kane-cli-pr/assets/status-passed.svg?v=2" width="16" height="16" align="absmiddle" alt="passed"> | Every test has a check | 0 without | 0 without |
+| <img src="https://raw.githubusercontent.com/LambdaTest/kane-cli/main/integrations/github-action/kane-cli-pr/assets/status-passed.svg?v=2" width="16" height="16" align="absmiddle" alt="passed"> | No healed tests *(warning)* | 0 | 0 |
 
 <code>.github/kane/checkout-policy.yaml</code> on <code>main</code> · [open the file](https://github.com/octo-org/shop/blob/main/.github/kane/checkout-policy.yaml)
 
@@ -62,10 +62,10 @@ gates:
 
 This PR changes `src/cart/pricing.js`, `public/cart.html`. kane matched that change to the requirements each test verifies:
 
-- **Apply a promo code to a cart** — <img src="https://raw.githubusercontent.com/LambdaTest/kane-cli/main/integrations/github-action/kane-cli-pr/assets/status-failed.svg" width="16" height="16" align="absmiddle" alt="failed"><img src="https://raw.githubusercontent.com/LambdaTest/kane-cli/main/integrations/github-action/kane-cli-pr/assets/status-failed.svg" width="16" height="16" align="absmiddle" alt="failed"> 2 of 2 failing
+- **Apply a promo code to a cart** — <img src="https://raw.githubusercontent.com/LambdaTest/kane-cli/main/integrations/github-action/kane-cli-pr/assets/status-failed.svg?v=2" width="16" height="16" align="absmiddle" alt="failed"><img src="https://raw.githubusercontent.com/LambdaTest/kane-cli/main/integrations/github-action/kane-cli-pr/assets/status-failed.svg?v=2" width="16" height="16" align="absmiddle" alt="failed"> 2 of 2 failing
   - Apply SPRING2026 without changing free shipping
   - Apply SPRING2026 without changing paid shipping
-- **Place an order** — <img src="https://raw.githubusercontent.com/LambdaTest/kane-cli/main/integrations/github-action/kane-cli-pr/assets/status-failed.svg" width="16" height="16" align="absmiddle" alt="failed"><img src="https://raw.githubusercontent.com/LambdaTest/kane-cli/main/integrations/github-action/kane-cli-pr/assets/status-failed.svg" width="16" height="16" align="absmiddle" alt="failed"> 2 of 2 failing
+- **Place an order** — <img src="https://raw.githubusercontent.com/LambdaTest/kane-cli/main/integrations/github-action/kane-cli-pr/assets/status-failed.svg?v=2" width="16" height="16" align="absmiddle" alt="failed"><img src="https://raw.githubusercontent.com/LambdaTest/kane-cli/main/integrations/github-action/kane-cli-pr/assets/status-failed.svg?v=2" width="16" height="16" align="absmiddle" alt="failed"> 2 of 2 failing
   - Checkout below the threshold keeps $5 shipping
   - Checkout at the $50 threshold keeps free shipping
 
