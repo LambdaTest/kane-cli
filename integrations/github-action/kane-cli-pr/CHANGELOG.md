@@ -2,6 +2,17 @@
 
 What changed in the kane-cli-pr action. Each version is the tag `kane-cli-pr-v<version>`; `kane-cli-pr-v1` is the current 1.x. kane-cli's own changes are in [the repository's changelog](../../../CHANGELOG.md).
 
+## 1.1.0
+
+A new look for kane's comments.
+
+- The ask is quoted at the top like a GitHub quote reply, naming who asked without notifying them.
+- A judged run opens with an alert: a red "Merge blocked" when the policy failed, a green "Clear to merge" when it passed.
+- The badges are now a scorecard (impacted, new, failing or passing, healed, policy), and a run with failures lists what to do before merging.
+- Status marks are small line icons instead of emoji. Only the policy gates that didn't pass are shown; the rest, and the policy file, are folded.
+- Every comment ends with Try next: up to three `@kane-cli` asks that fit what just happened.
+- Charts are horizontal bars in blue, with failing verdicts in red and the value on each bar, readable on GitHub's light and dark themes.
+
 ## 1.0.1
 
 - `auth: oidc` on prod uses the sign-in exchange's new address.

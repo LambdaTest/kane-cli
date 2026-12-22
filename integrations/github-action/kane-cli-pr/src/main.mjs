@@ -18,7 +18,7 @@ import { publishViewer } from "./viewer.mjs";
 import { PipelineError } from "./kane.mjs";
 import { makePipeline, pipelineTurn, knownNames, writePending, homesOf, PIPELINE_ACTIONS, THROTTLE_MS, BUSY, PENDING, TESTS_CHECK, POLICY_CHECK } from "./pipeline.mjs";
 import { policyLine } from "./report.mjs";
-import { renderRunReport, hasVerdict, evidenceLink } from "./final.mjs";
+import { renderRunReport, hasVerdict, evidenceLink, verdictAlert } from "./final.mjs";
 import { testsConclusion, policyConclusion } from "./testrun.mjs";
 import { stopApp } from "./app.mjs";
 
@@ -133,7 +133,7 @@ function progressWriter(ctx, working, asked, state, answer = null) {
   // every edit goes through one chain, so they land in order and a slow one never lands last
   const write = (lines) =>
     (chain = chain.then(() =>
-      ctx.github.updateComment(working.id, renderWorking({ asked, progress: lines, state, mention: ctx.mention, answer })).then(
+      ctx.github.updateComment(working.id, renderWorking({ asked, askedBy: ctx.askedBy ?? null, progress: lines, state, mention: ctx.mention, answer })).then(
         () => {},
         (e) => ctx.log(`kane: #${ctx.number} progress edit failed: ${e.message}`),
       ),
@@ -192,7 +192,7 @@ const ASKS_ABOUT_PR = new Set(["answer", "impact", "run", "impact_then_run"]);
 const AGAIN = /\b(?:check(?:\s+(?:it|this|them))?\s+again|re-?check|re-?run|run(?:\s+(?:it|this|them))?\s+again|try\s+again)\b/i;
 
 /** A result body: opens with @asker only when the result notifies. */
-const resultBody = (ctx, login, fields) => renderComment({ asker: ctx.notify ? login : null, mention: ctx.mention, ...fields });
+const resultBody = (ctx, login, fields) => renderComment({ asker: ctx.notify ? login : null, askedBy: login, mention: ctx.mention, ...fields });
 
 /** A gate refusal, before any working comment exists: a final result with the 😕 receipt. */
 async function refuse(ctx, target, reply) {
@@ -241,6 +241,8 @@ async function answerComment(ctx, target) {
     await github.deleteReaction(kind, comment.id, eyes);
   };
   const head = pull.head.sha ?? null;
+  // who asked: named in the quoted ask of the working comment and every progress edit
+  ctx.askedBy = comment.user?.login ?? null;
   let prev = emptyState(head);
   // An error result carries `prev` forward, so it is only posted once the real state was read.
   let stateRead = false;
@@ -257,7 +259,7 @@ async function answerComment(ctx, target) {
     // An obvious thanks gets only 👍, so it never gets a comment. Anything else gets this
     // request's own working comment, carrying the newest state forward.
     if (!thanks) {
-      working = await github.createComment(ctx.number, renderWorking({ asked: words, state: prev, mention }));
+      working = await github.createComment(ctx.number, renderWorking({ asked: words, askedBy: ctx.askedBy, state: prev, mention }));
     }
 
     const diff = await ctx.diff();
@@ -590,7 +592,7 @@ export async function report(env, deps) {
     const found = readState(await github.listComments(pend.number), pend.botLogin);
     const state = finalState(found?.state ?? emptyState(pend.head), pend);
     const working = pend.workingId ? { id: pend.workingId } : null;
-    bodyOf = (report) => resultBody(ctx, pend.asker, { latest: { asked: pend.asked, reply: pend.reply, blocks: pend.blocks }, picture: pend.picture, state, fallback: pend.fallback, report });
+    bodyOf = (report) => resultBody(ctx, pend.asker, { latest: { asked: pend.asked, reply: pend.reply, blocks: pend.blocks }, picture: pend.picture, state, fallback: pend.fallback, report, verdict: verdictAlert({ rows: pend.rows, results: pend.results, policy: pend.policy, verdict: pend.verdict, policyDoc: pend.policyDoc }) });
     posted = await postResult(ctx, working, bodyOf(md));
     await github.addReaction(pend.kind, pend.commentId, pend.runError ? "confused" : "rocket");
     if (pend.eyes != null) await github.deleteReaction(pend.kind, pend.commentId, pend.eyes).catch(() => {});

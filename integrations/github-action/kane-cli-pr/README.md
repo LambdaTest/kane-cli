@@ -10,7 +10,7 @@ Ask Kane CLI about a pull request in a PR comment. A reviewer writes `@kane-cli 
 2. Answers in kane's conversation for the PR: one conversation per pull request, so later comments carry on where earlier ones left off. When the conversation can't be reached, it falls back to simple word rules and says so under its reply
 3. Checks impact: `kane-cli context impact` on the PR's diff names the existing tests the change affects, with a reason each, and splits them into **impacted** (the test exists on the base branch) and **new in this PR**
 4. Starts the PR's app on the runner (`app.start` in `.github/kane-cli.yml`) and runs those tests with `kane-cli testrun run --override-start-url <app.url> --policy <policy>`
-5. Edits one comment with live progress while it works, then posts the result and completes the checks `kane-cli / tests` and `kane-cli / policy`
+5. Edits one comment with live progress while it works (a line per test with its status), then posts the result and completes the checks `kane-cli / tests` and `kane-cli / policy`
 6. Uploads the sealed evidence pack as an artifact and links it to the hosted viewer (https://evidence.lambdatest.com)
 
 A result looks like this (trimmed):
@@ -18,21 +18,31 @@ A result looks like this (trimmed):
 ```markdown
 ## kane-cli · gate-keeper
 
-**You asked**
+> @octocat asked
 > does this break checkout?
+
+> [!CAUTION]
+> Merge blocked. 2 of 4 tests failed, so the checkout-pr policy failed.
 
 @octocat **Yes — this PR breaks checkout.** Every test that reads the subtotal fails.
 
-[impacted 4] [new in PR 0] [passing 2] [policy failed]
+| 4 impacted | 0 new in PR | ✕ 2 failing | ✕ Failed policy checkout-pr |
 
-▸ 🧪 Tests — 4 ran · 2 failed
-  | ❌ | Apply SPRING2026 without changing free shipping | discount −$13.00 instead of −$12.00 |
-▸ 🔎 Why these tests — the change touches 2 requirements
-### 🧾 Evidence   [Open the evidence pack ↗]
-### 🛡️ Policy · checkout-pr — ❌ failed
-  | ❌ | All tests pass | 0 failed | 2 failed |
+To merge
+- [ ] Fix the change, or update Apply SPRING2026 without changing free shipping if the new behaviour is intended
+- [ ] All tests pass · required 0 failed, this run 2 failed
 
-kane-cli · ran on e9e1bf7 in 2 m 05 s · run log · next: @kane-cli rerun the failed ones
+▾ Tests · 4 ran · 2 failed
+  | ✕ | Apply SPRING2026 without changing free shipping | discount −$13.00 instead of −$12.00 |
+Policy checkout-pr · ✕ failed · 1 of 3 blocking gates failed (the gates that didn't pass; the rest folded)
+▸ Why these tests · the change touches 2 requirements
+Evidence · Open the evidence pack · screenshots, network and console for every step
+
+Try next
+- @kane-cli rerun the failed ones · after you push a fix
+- @kane-cli why did “Apply SPRING2026 without changing free…” fail? · kane reads the evidence
+
+kane-cli · ran on e9e1bf7 in 2 m 05 s · run log
 ```
 
 ## Setup

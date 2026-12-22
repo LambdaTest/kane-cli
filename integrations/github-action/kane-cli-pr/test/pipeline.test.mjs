@@ -12,6 +12,7 @@ import { readState, writeState, emptyState, MARKER } from "../src/state.mjs";
 import { NOT_LINKED, NO_ACCESS, NO_ACCESS_COMMITTED } from "../src/impact.mjs";
 import { prCheckout, kaneScenario, kaneCalls, KANE_CMD, FIXTURES } from "./helpers.mjs";
 import { FakeConversation, turnOf } from "./fake-conversation.mjs";
+import { icon } from "../src/look.mjs";
 
 const LINK = JSON.stringify({ projectId: "proj-test-1", projectName: "Shop" });
 
@@ -137,12 +138,12 @@ test("auto_continue true: impact then run in one turn; the final comment comes a
   assert.equal(all.length, 1, "the working comment is replaced by the result");
   const body = all[0].body;
   assert.match(body, /\n@octocat /);
-  assert.match(body, /!\[1 impacted\]\(https:\/\/img\.shields\.io\/badge\/impacted-1-0969da\?style=for-the-badge\) !\[1 new\]\(https:\/\/img\.shields\.io\/badge\/new%20in%20PR-1-6e7781\?style=for-the-badge\) !\[1 failing\]/);
-  assert.match(body, /<summary>🧪 <b>Tests<\/b> — 2 ran · 1 failed<\/summary>/);
-  assert.ok(body.includes("| ❌ | **Apply gift wrap at checkout** | step 6: discount −$10.00, expected −$9.00 |"));
-  assert.ok(body.includes("| ✅ | **Open cart from home banner** | passed in 41 s |"));
+  assert.ok(body.includes(`| **1** | **1** | **${icon("failed")} 1** |`), "the scorecard: impacted, new, failing");
+  assert.match(body, /<summary><b>Tests<\/b> · 2 ran · 1 failed<\/summary>/);
+  assert.ok(body.includes(`| ${icon("failed")} | **Apply gift wrap at checkout** | step 6: discount −$10.00, expected −$9.00 |`));
+  assert.ok(body.includes(`| ${icon("passed")} | **Open cart from home banner** | passed in 41 s |`));
   assert.doesNotMatch(body, /Not in this folder/, "a fileless match is never a row");
-  assert.ok(body.includes("- **🎯 Apply a promo code to a cart** — 🟥 1 of 1 failing\n  - Apply gift wrap at checkout"));
+  assert.ok(body.includes(`- **Apply a promo code to a cart** — ${icon("failed")} 1 of 1 failing\n  - Apply gift wrap at checkout`));
   assert.ok(body.includes("(https://evidence.lambdatest.com/?pack=gh-artifact:octo-org/shop/4242)"));
   assert.doesNotMatch(body, /\(0\.\d\d\)/, "no scores anywhere");
   assert.deepEqual(w.github.contents("issue", c.id), ["rocket"]);
@@ -153,10 +154,10 @@ test("auto_continue false: impact lists impacted and new and asks; `run them` ru
   await job(w, human("@kane-cli check this", { minute: 0 }));
   assert.equal(argvOf(w.fake, ["testrun", "run"]).length, 0, "nothing ran");
   let body = kaneComments(w.github).at(-1).body;
-  assert.match(body, /impacted-1-0969da.*new%20in%20PR-1-6e7781/);
+  assert.ok(body.includes("| **1** | **1** |\n|:---:|:---:|\n| impacted | new in PR |"));
   assert.doesNotMatch(body, /failing/);
-  assert.match(body, /Reply `@kane-cli run them` to run them\./);
-  assert.ok(body.includes("- **🎯 Apply a promo code to a cart** — 1 test\n  - Apply gift wrap at checkout"), body);
+  assert.match(body, /- `@kane-cli run them` · run the 2 tests/);
+  assert.ok(body.includes("- **Apply a promo code to a cart** — 1 test\n  - Apply gift wrap at checkout"), body);
   let { state } = readState(w.github.comments);
   assert.deepEqual(state.impacted.map((t) => [t.test, t.new]), [["t-4", false], ["t-19", true]], "a fileless match (t-9) is not kept");
   assert.equal(state.impacted[1].why, "pricing.js now adds the wrap fee inside subtotal(), which this test totals");
@@ -167,7 +168,7 @@ test("auto_continue false: impact lists impacted and new and asks; `run them` ru
   const [runArgs] = argvOf(w.fake, ["testrun", "run"]);
   assert.deepEqual(runArgs.slice(2, 4), [CART, GIFT], "the saved runnable set");
   body = kaneComments(w.github).at(-1).body;
-  assert.match(body, /!\[1 failing\]\(https:\/\/img\.shields\.io\/badge\/failing-1-cf222e\?style=for-the-badge\)/);
+  assert.ok(body.includes(`**${icon("failed")} 1**`));
 
   await job(w, human("@kane-cli run t-4", { minute: 2 }));
   const one = argvOf(w.fake, ["testrun", "run"])[1];
@@ -207,16 +208,16 @@ test("progress: the working comment is edited per member, at most once per 5 s",
   w.github.comments.push(c);
   await run(issueEvent(c), w.env, w.deps);
   const edits = w.github.writes.filter((x) => x.op === "update").map((x) => x.body);
-  const perMember = edits.filter((b) => /✅ t-4/.test(b));
+  const perMember = edits.filter((b) => /alt="passed"> t-4/.test(b));
   assert.ok(perMember.length >= 2, `an edit per member end (${edits.length} edits)`);
-  assert.ok(edits.some((b) => b.includes("❌ t-19 Apply gift wrap at checkout · failed · 97 s · step 6: discount −$10.00, expected −$9.00")));
+  assert.ok(edits.some((b) => b.includes(`${icon("failed")} t-19 Apply gift wrap at checkout · failed · 97 s · step 6: discount −$10.00, expected −$9.00`)));
   assert.ok(edits.every((b) => b.includes("**Working on it…**") && b.includes(MARKER)));
 
   const w2 = world();
   const c2 = human("@kane-cli check this");
   w2.github.comments.push(c2);
   await run(issueEvent(c2), w2.env, w2.deps); // the clock never moves
-  const memberEdits = w2.github.writes.filter((x) => x.op === "update" && /⏳|✅|❌/.test(x.body) && !/finished/.test(x.body));
+  const memberEdits = w2.github.writes.filter((x) => x.op === "update" && /alt="(waiting|passed|failed)"/.test(x.body) && !/finished/.test(x.body));
   assert.equal(memberEdits.length, 1, "throttled: one member edit inside 5 s");
 });
 
@@ -308,8 +309,8 @@ test("policy supported: --policy is the default branch's file; a fail lists its 
   const before = process.exitCode;
   await report({ ...w.env, KANE_ARTIFACT_ID: "1" }, w.deps);
   assert.equal(process.exitCode, before, "a failing policy doesn't fail the job");
-  assert.match(kaneComments(w.github).at(-1).body, /### 🛡️ Policy · `checkout-pr` — ❌ failed\n\*\*2 of 3 blocking gates failed\*\* → merge is blocked by the `kane-cli \/ policy` check/);
-  assert.ok(kaneComments(w.github).at(-1).body.includes("| ❌ | All tests pass | 0 failed | 1 failed |"));
+  assert.match(kaneComments(w.github).at(-1).body, /\*\*Policy `checkout-pr`\*\* · <img [^>]*alt="failed"> failed · 2 of 3 blocking gates failed, so the `kane-cli \/ policy` check blocks the merge/);
+  assert.ok(kaneComments(w.github).at(-1).body.includes(`| ${icon("failed")} | All tests pass | 0 failed | 1 failed |`));
   const policy = w.github.check("kane-cli / policy");
   assert.equal(policy.status, "completed");
   assert.equal(policy.conclusion, "failure");
@@ -321,7 +322,7 @@ test("policy pass → the policy check succeeds", async () => {
   const passVerdict = readFileSync(join(FIXTURES, "verdict-fail.json"), "utf8").replaceAll('"status":"fail"', '"status":"pass"').replace('"result":"fail"', '"result":"pass"');
   const w = world({ kane: { extra: { "testrun.ndjson": pass, "verdict.json": passVerdict } } });
   await job(w, human("@kane-cli check this"));
-  assert.match(kaneComments(w.github).at(-1).body, /### 🛡️ Policy · `checkout-pr` — ✅ passed\n\*\*All blocking gates passed\*\*/);
+  assert.match(kaneComments(w.github).at(-1).body, /\*\*Policy `checkout-pr`\*\* · <img [^>]*alt="passed"> passed · all blocking gates passed/);
   assert.equal(w.github.check("kane-cli / policy").conclusion, "success");
 });
 
@@ -329,12 +330,12 @@ test("policy unsupported → no section and no badge, no --policy, no policy che
   const w = world({ kane: { policy: false } });
   await job(w, human("@kane-cli check this"));
   assert.ok(!argvOf(w.fake, ["testrun", "run"])[0].includes("--policy"));
-  assert.doesNotMatch(kaneComments(w.github).at(-1).body, /### 🛡️ Policy|badge\/policy-|[Nn]ot available yet/);
+  assert.doesNotMatch(kaneComments(w.github).at(-1).body, /\*\*Policy `|policy `|[Nn]ot available yet/);
   assert.equal(w.github.check("kane-cli / policy"), undefined);
 
   const n = world({ cfg: config({ policy: false }) });
   await job(n, human("@kane-cli check this"));
-  assert.doesNotMatch(kaneComments(n.github).at(-1).body, /### 🛡️ Policy|badge\/policy-/);
+  assert.doesNotMatch(kaneComments(n.github).at(-1).body, /\*\*Policy `|policy `/);
   assert.equal(n.github.check("kane-cli / policy"), undefined);
   assert.ok(!kaneCalls(n.fake).some((c) => c.argv.includes("--help")), "support isn't probed without a policy");
 });
@@ -372,7 +373,7 @@ test("checks: kane-cli / tests is in_progress on the PR head at the start, then 
   await job(n, human("@kane-cli check this"));
   assert.equal(argvOf(n.fake, ["testrun", "run"]).length, 0);
   assert.equal(n.github.check("kane-cli / tests").conclusion, "neutral");
-  assert.match(kaneComments(n.github).at(-1).body, /impacted-0-0969da.*new%20in%20PR-0-6e7781[\s\S]*The engine named no tests for this change, so nothing ran\./);
+  assert.match(kaneComments(n.github).at(-1).body, /\| \*\*0\*\* \| \*\*0\*\* \|[\s\S]*The engine named no tests for this change, so nothing ran\./);
 });
 
 test("state carries real impacted and results, and the next turn reads them through gh_results", async () => {
@@ -418,7 +419,7 @@ test("one test run per job: a second run request in the same job's sweep is told
   const bodies = kaneComments(w.github).map((k) => k.body);
   assert.equal(bodies.length, 2);
   assert.ok(bodies.some((b) => /a test run is already going in this job; ask again once its result is posted/.test(b)));
-  assert.ok(bodies.some((b) => /!\[1 failing\]\(https:\/\/img\.shields\.io\/badge\/failing-1-cf222e\?style=for-the-badge\)/.test(b)));
+  assert.ok(bodies.some((b) => b.includes(`**${icon("failed")} 1**`)));
   const { state } = readState(w.github.comments);
   assert.equal(state.results.length, 2, "the deferred result's state wins and keeps the sweep's turns");
   assert.ok(state.turns.some((t) => t.said === "go ahead"));
@@ -459,7 +460,7 @@ test("auto_continue never runs tests for someone who may only ask: their check s
   await job(w, human("@kane-cli check this", { login: "maria", association: "MEMBER" }));
   assert.equal(argvOf(w.fake, ["context", "impact"]).length, 1);
   assert.equal(argvOf(w.fake, ["testrun", "run"]).length, 0);
-  assert.match(kaneComments(w.github).at(-1).body, /Reply `@kane-cli run them` to run them\./);
+  assert.match(kaneComments(w.github).at(-1).body, /- `@kane-cli run them` · /);
   assert.equal(w.github.check("kane-cli / tests"), undefined);
 });
 
@@ -522,7 +523,7 @@ test("fix 4: the policy must be a default-branch file, never one under the PR ch
     execFileSync("git", ["clone", "-q", w.pr.dir, join(w.ws, "pr")]);
     await job(w, human("@kane-cli check this"));
     assert.ok(!argvOf(w.fake, ["testrun", "run"])[0].includes("--policy"), path);
-    assert.doesNotMatch(kaneComments(w.github).at(-1).body, /### 🛡️ Policy|badge\/policy-/, path);
+    assert.doesNotMatch(kaneComments(w.github).at(-1).body, /\*\*Policy `|policy `/, path);
     assert.equal(w.github.check("kane-cli / policy"), undefined, path);
   }
 });
@@ -603,7 +604,7 @@ test("fix 7: progress edits are serialised, so a slow edit never lands after the
   await run(issueEvent(c), w.env, w.deps);
   const edits = w.github.writes.filter((x) => x.op === "update").map((x) => x.body);
   assert.match(edits.at(-1), /All tests finished/);
-  assert.match(edits.at(-1), /❌ t-19/, "the second member's line is in the last edit");
+  assert.match(edits.at(-1), /alt="failed"> t-19/, "the second member's line is in the last edit");
 });
 
 test("fix 7: a throttled member line is flushed later (trailing edit) before the closing line", async () => {
@@ -613,7 +614,7 @@ test("fix 7: a throttled member line is flushed later (trailing edit) before the
   await run(issueEvent(c), w.env, w.deps); // frozen clock
   const edits = w.github.writes.filter((x) => x.op === "update").map((x) => x.body);
   assert.match(edits.at(-1), /All tests finished/);
-  assert.match(edits.at(-1), /❌ t-19 Apply gift wrap at checkout · failed · 97 s/);
+  assert.match(edits.at(-1), /alt="failed"> t-19 Apply gift wrap at checkout · failed · 97 s/);
 });
 
 test("fix 9: rerun the failed one with nothing failed → 'Nothing failed in the last run.', nothing runs", async () => {
@@ -656,8 +657,8 @@ test("after tests ran, the task's end starts a turn and its answer leads the res
   assert.deepEqual(w.conversation.followed, [2]);
   const body = kaneComments(w.github).at(-1).body;
   assert.match(body, /\n@octocat t-19 failed at step 6 \(1 of 2 passed\)\./);
-  assert.ok(body.indexOf("t-19 failed at step 6") < body.indexOf("<summary>🧪 <b>Tests</b>"), "the answer sits above the code-drawn table");
-  assert.ok(body.indexOf("**Pass rate:** 50%") > body.indexOf("t-19 failed at step 6") && body.indexOf("**Pass rate:** 50%") < body.indexOf("<summary>🧪 <b>Tests</b>"), "the task turn's blocks sit between its answer and the report");
+  assert.ok(body.indexOf("t-19 failed at step 6") < body.indexOf("<summary><b>Tests</b>"), "the answer sits above the code-drawn table");
+  assert.ok(body.indexOf("**Pass rate:** 50%") > body.indexOf("t-19 failed at step 6") && body.indexOf("**Pass rate:** 50%") < body.indexOf("<summary><b>Tests</b>"), "the task turn's blocks sit between its answer and the report");
   assert.equal(readState(w.github.comments).state.turns.at(-1).said, "t-19 failed at step 6 (1 of 2 passed).");
 });
 
@@ -685,7 +686,7 @@ test("an impact check alone: its end goes to the conversation as found, and the 
   assert.equal(argvOf(w.fake, ["testrun", "run"]).length, 0);
   const body = kaneComments(w.github).at(-1).body;
   assert.match(body, /\n@octocat 2 tests affected by this PR: t-4, t-19\./);
-  assert.match(body, /impacted-1-0969da.*new%20in%20PR-1-6e7781/, "the code-drawn impact badges are below");
+  assert.ok(body.includes("| **1** | **1** |"), "the code-drawn impact scorecard is below");
   assert.doesNotMatch(body, /exists on `null`/);
 });
 
@@ -709,7 +710,7 @@ test("no verdict file → no policy check either (a required check never turns r
   (await import("node:fs")).rmSync(join(w.fake, "verdict.json"));
   await job(w, human("@kane-cli check this"));
   assert.equal(w.github.check("kane-cli / policy"), undefined);
-  assert.doesNotMatch(kaneComments(w.github).at(-1).body, /### 🛡️ Policy|badge\/policy-/);
+  assert.doesNotMatch(kaneComments(w.github).at(-1).body, /\*\*Policy `|policy `/);
 });
 
 
@@ -750,7 +751,7 @@ test("another kane-cli run on this machine: kane waits (showing it), then runs",
   w.deps.overlapPollMs = 5;
   await job(w, human("@kane-cli check this"));
   assert.equal(polls, 3);
-  assert.ok(w.github.writes.some((x) => x.op === "update" && x.body.includes("⏳ waiting for another kane-cli run on this machine to finish")));
+  assert.ok(w.github.writes.some((x) => x.op === "update" && x.body.includes(`${icon("waiting")} waiting for another kane-cli run on this machine to finish`)));
   assert.equal(argvOf(w.fake, ["testrun", "run"]).length, 1);
 });
 
@@ -774,9 +775,9 @@ test("a fileless match is left out of the table, the counts, the badges and the 
   assert.deepEqual(args.filter((a) => a.endsWith("_test.md")), [CART, GIFT]);
   const body = kaneComments(w.github).at(-1).body;
   assert.doesNotMatch(body, /Not in this folder|no file in this PR|t-9/);
-  assert.match(body, /badge\/impacted-1-0969da.*badge\/new%20in%20PR-1-6e7781/);
-  assert.match(body, /<summary>🧪 <b>Tests<\/b> — 2 ran · 1 failed<\/summary>/);
-  const why = body.slice(body.indexOf("🔎 <b>Why these tests</b>"), body.indexOf("### 🧾 Evidence"));
+  assert.ok(body.includes("| **1** | **1** |"));
+  assert.match(body, /<summary><b>Tests<\/b> · 2 ran · 1 failed<\/summary>/);
+  const why = body.slice(body.indexOf("<b>Why these tests</b>"), body.indexOf("**Evidence** ·"));
   assert.match(why, /the change touches 2 requirements/, "the fileless test's requirement isn't counted");
   assert.match(why, /<sub>1 more matched test isn't in this repository, so it wasn't run\.<\/sub>\n<\/details>/);
   const { state } = readState(w.github.comments);
@@ -805,7 +806,7 @@ test("report: the result comment is posted before the viewer is published; the l
       let atPublish = null;
       w.deps.publishViewer = async ({ number, runId, runAttempt }) => {
         atPublish = w.github.writes.length;
-        assert.ok(kaneComments(w.github).some((c) => c.body.includes("### 🧾 Evidence")), "the result is already on the PR");
+        assert.ok(kaneComments(w.github).some((c) => c.body.includes("**Evidence** ·")), "the result is already on the PR");
         if (fails) throw new Error("GitHub PUT → 500");
         return `https://github.com/${REPO}/pull/${number}/artifacts/9`;
       };

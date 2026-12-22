@@ -4,6 +4,7 @@ import { renderComment, renderWorking, defang, FALLBACK_NOTE, HEADER } from "../
 import { readState, emptyState } from "../src/state.mjs";
 import { USAGE, COULDNT_READ } from "../src/fallback.mjs";
 import { extractMention } from "../src/mention.mjs";
+import { icon } from "../src/look.mjs";
 
 const state = { ...emptyState("a1b2c3d"), last_action: "answer" };
 const input = {
@@ -20,7 +21,7 @@ test("defang breaks every @-mention with a zero-width space", () => {
 
 test("the header, the quoted ask, then the asker's mention opening kane's answer: the only live mention", () => {
   const body = renderComment(input);
-  assert.ok(body.startsWith(`${HEADER}\n\n**You asked**\n> why would this break checkout?\n\n@octocat Ask @\u200Bbob`), body.slice(0, 300));
+  assert.ok(body.startsWith(`${HEADER}\n\n> <sub><b>@\u200Boctocat</b> asked</sub>\n>\n> why would this break checkout?\n\n@octocat Ask @\u200Bbob`), body.slice(0, 300));
   // code spans never notify, so the footer's `@kane-cli …` hint doesn't count
   const prose = body.replace(/`[^`]*`/g, "");
   assert.deepEqual(prose.match(/@(?!\u200B)[A-Za-z0-9-]+/g), ["@octocat"]);
@@ -50,11 +51,15 @@ test("a working comment: the header, the quoted ask, the progress list, no menti
   const body = renderWorking({ asked: "@bob why would\nthis break checkout?", state });
   const lines = body.split("\n");
   assert.equal(lines[0], HEADER);
-  assert.match(body, /> @\u200Bbob why would\n> this break checkout\?\n\n\*\*Working on it…\*\*/);
-  assert.equal(body.match(/@(?!\u200B)[A-Za-z0-9-]+/g), null, "no live mention");
+  assert.match(body, /> @\u200Bbob why would\n> this break checkout\?\n\n> \[!NOTE\]\n> \*\*Working on it…\*\*/);
+  assert.equal(body.replace(/`[^`]*`/g, "").match(/@(?!\u200B)[A-Za-z0-9-]+/g), null, "no live mention (code spans notify nobody)");
   assert.match(body, /<!-- kane-cli:state [A-Za-z0-9_-]+ -->$/);
   assert.deepEqual(readState([{ user: { login: "github-actions[bot]" }, body }]).state, state);
-  assert.match(renderWorking({ asked: "x", progress: ["⏳ t-1 A · waiting", "", "🔄 t-2 B · running"], state }), /\*\*Working on it…\*\*\n- ⏳ t-1 A · waiting\n- 🔄 t-2 B · running\n/);
+  // status emoji become the line icons, with alt text
+  const w = renderWorking({ asked: "x", askedBy: "octocat", progress: ["⏳ t-1 A · waiting", "", "🔄 t-2 B · running"], state });
+  assert.ok(w.includes(`\n\n- ${icon("waiting")} t-1 A · waiting\n- ${icon("running")} t-2 B · running\n`), w);
+  assert.match(w, /> <sub><b>@\u200Boctocat<\/b> asked<\/sub>/);
+  assert.match(w, /<sub><b>Next<\/b> · results land in this comment · `@kane-cli help`<\/sub>/);
 });
 
 test("the question is quoted and model text can't open a hidden block", () => {

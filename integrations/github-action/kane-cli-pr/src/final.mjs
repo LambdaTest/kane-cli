@@ -1,5 +1,6 @@
-// The final comment's run report, in its approved layout:
-// badges, Tests, Why these tests, Evidence, Policy, footer. Every value comes from the run.
+// The final comment's run report, in its approved layout: scorecard, To merge, Tests, Policy,
+// Why these tests, Evidence, Try next, footer. Every value comes from the run.
+import { icon, alert, tryNext } from "./look.mjs";
 
 export const MASCOT_URL = "https://raw.githubusercontent.com/LambdaTest/kane-cli/main/integrations/github-action/kane-cli-pr/assets/kane-mascot.png";
 /** The first line of every kane comment, working and final. */
@@ -10,14 +11,9 @@ export const MAX_FILES = 4;
 export const MAX_POLICY_YAML = 6000;
 
 const FAILING = new Set(["failed", "broken", "interrupted"]);
-const C = { blue: "0969da", gray: "6e7781", red: "cf222e", green: "1a7f37", orange: "bc4c00" };
-
-/** shields.io path part: dashes and underscores doubled, the rest URL-encoded. */
-const shield = (s) => encodeURIComponent(String(s).replace(/-/g, "--").replace(/_/g, "__"));
-export const badge = (label, value, color, alt) => `![${alt}](https://img.shields.io/badge/${shield(label)}-${shield(value)}-${color}?style=for-the-badge)`;
-
 const cell = (s) => String(s ?? "").replace(/\r?\n/g, " ").replace(/\|/g, "\\|").trim();
 const nameOf = (r) => r.title || r.test;
+const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 export const evidenceLink = (repo, artifactId) => `${EVIDENCE_VIEWER}?pack=gh-artifact:${repo}/${artifactId}`;
 
@@ -45,41 +41,83 @@ export function tally(rows, results) {
 
 /**
  * True only for a real verdict: a policy applied, a verdict event naming it, and its gates read
- * from the verdict file. Anything less shows no policy badge, no Policy section and no check.
+ * from the verdict file. Anything less shows no policy in the scorecard, no alert, no Policy section and no check.
  */
 export function hasVerdict(policy, verdict, doc) {
   return Boolean(policy?.configured && policy.supported && !policy.missing && verdict?.policies?.[0] && !verdict.error && doc?.gates?.length);
 }
 
-function policyBadge(verdict) {
-  if (verdict?.result === "pass") return badge("policy", "passed", C.green, "policy passed");
-  if (verdict?.result === "fail") return badge("policy", "failed", C.red, "policy failed");
-  return badge("policy", "errored", C.red, "policy errored");
+const policyIdOf = (policy, verdict, doc) => verdict?.policies?.[0]?.id ?? doc?.id ?? policy?.path;
+const RESULT = { pass: ["passed", "Passed"], fail: ["failed", "Failed"] };
+
+/** The blocking gates that failed, from the verdict file. */
+const failedBlocking = (doc) => (doc?.gates ?? []).filter((g) => g.severity !== "warning" && (g.status === "fail" || g.status === "errored"));
+
+/**
+ * The scorecard: one table row of numbers over their labels (impacted, new, failing or passing,
+ * healed, policy). Before a run the policy reads "Not run".
+ */
+export function scorecard({ rows, results, ran, policy, verdict, policyDoc }) {
+  const t = tally(rows, results);
+  const cells = [[`${t.impacted}`, "impacted"], [`${t.added}`, "new in PR"]];
+  if (ran) {
+    cells.push(t.failed > 0 ? [`${icon("failed")} ${t.failed}`, "failing"] : [`${icon("passed")} ${t.passed}`, "passing"]);
+    if (t.healed > 0) cells.push([`${icon("healed")} ${t.healed}`, "healed"]);
+    if (hasVerdict(policy, verdict, policyDoc)) {
+      const [status, word] = RESULT[verdict.result] ?? ["warning", "Errored"];
+      cells.push([`${icon(status)} ${word}`, `policy \`${cell(policyIdOf(policy, verdict, policyDoc))}\``]);
+    }
+  } else if (policy?.configured) cells.push(["Not run", "policy"]);
+  return [`| ${cells.map(([v]) => `**${v}**`).join(" | ")} |`, `|${":---:|".repeat(cells.length)}`, `| ${cells.map(([, l]) => l).join(" | ")} |`].join("\n");
 }
 
-export function badges({ rows, results, ran, policy, verdict, policyDoc }) {
+/**
+ * The verdict alert above the answer; null unless a policy judged the run. Red CAUTION when
+ * the policy failed or errored, green TIP when it passed.
+ */
+export function verdictAlert({ rows = [], results, policy, verdict, policyDoc }) {
+  if (!hasVerdict(policy, verdict, policyDoc)) return null;
   const t = tally(rows, results);
-  const out = [badge("impacted", t.impacted, C.blue, `${t.impacted} impacted`), badge("new in PR", t.added, C.gray, `${t.added} new`)];
-  if (ran) {
-    out.push(t.failed > 0 ? badge("failing", t.failed, C.red, `${t.failed} failing`) : badge("passing", t.passed, C.green, `${t.passed} passing`));
-    if (t.healed > 0) out.push(badge("healed", t.healed, C.orange, `${t.healed} healed`));
-    if (hasVerdict(policy, verdict, policyDoc)) out.push(policyBadge(verdict));
-  }
-  return out.join(" ");
+  const id = `\`${cell(policyIdOf(policy, verdict, policyDoc))}\``;
+  if (verdict.result === "pass") return alert("TIP", `**Clear to merge.** ${t.passed} of ${plural(t.ran, "test")} passed, and the ${id} policy passed.`);
+  if (verdict.result !== "fail") return alert("CAUTION", `**Merge blocked.** The ${id} policy couldn't judge this run.`);
+  if (t.failed > 0) return alert("CAUTION", `**Merge blocked.** ${t.failed} of ${plural(t.ran, "test")} failed, so the ${id} policy failed.`);
+  const n = failedBlocking(policyDoc).length;
+  return alert("CAUTION", `**Merge blocked.** The ${id} policy failed: ${plural(n, "blocking gate")} didn't pass.`);
+}
+
+export const MAX_TODO = 5;
+
+/** To merge (policy failed) or To fix: a task list of the failing tests and failed blocking gates; null when nothing failed. */
+export function toMerge({ rows, results, ran, policy, verdict, policyDoc }) {
+  if (!ran) return null;
+  const t = tally(rows, results);
+  const failing = rows.filter((r) => FAILING.has(t.byTest.get(r.test)?.verdict));
+  const judged = hasVerdict(policy, verdict, policyDoc);
+  const gates = judged ? failedBlocking(policyDoc) : [];
+  if (!failing.length && !gates.length) return null;
+  // what went wrong is in the Tests table right under this, so an item names the test only
+  const items = failing.slice(0, MAX_TODO).map((r) => `- [ ] Fix the change, or update **${cell(nameOf(r))}** if the new behaviour is intended`);
+  if (failing.length > MAX_TODO) items.push(`- [ ] ${plural(failing.length - MAX_TODO, "more failing test")}`);
+  for (const g of gates) items.push(`- [ ] ${cell(g.message || g.id)} · required ${cell(required(g))}, this run ${cell(gateValue(g.metric, g.actual))}`);
+  return [judged && verdict.result === "fail" ? "**To merge**" : "**To fix**", ...items].join("\n");
 }
 
 /** The Tests row's icon and text. */
 function testRow(r, res) {
-  if (!r.path) return ["⚠️", "no file in this PR, so it didn't run"];
-  if (!res || res.verdict === "not_run") return ["⚠️", "not run"];
-  const heal = res.healed ? " · 🩹 healed: kane re-recorded a step that no longer matched the page" : "";
-  if (res.verdict === "passed") return ["✅", (res.duration_s != null ? `passed in ${duration(res.duration_s)}` : "passed") + heal];
-  return ["❌", (res.note || res.verdict) + (res.healed ? " · 🩹 heal tried, still failing" : "")];
+  if (!r.path) return [icon("skipped"), "no file in this PR, so it didn't run"];
+  if (!res || res.verdict === "not_run") return [icon("skipped"), "not run"];
+  if (res.verdict === "passed") {
+    const heal = res.healed ? " · healed: kane re-recorded a step that no longer matched the page" : "";
+    return [icon(res.healed ? "healed" : "passed"), (res.duration_s != null ? `passed in ${duration(res.duration_s)}` : "passed") + heal];
+  }
+  return [icon(res.verdict), (res.note || res.verdict) + (res.healed ? " · heal tried, still failing" : "")];
 }
 
 export function testsSection(rows, results) {
   const t = tally(rows, results);
-  const lines = [`<details>`, `<summary>🧪 <b>Tests</b> — ${t.ran} ran · ${t.failed} failed</summary>`, `<br>`, ``, `| | Test | ${t.failed > 0 ? "What went wrong" : "Result"} |`, `|:---:|---|---|`];
+  // open when something failed: the failures are what the reader came for
+  const lines = [`<details${t.failed > 0 ? " open" : ""}>`, `<summary><b>Tests</b> · ${t.ran} ran · ${t.failed} failed</summary>`, `<br>`, ``, `| | Test | ${t.failed > 0 ? "What went wrong" : "Result"} |`, `|:---:|---|---|`];
   for (const r of rows) {
     const [icon, text] = testRow(r, t.byTest.get(r.test));
     lines.push(`| ${icon} | **${cell(nameOf(r))}** | ${cell(text)} |`);
@@ -91,7 +129,7 @@ export function testsSection(rows, results) {
 function squares(list, byTest) {
   const marks = list.map((r) => {
     const v = byTest.get(r.test)?.verdict;
-    return FAILING.has(v) ? "🟥" : v === "passed" ? "🟩" : "⬜";
+    return icon(FAILING.has(v) ? "failed" : v === "passed" ? "passed" : "skipped");
   });
   return marks.length > MAX_SQUARES ? `${marks.slice(0, MAX_SQUARES).join("")} +${marks.length - MAX_SQUARES}` : marks.join("");
 }
@@ -127,7 +165,7 @@ export function whySection({ rows, results, ran, files = [], fileless = 0, defau
   const t = tally(rows, results);
   const { groups, other } = requirementGroups(rows);
   const k = groups.length;
-  const lines = [`<details>`, `<summary>🔎 <b>Why these tests</b> — the change touches ${k} requirement${k === 1 ? "" : "s"}</summary>`, `<br>`, ``];
+  const lines = [`<details>`, `<summary><b>Why these tests</b> · the change touches ${k} requirement${k === 1 ? "" : "s"}</summary>`, `<br>`, ``];
   lines.push(`${files.length ? `This PR changes ${fileList(files)}. ` : ""}kane matched that change to the requirements each test verifies:`, ``);
   const reasonOf = (r) => {
     const s = String(r.reason ?? "").replace(/\s+/g, " ").trim();
@@ -137,7 +175,7 @@ export function whySection({ rows, results, ran, files = [], fileless = 0, defau
   for (const g of groups) {
     const f = g.tests.filter((r) => FAILING.has(t.byTest.get(r.test)?.verdict)).length;
     const status = ran ? ` — ${squares(g.tests, t.byTest)} ${f} of ${g.tests.length} failing` : ` — ${g.tests.length} test${g.tests.length === 1 ? "" : "s"}`;
-    lines.push(`- **🎯 ${cell(g.title)}**${status}`, ...g.tests.map(item));
+    lines.push(`- **${cell(g.title)}**${status}`, ...g.tests.map(item));
   }
   if (other.length) lines.push(`- **Other matches**${ran ? ` — ${squares(other, t.byTest)}` : ""}`, ...other.map(item));
   lines.push(``);
@@ -154,15 +192,15 @@ export function whySection({ rows, results, ran, files = [], fileless = 0, defau
 }
 
 export function evidenceSection({ path, repo, artifactId, artifactName, viewerUrl, ran }) {
-  const lines = ["### 🧾 Evidence"];
-  if (viewerUrl) lines.push(`[${badge("Open the evidence viewer", "↗", C.blue, "Open the evidence viewer on this pull request")}](${viewerUrl})`);
-  if (!path) lines.push("No evidence pack was produced for this run.");
-  else if (!artifactId) lines.push("The evidence pack wasn't uploaded (see the workflow run).");
+  const parts = ["**Evidence**"];
+  if (viewerUrl) parts.push(`[Open the evidence viewer](${viewerUrl})`);
+  if (!path) parts.push("No evidence pack was produced for this run.");
+  else if (!artifactId) parts.push("The evidence pack wasn't uploaded (see the workflow run).");
   else {
-    lines.push(`[${badge("Open the evidence pack", "↗", C.blue, "Open the evidence pack")}](${evidenceLink(repo, artifactId)})`);
-    lines.push(`Screenshots, network and console for every step of all ${ran} test${ran === 1 ? "" : "s"} · kept 30 days${artifactName ? ` · artifact \`${artifactName}\`` : ""}`);
+    parts.push(`[Open the evidence pack](${evidenceLink(repo, artifactId)})`);
+    parts.push(`screenshots, network and console for every step of all ${plural(ran, "test")} · kept 30 days${artifactName ? ` · artifact \`${artifactName}\`` : ""}`);
   }
-  return lines.join("\n");
+  return parts.join(" · ");
 }
 
 const RATE = /(^|\.)(pass_rate|[a-z_]*_rate|percentage)$/;
@@ -190,35 +228,43 @@ export function required(g) {
   return v;
 }
 
-const GATE_ICON = { pass: "✅", fail: "❌", warn: "⚠️", errored: "⚠️" };
+const GATE_STATUS = { pass: "passed", fail: "failed", warn: "warning", errored: "warning" };
+
+const gateTable = (gates) => [
+  "| | Gate | Required | This run |",
+  "|:---:|---|:---:|:---:|",
+  ...gates.map((g) => `| ${icon(GATE_STATUS[g.status] ?? "warning")} | ${cell(g.message || g.id)}${g.severity === "warning" ? " *(warning)*" : ""} | ${cell(required(g))} | ${cell(gateValue(g.metric, g.actual))} |`),
+];
 
 /**
  * The Policy section; null when no policy is configured. `doc`: {id, path, yaml, gates[] from
- * the verdict file} gathered in the run step.
+ * the verdict file} gathered in the run step. Only the gates that didn't pass show; the rest,
+ * and the policy file, are folded.
  */
 export function policySection({ policy, verdict, doc, repo, defaultBranch = "main" }) {
   if (!hasVerdict(policy, verdict, doc)) return null;
   const v = verdict.policies[0];
   const id = v.id ?? doc.id ?? policy.path;
-  const result = v.result === "pass" ? "✅ passed" : v.result === "fail" ? "❌ failed" : "⚠️ errored";
-  const lines = [`### 🛡️ Policy · \`${id}\` — ${result}`];
+  const [status, word] = RESULT[v.result] ?? ["warning", "Errored"];
   const gates = doc?.gates ?? [];
   const blocking = gates.filter((g) => g.severity !== "warning");
-  const failedBlocking = gates.length ? blocking.filter((g) => g.status === "fail" || g.status === "errored").length : (v.failed_gate_ids ?? []).length;
-  if (failedBlocking > 0) lines.push(`**${failedBlocking} of ${gates.length ? blocking.length : v.counts?.total ?? failedBlocking} blocking gates failed** → merge is blocked by the \`kane-cli / policy\` check`);
-  else lines.push("**All blocking gates passed**");
-  if (gates.length) {
-    lines.push("", "| | Gate | Required | This run |", "|:---:|---|:---:|:---:|");
-    for (const g of gates) {
-      const name = `${cell(g.message || g.id)}${g.severity === "warning" ? " *(warning)*" : ""}`;
-      lines.push(`| ${GATE_ICON[g.status] ?? "❔"} | ${name} | ${cell(required(g))} | ${cell(gateValue(g.metric, g.actual))} |`);
+  const fb = gates.length ? failedBlocking(doc).length : (v.failed_gate_ids ?? []).length;
+  const head = `**Policy \`${id}\`** · ${icon(status)} ${word.toLowerCase()}`;
+  const lines = [fb > 0 ? `${head} · ${fb} of ${gates.length ? blocking.length : v.counts?.total ?? fb} blocking gates failed, so the \`kane-cli / policy\` check blocks the merge` : `${head} · all blocking gates passed`];
+  const shown = gates.filter((g) => g.status !== "pass");
+  if (shown.length) lines.push("", ...gateTable(shown));
+  else if (!gates.length && (v.failed_gate_ids ?? []).length) lines.push("", `Failed gates: ${v.failed_gate_ids.map((g) => `\`${g}\``).join(", ")}`);
+  const passedN = gates.length - shown.length;
+  if (gates.length || doc?.yaml) {
+    const label = [passedN ? `${plural(passedN, "gate")} passed` : null, "all gates and the policy file"].filter(Boolean).join(" · ");
+    const body = [`<details>`, `<summary>${label}</summary>`, `<br>`, ``];
+    if (gates.length) body.push(...gateTable(gates), ``);
+    if (doc?.yaml) {
+      const url = `https://github.com/${repo}/blob/${defaultBranch}/${policy.path}`;
+      body.push(`<code>${policy.path}</code> on <code>${defaultBranch}</code> · [open the file](${url})`, ``, "```yaml", doc.yaml.replace(/```/g, "ˋˋˋ").trimEnd(), "```");
     }
-  } else if ((v.failed_gate_ids ?? []).length) {
-    lines.push("", `Failed gates: ${v.failed_gate_ids.map((g) => `\`${g}\``).join(", ")}`);
-  }
-  if (doc?.yaml) {
-    const url = `https://github.com/${repo}/blob/${defaultBranch}/${policy.path}`;
-    lines.push("", `<details>`, `<summary>📜 <b>View the policy</b> — <code>${policy.path}</code> on <code>${defaultBranch}</code></summary>`, `<br>`, ``, "```yaml", doc.yaml.replace(/```/g, "ˋˋˋ").trimEnd(), "```", ``, `[Open the file](${url})`, `</details>`);
+    body.push(`</details>`);
+    lines.push("", ...body);
   }
   return lines.join("\n");
 }
@@ -231,39 +277,53 @@ const shortTitle = (s, max = 40) => {
   return `${cut.slice(0, cut.lastIndexOf(" ") > 20 ? cut.lastIndexOf(" ") : max).trimEnd()}…`;
 };
 
-export function footer({ sha, durationS, runUrl, runId, rows, results, mention = "@kane-cli" }) {
-  const t = tally(rows, results);
+/** The muted last line: the commit, how long, the run. */
+export function footer({ sha, durationS, runUrl, runId }) {
   const parts = [`kane-cli · ran on \`${String(sha ?? "").slice(0, 7)}\`${duration(durationS) ? ` in ${duration(durationS)}` : ""}`];
   // the workflow run's id: `gh run download <id> -n <evidence artifact>` fetches the pack
   if (runId) parts.push(`run ${runId}`);
   if (runUrl) parts.push(`[run log](${runUrl})`);
-  const firstFailed = rows.find((r) => FAILING.has(t.byTest.get(r.test)?.verdict));
-  if (firstFailed) parts.push(`next: \`${mention} rerun the failed ones\` or \`${mention} why did “${shortTitle(nameOf(firstFailed))}” fail?\``);
   return `<sub>${parts.join(" · ")}</sub>`;
 }
 
+/** Try next for a run report: what fits what just happened. */
+export function nextAsks({ rows, results, ran, policy }) {
+  const t = tally(rows, results);
+  if (!ran) {
+    const runnable = rows.filter((r) => r.path);
+    if (!runnable.length) return [];
+    const asks = [["run them", `run ${runnable.length === 1 ? "the 1 test" : `the ${runnable.length} tests`}${policy?.configured ? " and judge the policy" : ""}`]];
+    asks.push([`why is “${shortTitle(nameOf(runnable[0]))}” impacted?`, "the requirement behind it"]);
+    return asks;
+  }
+  const firstFailed = rows.find((r) => FAILING.has(t.byTest.get(r.test)?.verdict));
+  if (firstFailed) return [["rerun the failed ones", "after you push a fix"], [`why did “${shortTitle(nameOf(firstFailed))}” fail?`, "kane reads the evidence"]];
+  return [["chart the results", "a chart of this run"], ["what else could this PR break?", "tests beyond the impacted ones"]];
+}
+
 /**
- * The whole run report under kane's answer. `ran` false: an impact-only answer (badges, Why
- * and the `run them` hint). data: {rows, results, ran, files, policy, verdict, policyDoc,
+ * The whole run report under kane's answer. `ran` false: an impact-only answer (scorecard, the
+ * tests and why, Try next). data: {rows, results, ran, files, policy, verdict, policyDoc,
  * evidence: {path, repo, artifactId}, runError, sha, durationS, runUrl, repo, defaultBranch, mention}.
+ * The verdict alert (verdictAlert) goes above the answer, so it isn't part of this.
  */
 export function renderRunReport(d) {
   const mention = d.mention ?? "@kane-cli";
   const rows = d.rows ?? [];
-  const parts = [badges(d)];
-  if (d.runError) parts.push(`⚠️ kane-cli: ${cell(d.runError)}`);
+  const parts = [scorecard(d)];
+  if (d.runError) parts.push(`${icon("warning")} kane-cli: ${cell(d.runError)}`);
+  const todo = toMerge(d);
+  if (todo) parts.push(todo);
   if (d.ran) parts.push(testsSection(rows, d.results));
+  const pol = d.ran ? policySection({ policy: d.policy, verdict: d.verdict, doc: d.policyDoc, repo: d.repo, defaultBranch: d.defaultBranch }) : null;
+  if (pol) parts.push(pol);
   // a rerun of named or failed tests carries no requirements: no Why section saying "0 requirements"
   const hasRequirements = rows.some((r) => (r.use_cases ?? []).length);
   if (hasRequirements) parts.push(whySection(d));
   else if (!rows.length) parts.push([d.empty ?? "The engine named no tests for this change.", filelessNote(d.fileless)].filter(Boolean).join("\n\n"));
-  if (!d.ran) {
-    if (rows.some((r) => r.path)) parts.push(`Reply \`${mention} run them\` to run them.`);
-    return parts.join("\n\n");
-  }
-  parts.push(evidenceSection({ ...(d.evidence ?? {}), ran: tally(rows, d.results).ran }));
-  const pol = policySection({ policy: d.policy, verdict: d.verdict, doc: d.policyDoc, repo: d.repo, defaultBranch: d.defaultBranch });
-  if (pol) parts.push(pol);
-  parts.push(footer({ sha: d.sha, durationS: d.durationS, runUrl: d.runUrl, runId: d.runId, rows, results: d.results, mention }));
+  if (d.ran) parts.push(evidenceSection({ ...(d.evidence ?? {}), ran: tally(rows, d.results).ran }));
+  const asks = nextAsks({ rows, results: d.results, ran: d.ran, policy: d.policy });
+  if (asks.length) parts.push(tryNext(asks, mention));
+  if (d.ran) parts.push(footer({ sha: d.sha, durationS: d.durationS, runUrl: d.runUrl, runId: d.runId }));
   return parts.join("\n\n");
 }

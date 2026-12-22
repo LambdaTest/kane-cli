@@ -333,7 +333,7 @@ test("progress edit shows \"Working on it…\" before the final body", async () 
   };
   await run(issueEvent(c), ENV, deps);
   assert.equal(seenAtCall.length, 1);
-  assert.match(seenAtCall[0], /^## <img [^\n]*kane-cli · gate-keeper\n\n\*\*You asked\*\*\n> why would this break checkout\?\n\n\*\*Working on it…\*\*/);
+  assert.match(seenAtCall[0], /^## <img [^\n]*kane-cli · gate-keeper\n\n> <sub><b>@\u200Boctocat<\/b> asked<\/sub>\n>\n> why would this break checkout\?\n\n> \[!NOTE\]\n> \*\*Working on it…\*\*/);
   assert.doesNotMatch(seenAtCall[0], /@octocat/, "the working comment mentions nobody");
   assert.ok(seenAtCall[0].includes(MARKER), "the progress comment keeps the marker");
   assert.deepEqual(github.contents("issue", c.id), ["rocket"]);
@@ -353,8 +353,8 @@ test("the working comment is a new comment, its quoted ask defanged, carrying th
   await run(issueEvent(c), ENV, deps);
   const working = github.writes[0];
   assert.equal(working.op, "create");
-  assert.match(working.body, /\n> @​bob explain/);
-  assert.equal(working.body.match(/@(?!\u200B)[A-Za-z0-9-]+/g), null, "no live mention");
+  assert.match(working.body, /\n> @\u200Bbob explain/);
+  assert.equal(working.body.replace(/`[^`]*`/g, "").match(/@(?!\u200B)[A-Za-z0-9-]+/g), null, "no live mention (code spans notify nobody)");
   assert.deepEqual(readState([{ user: BOT, body: working.body }]).state, prevState, "state copied forward");
   assert.equal(github.comments.find((x) => x.id === 50).body, prior.body);
 });
