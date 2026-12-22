@@ -155,7 +155,7 @@ test("auto_continue false: impact lists impacted and new and asks; `run them` ru
   let body = kaneComments(w.github).at(-1).body;
   assert.match(body, /impacted-1-0969da.*new%20in%20PR-1-6e7781/);
   assert.doesNotMatch(body, /failing/);
-  assert.match(body, /Reply `@kane-cli run them` to run them\./);
+  assert.match(body, /Reply `@KaneAI run them` to run them\./);
   assert.ok(body.includes("- **🎯 Apply a promo code to a cart** — 1 test\n  - Apply gift wrap at checkout"), body);
   let { state } = readState(w.github.comments);
   assert.deepEqual(state.impacted.map((t) => [t.test, t.new]), [["t-4", false], ["t-19", true]], "a fileless match (t-9) is not kept");
@@ -459,7 +459,7 @@ test("auto_continue never runs tests for someone who may only ask: their check s
   await job(w, human("@kane-cli check this", { login: "maria", association: "MEMBER" }));
   assert.equal(argvOf(w.fake, ["context", "impact"]).length, 1);
   assert.equal(argvOf(w.fake, ["testrun", "run"]).length, 0);
-  assert.match(kaneComments(w.github).at(-1).body, /Reply `@kane-cli run them` to run them\./);
+  assert.match(kaneComments(w.github).at(-1).body, /Reply `@KaneAI run them` to run them\./);
   assert.equal(w.github.check("kane-cli / tests"), undefined);
 });
 

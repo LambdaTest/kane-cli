@@ -1,12 +1,12 @@
 # kane-cli-pr
 
-Ask Kane CLI about a pull request in a PR comment. A reviewer writes `@kane-cli does this break checkout?`; the action works out which of your existing tests the change affects, runs them in a real headless browser against the PR's own build, and answers in the PR with the results, a link to the sealed evidence pack, a policy verdict, and two checks you can require before merge.
+Ask Kane CLI about a pull request in a PR comment. A reviewer writes `@KaneAI does this break checkout?`; the action works out which of your existing tests the change affects, runs them in a real headless browser against the PR's own build, and answers in the PR with the results, a link to the sealed evidence pack, a policy verdict, and two checks you can require before merge.
 
 > **Needs kane-cli 0.10.20 or newer**, which the default `kane-cli-version: latest` installs. With an older kane-cli, impact or the test run ends in an error reply on the PR.
 
 ## What it does
 
-1. Starts on a new `issue_comment` or `pull_request_review_comment` that contains `@kane-cli` (bots and other comments never start a job)
+1. Starts on a new `issue_comment` or `pull_request_review_comment` that contains `@KaneAI` (or `@kane`, or `@KaneAI` from before 1.1.0; bots and other comments never start a job)
 2. Answers in kane's conversation for the PR: one conversation per pull request, so later comments carry on where earlier ones left off. When the conversation can't be reached, it falls back to simple word rules and says so under its reply
 3. Checks impact: `kane-cli context impact` on the PR's diff names the existing tests the change affects, with a reason each, and splits them into **impacted** (the test exists on the base branch) and **new in this PR**
 4. Starts the PR's app on the runner (`app.start` in `.github/kane-cli.yml`) and runs those tests with `kane-cli testrun run --override-start-url <app.url> --policy <policy>`
@@ -32,7 +32,7 @@ A result looks like this (trimmed):
 ### 🛡️ Policy · checkout-pr — ❌ failed
   | ❌ | All tests pass | 0 failed | 2 failed |
 
-kane-cli · ran on e9e1bf7 in 2 m 05 s · run log · next: @kane-cli rerun the failed ones
+kane-cli · ran on e9e1bf7 in 2 m 05 s · run log · next: @KaneAI rerun the failed ones
 ```
 
 ## Setup
@@ -94,31 +94,31 @@ Copy [examples/checkout-policy.yaml](examples/checkout-policy.yaml) to `.github/
 Copy [examples/kane.yml](examples/kane.yml) to `.github/workflows/kane.yml` on the default branch. Then open a pull request and comment:
 
 ```text
-@kane-cli does this break checkout?
+@KaneAI does this break checkout?
 ```
 
 kane reacts with 👀, edits one working comment while it checks impact and runs the tests, then posts its answer with `@you` so you are notified.
 
-## What `@kane-cli` understands
+## What `@KaneAI` understands
 
-Write `@kane-cli` at the start of a line, then ask in your own words. kane answers questions about the pull request and its linked Test Manager project, and starts work with these:
+Write `@KaneAI` at the start of a line, then ask in your own words. kane answers questions about the pull request and its linked Test Manager project, and starts work with these:
 
 | Ask | What happens |
 |---|---|
-| `@kane-cli check impact` / `@kane-cli does this break checkout?` | Lists the tests the change affects, with the judge's reason for each. With `auto_continue: true` it runs them straight away |
-| `@kane-cli go ahead` / `@kane-cli run them` | Runs the impacted tests on the PR's build |
-| `@kane-cli rerun the failed ones` | Runs only the tests that failed last time |
-| `@kane-cli run them with the checkout policy` | Runs and judges against a named policy from `policies:` |
-| `@kane-cli run the "Apply a promo code" tests` | Runs any designed test of the linked project on the PR's build. A test that isn't committed in the branch is pulled first with `kane-cli context pull --use-case` |
-| `@kane-cli why did <test> fail?` | Answers from the last run's results without running anything |
-| `@kane-cli what does this PR change?` | Reads the PR's description, changed files and diff, and answers |
-| `@kane-cli help` | Lists what kane can do |
+| `@KaneAI check impact` / `@KaneAI does this break checkout?` | Lists the tests the change affects, with the judge's reason for each. With `auto_continue: true` it runs them straight away |
+| `@KaneAI go ahead` / `@KaneAI run them` | Runs the impacted tests on the PR's build |
+| `@KaneAI rerun the failed ones` | Runs only the tests that failed last time |
+| `@KaneAI run them with the checkout policy` | Runs and judges against a named policy from `policies:` |
+| `@KaneAI run the "Apply a promo code" tests` | Runs any designed test of the linked project on the PR's build. A test that isn't committed in the branch is pulled first with `kane-cli context pull --use-case` |
+| `@KaneAI why did <test> fail?` | Answers from the last run's results without running anything |
+| `@KaneAI what does this PR change?` | Reads the PR's description, changed files and diff, and answers |
+| `@KaneAI help` | Lists what kane can do |
 
 A check or a run is work that outlasts the reply: kane says it has started, and posts the result with its answer when the work is done. One request starts at most one test run per job.
 
 When the conversation can't be reached (or the credentials are empty, or the repository links no project), kane falls back to word rules: `help`; `go ahead` / `run` / `rerun` (with `fail` → the failed tests); `check` / `impact` / `break` / `affect`; anything else gets a short "couldn't read that" reply. Replies made this way carry the note *kane's reader was unavailable; matched by keywords*, and the job log carries a warning when an admin needs to fix the credentials.
 
-Who may ask and who may run is set by `access` in `.github/kane-cli.yml`. Anyone else gets a one-line refusal. A comment edited to add `@kane-cli` does not trigger a run (GitHub sends no event for it); post a new comment instead.
+Who may ask and who may run is set by `access` in `.github/kane-cli.yml`. Anyone else gets a one-line refusal. A comment edited to add `@KaneAI` does not trigger a run (GitHub sends no event for it); post a new comment instead.
 
 ## Inputs
 
@@ -135,7 +135,7 @@ Who may ask and who may run is set by `access` in `.github/kane-cli.yml`. Anyone
 | `kane-env` | no | `prod` | TestMu environment kane-cli signs in to. Also picks the default `conversation-url` |
 | `conversation-url` | no | `""` | Base URL of kane's conversation API, ending in `/v1`. Empty uses the kane controller for `kane-env`: `https://kaneai-api.lambdatest.com/v16-controller/v1` |
 | `impact-base-url` | no | `""` | Advanced: point only the impact step at another controller. Leave empty |
-| `mention` | no | `@kane-cli` | The trigger word. The workflow's job-level `if` must test for the same word |
+| `mention` | no | `@KaneAI @kane @KaneAI` | The trigger words, space or comma separated; kane's hints show the first. The workflow's job-level `if` must let them through (`contains(body, '@kane')` covers the default) |
 | `bot-login` | no | `github-actions[bot]` | The login `github-token` writes as, so kane recognises its own comments. Change it with a GitHub App or user token |
 | `pipeline` | no | `true` | `false` is a dry run: kane says what it would do and runs nothing |
 | `pr-path` | no | `pr` | Where the workflow checked out the PR head, relative to the workspace |

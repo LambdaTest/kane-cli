@@ -8,7 +8,7 @@ access:
   ask: [OWNER, MEMBER, COLLABORATOR]
   run: [OWNER, MEMBER, COLLABORATOR]
 
-# Named policies a request can pick ("@kane-cli run them with the checkout policy").
+# Named policies a request can pick ("@KaneAI run them with the checkout policy").
 policies:
   checkout: .github/kane/checkout-policy.yaml
 

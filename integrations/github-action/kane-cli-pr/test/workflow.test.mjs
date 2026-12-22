@@ -24,7 +24,7 @@ test("the workflow answers comments only, skips bots and comments without the me
   assert.deepEqual(Object.keys(wf.on).sort(), ["issue_comment", "pull_request_review_comment"]);
   const job = wf.jobs.kane;
   assert.match(job.if, /github\.event\.comment\.user\.type != 'Bot'/);
-  assert.match(job.if, /contains\(github\.event\.comment\.body, '@kane-cli'\)/);
+  assert.match(job.if, /contains\(github\.event\.comment\.body, '@kane'\)/);
   assert.equal(job.concurrency["cancel-in-progress"], false);
   assert.match(job.concurrency.group, /github\.event\.issue\.number \|\| github\.event\.pull_request\.number/);
   assert.equal(job["runs-on"], "ubuntu-latest");

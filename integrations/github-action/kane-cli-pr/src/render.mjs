@@ -10,10 +10,10 @@ const escapeRegExp = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 /**
  * Breaks every @-mention with a zero-width space so model or PR text notifies nobody.
- * The one exception is the `mention` token itself (case-insensitive, as a whole token):
- * it isn't a GitHub account, so it pings nobody, and kane's `@kane-cli …` hints stay copyable.
+ * The one exception is the `mention` token itself (case-insensitive, as a whole token), so
+ * kane's `@KaneAI …` hints stay copyable.
  */
-export function defang(text, mention = "@kane-cli") {
+export function defang(text, mention = "@KaneAI") {
   const name = escapeRegExp(mention.replace(/^@/, ""));
   return String(text ?? "").replace(new RegExp(`@(?!${name}(?![A-Za-z0-9_-]))(?=[A-Za-z0-9_-])`, "gi"), "@\u200B");
 }
@@ -42,7 +42,7 @@ export const MAX_WORKING = 120;
  * list (one line per test while tests run), then the hidden state (copied forward). It mentions
  * nobody: the result is what notifies.
  */
-export function renderWorking({ asked, progress = [], state, mention = "@kane-cli", answer = null }) {
+export function renderWorking({ asked, progress = [], state, mention = "@KaneAI", answer = null }) {
   const parts = [HEADER, "", "**You asked**", quote(asked, mention), ""];
   // kane's answer so far (a task it started): what it said it would do, above the live progress
   if (answer && String(answer).trim()) parts.push(safe(answer, mention).trim(), "");
@@ -58,7 +58,7 @@ export function renderWorking({ asked, progress = [], state, mention = "@kane-cl
  * word; it alone is left live in the text. `fallback` adds FALLBACK_NOTE under the answer.
  * `report` (a run's badges and sections, final.mjs) replaces the picture and the reply hint.
  */
-export function renderComment({ asker, latest, picture, state, mention = "@kane-cli", fallback = false, report = null }) {
+export function renderComment({ asker, latest, picture, state, mention = "@KaneAI", fallback = false, report = null }) {
   const who = asker == null ? "" : `${/^[A-Za-z0-9-]+$/.test(asker) ? `@${asker}` : safe(asker, mention)} `;
   const parts = [HEADER, "", "**You asked**", quote(latest.asked, mention), "", `${who}${safe(unlinkBlocks(latest.reply, latest.blocks), mention).trim()}`];
   if (fallback) parts.push(FALLBACK_NOTE);

@@ -231,7 +231,7 @@ const shortTitle = (s, max = 40) => {
   return `${cut.slice(0, cut.lastIndexOf(" ") > 20 ? cut.lastIndexOf(" ") : max).trimEnd()}…`;
 };
 
-export function footer({ sha, durationS, runUrl, runId, rows, results, mention = "@kane-cli" }) {
+export function footer({ sha, durationS, runUrl, runId, rows, results, mention = "@KaneAI" }) {
   const t = tally(rows, results);
   const parts = [`kane-cli · ran on \`${String(sha ?? "").slice(0, 7)}\`${duration(durationS) ? ` in ${duration(durationS)}` : ""}`];
   // the workflow run's id: `gh run download <id> -n <evidence artifact>` fetches the pack
@@ -248,7 +248,7 @@ export function footer({ sha, durationS, runUrl, runId, rows, results, mention =
  * evidence: {path, repo, artifactId}, runError, sha, durationS, runUrl, repo, defaultBranch, mention}.
  */
 export function renderRunReport(d) {
-  const mention = d.mention ?? "@kane-cli";
+  const mention = d.mention ?? "@KaneAI";
   const rows = d.rows ?? [];
   const parts = [badges(d)];
   if (d.runError) parts.push(`⚠️ kane-cli: ${cell(d.runError)}`);

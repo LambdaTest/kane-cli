@@ -1,6 +1,6 @@
 # Copy to .github/workflows/kane.yml.
 #
-# kane-cli on pull requests: a reviewer comments `@kane-cli …` on a PR, and kane answers in one
+# kane-cli on pull requests: a reviewer comments `@KaneAI …` on a PR, and kane answers in one
 # comment: which tests the change affects, a run of them against the PR's own build, the evidence
 # pack and the policy verdict, plus the checks `kane-cli / tests` and `kane-cli / policy`.
 #
@@ -26,8 +26,8 @@ jobs:
   kane:
     # Bot comments and comments without the trigger word never start a job, so they can't take
     # the one waiting slot a person's comment needs (contains() is case-insensitive).
-    # The word here must match the action's `mention` input (default @kane-cli).
-    if: github.event.comment.user.type != 'Bot' && contains(github.event.comment.body, '@kane-cli')
+    # Must let the action's `mention` words through: '@kane' covers @KaneAI, @kane and @kane-cli (contains ignores case).
+    if: github.event.comment.user.type != 'Bot' && contains(github.event.comment.body, '@kane')
     # One kane job per PR at a time; a second comment waits for the first to finish.
     concurrency:
       group: kane-${{ github.event.issue.number || github.event.pull_request.number }}

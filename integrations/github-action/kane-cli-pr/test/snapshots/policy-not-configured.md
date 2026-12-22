@@ -39,4 +39,4 @@ All 4 tests already exist on `main`, so they count as impacted (none are new in 
 [![Open the evidence pack](https://img.shields.io/badge/Open%20the%20evidence%20pack-%E2%86%97-0969da?style=for-the-badge)](https://evidence.lambdatest.com/?pack=gh-artifact:octo-org/shop/12704118114)
 Screenshots, network and console for every step of all 4 tests · kept 30 days
 
-<sub>kane-cli · ran on `e9e1bf7` in 2 m 05 s · [run log](https://github.com/octo-org/shop/actions/runs/1) · next: `@kane-cli rerun the failed ones` or `@kane-cli why did “Apply SPRING2026 without changing free…” fail?`</sub>
+<sub>kane-cli · ran on `e9e1bf7` in 2 m 05 s · [run log](https://github.com/octo-org/shop/actions/runs/1) · next: `@KaneAI rerun the failed ones` or `@KaneAI why did “Apply SPRING2026 without changing free…” fail?`</sub>

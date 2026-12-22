@@ -39,7 +39,7 @@ test("thanks is acknowledged with nothing to do", () => {
 test("anything else says kane couldn't read it", () => {
   const a = fallbackAnswer("why does subtotal include the fee?");
   assert.equal(a.action, "answer");
-  assert.equal(a.reply, "kane couldn't read that right now. Try `@kane-cli go ahead` or `@kane-cli help`.");
+  assert.equal(a.reply, "kane couldn't read that right now. Try `@KaneAI go ahead` or `@KaneAI help`.");
 });
 
 test("understood stays within 120 chars", () => {

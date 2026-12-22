@@ -63,4 +63,4 @@ gates:
 [Open the file](https://github.com/octo-org/shop/blob/main/.github/kane/checkout-policy.yaml)
 </details>
 
-<sub>kane-cli · ran on `e9e1bf7` in 2 m 05 s · [run log](https://github.com/octo-org/shop/actions/runs/1) · next: `@kane-cli rerun the failed ones` or `@kane-cli why did “Apply SPRING2026 without changing free…” fail?`</sub>
+<sub>kane-cli · ran on `e9e1bf7` in 2 m 05 s · [run log](https://github.com/octo-org/shop/actions/runs/1) · next: `@KaneAI rerun the failed ones` or `@KaneAI why did “Apply SPRING2026 without changing free…” fail?`</sub>

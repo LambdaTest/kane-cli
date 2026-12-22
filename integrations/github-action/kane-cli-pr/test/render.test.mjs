@@ -64,13 +64,14 @@ test("the question is quoted and model text can't open a hidden block", () => {
 });
 
 test("only the mention token stays live; every other handle is broken, whatever the markdown", () => {
+  assert.equal(defang("@KaneAI help, @kaneai: go ahead, @kane-cli x"), "@KaneAI help, @kaneai: go ahead, @\u200Bkane-cli x");
   const Z = "\u200B";
   assert.equal(defang("`@bob``"), `\`@${Z}bob\`\``);
   assert.equal(defang("`\n\n@bob\n\n`"), `\`\n\n@${Z}bob\n\n\``);
   assert.equal(defang("\\`@bob\\`"), `\\\`@${Z}bob\\\``);
   assert.equal(defang("`@bob`"), `\`@${Z}bob\``);
-  assert.equal(defang("@kane-clix and @kane-cli-bot and @kane-cli_x"), `@${Z}kane-clix and @${Z}kane-cli-bot and @${Z}kane-cli_x`);
-  assert.equal(defang("@kane-cli help, @Kane-CLI: go ahead, `@KANE-CLI check`"), "@kane-cli help, @Kane-CLI: go ahead, `@KANE-CLI check`");
+  assert.equal(defang("@kane-clix and @kane-cli-bot and @kane-cli_x", "@kane-cli"), `@${Z}kane-clix and @${Z}kane-cli-bot and @${Z}kane-cli_x`);
+  assert.equal(defang("@kane-cli help, @Kane-CLI: go ahead, `@KANE-CLI check`", "@kane-cli"), "@kane-cli help, @Kane-CLI: go ahead, `@KANE-CLI check`");
 });
 
 test("the mention token is a parameter", () => {
@@ -82,12 +83,12 @@ test("the mention token is a parameter", () => {
 
 test("a hint copied from a rendered help reply is a valid request", () => {
   const body = renderComment({ ...input, latest: { asked: "help", reply: USAGE } });
-  const hints = [...body.matchAll(/`(@kane-cli [^`]*)`/g)].map((m) => m[1]);
+  const hints = [...body.matchAll(/`(@KaneAI [^`]*)`/g)].map((m) => m[1]);
   assert.ok(hints.length >= 3, String(hints.length));
   for (const h of hints) assert.notEqual(extractMention(h), null, h);
   assert.equal(extractMention("@kane-cli check impact"), "check impact");
   const fallback = renderComment({ ...input, latest: { asked: "??", reply: COULDNT_READ } });
-  assert.match(fallback, /`@kane-cli go ahead`/);
+  assert.match(fallback, /`@KaneAI go ahead`/);
 });
 
 test("a fallback answer says so in one short line right under the reply", () => {

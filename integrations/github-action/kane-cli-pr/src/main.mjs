@@ -4,7 +4,7 @@ import { readFile } from "node:fs/promises";
 import { appendFileSync, existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { extractMention } from "./mention.mjs";
+import { DEFAULT_MENTIONS, extractMention } from "./mention.mjs";
 import { parseConfig, ConfigError } from "./config.mjs";
 import { readState, addTurns, emptyState, answeredUpto, KANE_LOGIN } from "./state.mjs";
 import { renderComment, renderWorking, oneLine } from "./render.mjs";
@@ -30,7 +30,7 @@ import { stopApp } from "./app.mjs";
 export const NOTIFY_ON_RESULT = true;
 
 export const CONFIG_PATH = ".github/kane-cli.yml";
-export const DEFAULT_MENTION = "@kane-cli";
+export const DEFAULT_MENTION = DEFAULT_MENTIONS[0];
 export const MAX_UNDERSTOOD = 120;
 export const MAX_SWEEP = 5;
 
@@ -41,7 +41,11 @@ export const FORK = "kane doesn't answer on pull requests from forks: the workfl
 const askRefusal = (ask) => `Only ${ask.join(", ")} can ask kane here.`;
 
 const isBot = (user) => user?.type === "Bot" || /\[bot\]$/.test(user?.login ?? "");
-const mentionOf = (env) => (/^@[A-Za-z0-9_-]+$/.test(env.KANE_MENTION ?? "") ? env.KANE_MENTION : DEFAULT_MENTION);
+/** The mention input's words (space or comma separated); the default list when none is valid. */
+const mentionsOf = (env) => {
+  const words = String(env.KANE_MENTION ?? "").split(/[\s,]+/).filter((w) => /^@[A-Za-z0-9_-]+$/.test(w));
+  return words.length ? words : DEFAULT_MENTIONS;
+};
 
 /** Repo permissions that count as MEMBER when the comment's association isn't listed. */
 export const WRITE_PLUS = ["admin", "maintain", "write"];
@@ -420,7 +424,7 @@ async function sweep(ctx, trigger, triggerKind, bound) {
   }
   const items = [...issue.map((c) => ({ c, kind: "issue" })), ...review.map((c) => ({ c, kind: "review" }))]
     .filter(({ c, kind }) => !(kind === triggerKind && c.id === trigger.id) && !ctx.isKane(c.user) && Date.parse(c.created_at) >= bound)
-    .map((x) => ({ ...x, words: extractMention(x.c.body, ctx.mention) }))
+    .map((x) => ({ ...x, words: extractMention(x.c.body, ctx.mentions) }))
     .filter(({ words }) => words !== null)
     .sort((a, b) => Date.parse(a.c.created_at) - Date.parse(b.c.created_at));
   let handled = 0;
@@ -451,7 +455,8 @@ export async function run(event, env, deps) {
   const review = env.GITHUB_EVENT_NAME === "pull_request_review_comment";
   const number = review ? event.pull_request?.number : event.issue?.number;
   if (number == null) return;
-  const mention = mentionOf(env);
+  const mentions = mentionsOf(env);
+  const mention = mentions[0];
   const ctx = {
     github,
     pipeline: makePipeline(env, deps),
@@ -463,6 +468,7 @@ export async function run(event, env, deps) {
     now,
     log,
     mention,
+    mentions,
     number,
     botLogin,
     notify: notifyOnResult,
@@ -496,7 +502,7 @@ export async function run(event, env, deps) {
   const kind = review ? "review" : "issue";
   // Read before this run answers anything, so answering the trigger can't raise the bound past older misses.
   const bound = ctx.isPR ? await sweepBound(ctx, comment) : NaN;
-  const words = extractMention(comment.body, mention);
+  const words = extractMention(comment.body, mentions);
   if (words !== null) {
     await answerComment(ctx, {
       comment,
@@ -724,7 +730,7 @@ async function signInWaiter(env) {
   }
   const event = JSON.parse(await readFile(env.GITHUB_EVENT_PATH, "utf8"));
   const comment = event?.comment;
-  if (!comment || isBot(comment.user) || isBot(event.sender) || extractMention(comment.body, mentionOf(env)) === null) return null;
+  if (!comment || isBot(comment.user) || isBot(event.sender) || extractMention(comment.body, mentionsOf(env)) === null) return null;
   const number = env.GITHUB_EVENT_NAME === "pull_request_review_comment" ? event.pull_request?.number : event.issue?.number;
   return number == null ? null : { number, asker: comment.user?.login };
 }

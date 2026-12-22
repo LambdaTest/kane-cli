@@ -1,15 +1,15 @@
 // Word rules for when the converse endpoint can't be reached.
 
 export const USAGE = [
-  "Here's what kane understands, after `@kane-cli` at the start of a line:",
+  "Here's what kane understands, after `@KaneAI` at the start of a line:",
   "",
-  "- **check impact** – which tests this PR's changes affect (`@kane-cli check impact`)",
-  "- **go ahead** / **rerun** – run the impacted tests, or rerun the failed ones (`@kane-cli rerun the failed tests`)",
-  "- **ask a question** – about this PR and kane's results (`@kane-cli why would this break checkout?`)",
+  "- **check impact** – which tests this PR's changes affect (`@KaneAI check impact`)",
+  "- **go ahead** / **rerun** – run the impacted tests, or rerun the failed ones (`@KaneAI rerun the failed tests`)",
+  "- **ask a question** – about this PR and kane's results (`@KaneAI why would this break checkout?`)",
   "- **help** – this list",
 ].join("\n");
 
-export const COULDNT_READ = "kane couldn't read that right now. Try `@kane-cli go ahead` or `@kane-cli help`.";
+export const COULDNT_READ = "kane couldn't read that right now. Try `@KaneAI go ahead` or `@KaneAI help`.";
 
 const NONE = { tests: null, policy: null };
 

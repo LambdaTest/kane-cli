@@ -2,6 +2,11 @@
 
 What changed in the kane-cli-pr action. Each version is the tag `kane-cli-pr-v<version>`; `kane-cli-pr-v1` is the current 1.x. kane-cli's own changes are in [the repository's changelog](../../../CHANGELOG.md).
 
+## 1.1.0
+
+- kane answers `@KaneAI` (and `@kane`) on pull requests, and its hints show `@KaneAI`. `@kane-cli` still works, so a workflow set up before keeps answering.
+- The `mention` input takes several words, space or comma separated.
+
 ## 1.0.1
 
 - `auth: oidc` on prod uses the sign-in exchange's new address.

@@ -38,4 +38,4 @@ All 4 tests already exist on `main`, so they count as impacted (none are new in 
 ### 🧾 Evidence
 No evidence pack was produced for this run.
 
-<sub>kane-cli · ran on `e9e1bf7` in 2 m 05 s · [run log](https://github.com/octo-org/shop/actions/runs/1) · next: `@kane-cli rerun the failed ones` or `@kane-cli why did “Apply SPRING2026 without changing free…” fail?`</sub>
+<sub>kane-cli · ran on `e9e1bf7` in 2 m 05 s · [run log](https://github.com/octo-org/shop/actions/runs/1) · next: `@KaneAI rerun the failed ones` or `@KaneAI why did “Apply SPRING2026 without changing free…” fail?`</sub>

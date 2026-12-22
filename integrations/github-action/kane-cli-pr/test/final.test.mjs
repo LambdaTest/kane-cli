@@ -51,7 +51,7 @@ const base = {
   sha: "e9e1bf7a0c",
   durationS: 125,
   runUrl: "https://github.com/octo-org/shop/actions/runs/1",
-  mention: "@kane-cli",
+  mention: "@KaneAI",
 };
 
 /** The whole comment, as the report step posts it. */
@@ -67,7 +67,7 @@ test("snapshot: a failing run, policy failed (the reference)", () => {
   assert.ok(md.includes("**2 of 3 blocking gates failed** → merge is blocked by the `kane-cli / policy` check"));
   assert.ok(md.includes("| ✅ | No healed tests *(warning)* | 0 | 0 |"));
   assert.ok(md.includes("| ❌ | Checkout tests green | 100 % | 0 % |"));
-  assert.ok(md.includes("next: `@kane-cli rerun the failed ones` or `@kane-cli why did “Apply SPRING2026 without changing free…” fail?`"));
+  assert.ok(md.includes("next: `@KaneAI rerun the failed ones` or `@KaneAI why did “Apply SPRING2026 without changing free…” fail?`"));
   assert.doesNotMatch(md, /\(0\.\d+\)/, "no scores");
 });
 
