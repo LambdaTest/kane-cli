@@ -6,7 +6,7 @@ Ask Kane CLI about a pull request in a PR comment. A reviewer writes `@KaneAI do
 
 ## What it does
 
-1. Starts on a new `issue_comment` or `pull_request_review_comment` that contains `@KaneAI` (or `@kane`, or `@KaneAI` from before 1.1.0; bots and other comments never start a job)
+1. Starts on a new `issue_comment` or `pull_request_review_comment` that contains `@KaneAI` (or `@kane`, or `@kane-cli` from before 1.1.0; bots and other comments never start a job)
 2. Answers in kane's conversation for the PR: one conversation per pull request, so later comments carry on where earlier ones left off. When the conversation can't be reached, it falls back to simple word rules and says so under its reply
 3. Checks impact: `kane-cli context impact` on the PR's diff names the existing tests the change affects, with a reason each, and splits them into **impacted** (the test exists on the base branch) and **new in this PR**
 4. Starts the PR's app on the runner (`app.start` in `.github/kane-cli.yml`) and runs those tests with `kane-cli testrun run --override-start-url <app.url> --policy <policy>`
@@ -135,7 +135,7 @@ Who may ask and who may run is set by `access` in `.github/kane-cli.yml`. Anyone
 | `kane-env` | no | `prod` | TestMu environment kane-cli signs in to. Also picks the default `conversation-url` |
 | `conversation-url` | no | `""` | Base URL of kane's conversation API, ending in `/v1`. Empty uses the kane controller for `kane-env`: `https://kaneai-api.lambdatest.com/v16-controller/v1` |
 | `impact-base-url` | no | `""` | Advanced: point only the impact step at another controller. Leave empty |
-| `mention` | no | `@KaneAI @kane @KaneAI` | The trigger words, space or comma separated; kane's hints show the first. The workflow's job-level `if` must let them through (`contains(body, '@kane')` covers the default) |
+| `mention` | no | `@KaneAI @kane @kane-cli` | The trigger words, space or comma separated; kane's hints show the first. The workflow's job-level `if` must let them through (`contains(body, '@kane')` covers the default) |
 | `bot-login` | no | `github-actions[bot]` | The login `github-token` writes as, so kane recognises its own comments. Change it with a GitHub App or user token |
 | `pipeline` | no | `true` | `false` is a dry run: kane says what it would do and runs nothing |
 | `pr-path` | no | `pr` | Where the workflow checked out the PR head, relative to the workspace |
