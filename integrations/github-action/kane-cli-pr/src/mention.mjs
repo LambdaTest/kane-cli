@@ -1,7 +1,7 @@
 // Finds a `@kane-cli` request in a comment body (mirrors kane-github-app/src/mention.ts).
 
 /** The words kane can answer to: a repo picks one (the action's `mention` input). The first is the default. */
-export const MENTIONS = ["@kane-cli", "@KaneAI"];
+export const MENTIONS = ["@KaneAI", "@kane-cli"];
 export const DEFAULT_MENTION = MENTIONS[0];
 
 /** The trigger word for `env.KANE_MENTION`, in its own spelling; the default when unset or not one of MENTIONS. */
@@ -30,7 +30,7 @@ function escapeRegExp(s) {
  * be followed by a letter, digit, `_` or `-`. A `:` or `,` right after it is dropped. The
  * result spans the rest of that line plus every following line, trimmed.
  */
-export function extractMention(body, mention = "@kane-cli") {
+export function extractMention(body, mention = "@KaneAI") {
   const lead = new RegExp(`^\\s*${escapeRegExp(mention)}(?![A-Za-z0-9_-])`, "i");
   const lines = String(body ?? "").split(/\r?\n/);
   let inFence = false;

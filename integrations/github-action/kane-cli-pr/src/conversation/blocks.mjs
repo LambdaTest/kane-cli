@@ -144,7 +144,7 @@ export function unlinkBlocks(answer, blocks) {
 }
 
 /** The turn's blocks as markdown, in order; "" when there are none it can show. */
-export function renderBlocks(blocks, mention = "@kane-cli") {
+export function renderBlocks(blocks, mention = "@KaneAI") {
   if (!Array.isArray(blocks)) return "";
   return blocks
     .filter((b) => b && typeof b === "object")

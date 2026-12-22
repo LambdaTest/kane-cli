@@ -63,9 +63,9 @@ inputs:
     required: false
     default: ""
   mention:
-    description: "The word kane answers to: @kane-cli (default) or @KaneAI, matched in any case. kane's comments then name that word everywhere. Set the same value on every kane step (run, report, intro). Any other value warns and uses @kane-cli."
+    description: "The word kane answers to: @KaneAI (default) or @kane-cli, matched in any case. kane's comments then name that word everywhere. Set the same value on every kane step (run, report, intro). Any other value warns and uses @KaneAI."
     required: false
-    default: "@kane-cli"
+    default: "@KaneAI"
   bot-login:
     description: "The login github-token comments and reacts as (kane recognises its own comments by it). Change it when github-token is a GitHub App's or a user's token."
     required: false

@@ -4,7 +4,7 @@ What changed in the kane-cli-pr action. Each version is the tag `kane-cli-pr-v<v
 
 ## 1.1.0
 
-A new look for kane's comments, tests named by their Test Manager case, a note on each new PR, and `@KaneAI` as a trigger word.
+A new look for kane's comments, tests named by their Test Manager case, a note on each new PR, and `@KaneAI` as the default trigger word.
 
 ### Comments
 
@@ -29,7 +29,8 @@ A new look for kane's comments, tests named by their Test Manager case, a note o
 
 ### Trigger word
 
-- The `mention` input takes `@kane-cli` (the default) or `@KaneAI`, in any case. Any other value warns and uses `@kane-cli`.
+- kane now answers `@KaneAI` by default. **A repo that uses `@kane-cli` must set `mention: "@kane-cli"` on every kane step**, or comments with `@kane-cli` go unanswered after this release.
+- The `mention` input takes `@KaneAI` (the default) or `@kane-cli`, in any case. Any other value warns and uses `@KaneAI`.
 - kane answers only the chosen word, and its comments, hints, fallback lines and note on new PRs all name it; any other trigger word in its answers is rewritten to it. Set the same value on every kane step.
 - The example workflow's `if` starts the job for either word.
 

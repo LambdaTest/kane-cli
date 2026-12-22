@@ -16,7 +16,7 @@ const escapeRegExp = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
  * The one exception is the `mention` token itself (case-insensitive, as a whole token):
  * it isn't a GitHub account, so it pings nobody, and kane's `@kane-cli …` hints stay copyable.
  */
-export function defang(text, mention = "@kane-cli") {
+export function defang(text, mention = "@KaneAI") {
   const name = escapeRegExp(mention.replace(/^@/, ""));
   return String(text ?? "").replace(new RegExp(`@(?!${name}(?![A-Za-z0-9_-]))(?=[A-Za-z0-9_-])`, "gi"), "@\u200B");
 }
@@ -53,7 +53,7 @@ export const MAX_WORKING = 120;
  * note and the progress list (one line per test while tests run, status icons), then the hidden
  * state (copied forward). It mentions nobody: the result is what notifies.
  */
-export function renderWorking({ asked, askedBy = null, progress = [], state, mention = "@kane-cli", answer = null }) {
+export function renderWorking({ asked, askedBy = null, progress = [], state, mention = "@KaneAI", answer = null }) {
   const parts = [HEADER, "", quote(askedBy, asked, mention), ""];
   // kane's answer so far (a task it started): what it said it would do, above the live progress
   if (answer && String(answer).trim()) parts.push(iconizeAll(safe(answer, mention).trim()), "");
@@ -72,7 +72,7 @@ export function renderWorking({ asked, askedBy = null, progress = [], state, men
  * left live in the text. `fallback` adds FALLBACK_NOTE under the answer. `report` (a run's
  * scorecard and sections, final.mjs) replaces the picture and the answer's Try next.
  */
-export function renderComment({ asker, askedBy = asker, latest, picture, state, mention = "@kane-cli", fallback = false, report = null, verdict = null, cases = state?.impacted ?? [] }) {
+export function renderComment({ asker, askedBy = asker, latest, picture, state, mention = "@KaneAI", fallback = false, report = null, verdict = null, cases = state?.impacted ?? [] }) {
   const who = asker == null ? "" : `${/^[A-Za-z0-9-]+$/.test(asker) ? `@${asker}` : safe(asker, mention)} `;
   // a run's scorecard floats top right, beside the ask, the alert and the answer
   const [card, rest] = report ? splitCard(safe(report, mention).trim()) : [null, null];

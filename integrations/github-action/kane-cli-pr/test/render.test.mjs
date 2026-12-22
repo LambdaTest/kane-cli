@@ -22,7 +22,7 @@ test("defang breaks every @-mention with a zero-width space", () => {
 test("the header, the quoted ask, then the asker's mention opening kane's answer: the only live mention", () => {
   const body = renderComment(input);
   assert.ok(body.startsWith(`${HEADER}\n\n> **@\u200Boctocat** · why would this break checkout?\n\n@octocat Ask @\u200Bbob`), body.slice(0, 300));
-  // code spans never notify, so the footer's `@kane-cli …` hint doesn't count
+  // code spans never notify, so the footer's `@KaneAI …` hint doesn't count
   const prose = body.replace(/`[^`]*`/g, "");
   assert.deepEqual(prose.match(/@(?!\u200B)[A-Za-z0-9-]+/g), ["@octocat"]);
   assert.match(body, /@\u200Bbob/);
@@ -59,7 +59,7 @@ test("a working comment: the header, the quoted ask, the progress list, no menti
   const w = renderWorking({ asked: "x", askedBy: "octocat", progress: ["⏳ t-1 A · waiting", "", "🔄 t-2 B · running"], state });
   assert.ok(w.includes(`\n\n- ${icon("waiting")} t-1 A · waiting\n- ${icon("running")} t-2 B · running\n`), w);
   assert.match(w, /> \*\*@\u200Boctocat\*\* · /);
-  assert.match(w, /<sub><b>Next<\/b> · results land in this comment · `@kane-cli help`<\/sub>/);
+  assert.match(w, /<sub><b>Next<\/b> · results land in this comment · `@KaneAI help`<\/sub>/);
 });
 
 test("the question is quoted and model text can't open a hidden block", () => {
@@ -74,8 +74,9 @@ test("only the mention token stays live; every other handle is broken, whatever 
   assert.equal(defang("`\n\n@bob\n\n`"), `\`\n\n@${Z}bob\n\n\``);
   assert.equal(defang("\\`@bob\\`"), `\\\`@${Z}bob\\\``);
   assert.equal(defang("`@bob`"), `\`@${Z}bob\``);
-  assert.equal(defang("@kane-clix and @kane-cli-bot and @kane-cli_x"), `@${Z}kane-clix and @${Z}kane-cli-bot and @${Z}kane-cli_x`);
-  assert.equal(defang("@kane-cli help, @Kane-CLI: go ahead, `@KANE-CLI check`"), "@kane-cli help, @Kane-CLI: go ahead, `@KANE-CLI check`");
+  assert.equal(defang("@KaneAIx and @KaneAI-bot and @KaneAI_x"), `@${Z}KaneAIx and @${Z}KaneAI-bot and @${Z}KaneAI_x`);
+  assert.equal(defang("@KaneAI help, @kaneai: go ahead, `@KANEAI check`"), "@KaneAI help, @kaneai: go ahead, `@KANEAI check`");
+  assert.equal(defang("@kane-cli help, @Kane-CLI: go ahead", "@kane-cli"), "@kane-cli help, @Kane-CLI: go ahead");
 });
 
 test("the mention token is a parameter: it alone stays live, and the other word is written as it", () => {
@@ -87,12 +88,12 @@ test("the mention token is a parameter: it alone stays live, and the other word 
 
 test("a hint copied from a rendered help reply is a valid request", () => {
   const body = renderComment({ ...input, latest: { asked: "help", reply: USAGE } });
-  const hints = [...body.matchAll(/`(@kane-cli [^`]*)`/g)].map((m) => m[1]);
+  const hints = [...body.matchAll(/`(@KaneAI [^`]*)`/g)].map((m) => m[1]);
   assert.ok(hints.length >= 3, String(hints.length));
   for (const h of hints) assert.notEqual(extractMention(h), null, h);
-  assert.equal(extractMention("@kane-cli check impact"), "check impact");
+  assert.equal(extractMention("@KaneAI check impact"), "check impact");
   const fallback = renderComment({ ...input, latest: { asked: "??", reply: COULDNT_READ } });
-  assert.match(fallback, /`@kane-cli go ahead`/);
+  assert.match(fallback, /`@KaneAI go ahead`/);
 });
 
 test("a fallback answer says so in one short line right under the reply", () => {

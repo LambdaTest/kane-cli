@@ -30,7 +30,7 @@ export function projectNameOf(text) {
  * .github/kane-cli.yml (null when it has a problem, `configError` then says what); `project`: the
  * linked project's name or null.
  */
-export function renderIntro({ pull, files = [], config, configError = null, project = null, mention = "@kane-cli" }) {
+export function renderIntro({ pull, files = [], config, configError = null, project = null, mention = "@KaneAI" }) {
   const adds = files.reduce((n, f) => n + (f.additions ?? 0), 0);
   const dels = files.reduce((n, f) => n + (f.deletions ?? 0), 0);
   const shown = files.slice(0, MAX_FILES_SHOWN).map((f) => code(f.filename));

@@ -36,7 +36,7 @@ test("the note: what the PR changes, how kane is set up, what to ask, and how to
   assert.ok(body.includes("<sub>`src/lib/pricing.ts` · `src/app/checkout/page.tsx` · `a.ts` · `b.ts` · 1 more</sub>"));
   assert.ok(body.includes("| Tests from | the `swag-store` project |"));
   assert.ok(body.includes("| Policy | `.github/kane/checkout-policy.yaml` judges every run |"));
-  assert.ok(body.includes("- `@kane-cli which tests does this PR impact?` · the tests the change affects, and why"));
+  assert.ok(body.includes("- `@KaneAI which tests does this PR impact?` · the tests the change affects, and why"));
   assert.ok(body.includes("`intro: false`"));
   assert.ok(body.trimEnd().endsWith(INTRO_MARKER));
 });
@@ -69,7 +69,7 @@ test("a settings problem is said in the note; a refused post (a fork's token) on
   await intro({ action: "ready_for_review", pull_request: pull }, {}, { github: bad });
   assert.match(bad.posted[0].body, /\| Settings \| \.github\/kane-cli\.yml has a problem: parallel must be/);
   assert.match(bad.posted[0].body, /no project yet: link one in `\.testmuai\/assurance\.json`/);
-  assert.match(bad.posted[0].body, /`@kane-cli which tests/);
+  assert.match(bad.posted[0].body, /`@KaneAI which tests/);
   const logs = [];
   await intro({ action: "opened", pull_request: pull }, {}, { github: github({ refuse: true }), log: (m) => logs.push(m) });
   assert.match(logs.join("\n"), /couldn't post its note/);
