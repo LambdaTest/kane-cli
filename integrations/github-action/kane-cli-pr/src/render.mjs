@@ -3,7 +3,7 @@
 import { MARKER, writeState } from "./state.mjs";
 import { HEADER } from "./final.mjs";
 import { renderBlocks, unlinkBlocks } from "./conversation/blocks.mjs";
-import { alert, iconize, nextLine, quoteAsk, tryNext } from "./look.mjs";
+import { alert, iconize, iconizeAll, nextLine, quoteAsk, tryNext } from "./look.mjs";
 
 export { HEADER };
 
@@ -53,7 +53,7 @@ export const MAX_WORKING = 120;
 export function renderWorking({ asked, askedBy = null, progress = [], state, mention = "@kane-cli", answer = null }) {
   const parts = [HEADER, "", quote(askedBy, asked, mention), ""];
   // kane's answer so far (a task it started): what it said it would do, above the live progress
-  if (answer && String(answer).trim()) parts.push(safe(answer, mention).trim(), "");
+  if (answer && String(answer).trim()) parts.push(iconizeAll(safe(answer, mention).trim()), "");
   parts.push(alert("NOTE", "**Working on it…** This comment updates as each step finishes."));
   const lines = progress.filter((l) => String(l ?? "").trim());
   if (lines.length) parts.push("", ...lines.map((l) => `- ${iconize(oneLine(l, 300, mention))}`));
@@ -73,7 +73,7 @@ export function renderComment({ asker, askedBy = asker, latest, picture, state, 
   const who = asker == null ? "" : `${/^[A-Za-z0-9-]+$/.test(asker) ? `@${asker}` : safe(asker, mention)} `;
   const parts = [HEADER, "", quote(askedBy, latest.asked, mention), ""];
   if (verdict) parts.push(verdict, "");
-  parts.push(`${who}${safe(unlinkBlocks(latest.reply, latest.blocks), mention).trim()}`);
+  parts.push(`${who}${iconizeAll(safe(unlinkBlocks(latest.reply, latest.blocks), mention).trim())}`);
   if (fallback) parts.push(FALLBACK_NOTE);
   // the tables, figures and charts the conversation built from the tools' own numbers, under the answer
   const blocks = renderBlocks(latest.blocks, mention);

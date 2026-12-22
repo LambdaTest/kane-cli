@@ -62,11 +62,11 @@ const full = (data, reply = "**Yes — this PR breaks checkout.** Every test tha
 test("snapshot: a failing run, policy failed (the reference)", () => {
   const md = full({ ...base, results: FAILING, policy: POLICY, verdict: verdict("fail", ["all-pass", "checkout-green"]), policyDoc: { id: "checkout-pr", yaml: YAML, gates: gates(false) } });
   snapshot("failing-policy-failed", md);
-  assert.ok(md.startsWith(`${HEADER}\n\n> <sub><b>@\u200Boctocat</b> asked</sub>\n>\n> does this break checkout?\n\n> [!CAUTION]\n> **Merge blocked.** 4 of 4 tests failed, so the \`checkout-pr\` policy failed.\n\n@octocat **Yes`));
+  assert.ok(md.startsWith(`${HEADER}\n\n> **@\u200Boctocat** · does this break checkout?\n\n> [!CAUTION]\n> **Merge blocked.** 4 of 4 tests failed, so the \`checkout-pr\` policy failed.\n\n@octocat **Yes`));
   assert.ok(md.includes(`| **4** | **0** | **${icon("failed")} 4** | **${icon("failed")} Failed** |\n|:---:|:---:|:---:|:---:|\n| impacted | new in PR | failing | policy \`checkout-pr\` |`));
   assert.ok(md.includes("**To merge**\n- [ ] Fix the change, or update **Apply SPRING2026 without changing free shipping** if the new behaviour is intended\n"));
   assert.ok(md.includes("- [ ] Checkout tests green · required 100 %, this run 0 %"));
-  assert.ok(md.includes("<details open>\n<summary><b>Tests</b> · 4 ran · 4 failed</summary>"));
+  assert.ok(md.includes("<b>Tests</b> · 4 ran · 4 failed\n\n| | Test | What went wrong |"), "shown, not folded, when something failed");
   assert.ok(md.includes(`- **Apply a promo code to a cart** — ${icon("failed")}${icon("failed")} 2 of 2 failing`));
   assert.ok(md.includes(`**Policy \`checkout-pr\`** · ${icon("failed")} failed · 2 of 3 blocking gates failed, so the \`kane-cli / policy\` check blocks the merge`));
   assert.ok(md.includes(`| ${icon("failed")} | Checkout tests green | 100 % | 0 % |`));
@@ -137,14 +137,14 @@ test("snapshot: 50 tests under 8 requirements, squares capped at 10 then +n, and
 
 test("a non-run answer keeps the header, the quoted ask and @asker + reply, then Try next, without a scorecard or sections", () => {
   const md = renderComment({ asker: "octocat", latest: { asked: "help", reply: "I can check impact." }, picture: null, state: emptyState() });
-  assert.ok(md.startsWith(`${HEADER}\n\n> <sub><b>@\u200Boctocat</b> asked</sub>\n>\n> help\n\n@octocat I can check impact.`));
+  assert.ok(md.startsWith(`${HEADER}\n\n> **@\u200Boctocat** · help\n\n@octocat I can check impact.`));
   assert.ok(md.includes("**Try next**\n- `@kane-cli check impact` · which tests this change affects\n- `@kane-cli does this break anything?` · run the impacted tests and judge"));
   assert.doesNotMatch(md, /\| impacted|<details>|\[!/);
 });
 
 test("the asker is named in the quote even when the result notifies nobody", () => {
   const md = renderComment({ asker: null, askedBy: "octocat", latest: { asked: "help", reply: "x" }, picture: null, state: emptyState() });
-  assert.match(md, /> <sub><b>@\u200Boctocat<\/b> asked<\/sub>/);
+  assert.match(md, /> \*\*@\u200Boctocat\*\* · /);
   assert.equal(md.replace(/`[^`]*`/g, "").match(/@(?!\u200B)[A-Za-z0-9-]+/g), null);
 });
 

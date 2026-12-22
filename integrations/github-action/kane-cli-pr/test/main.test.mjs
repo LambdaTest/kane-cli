@@ -139,7 +139,7 @@ test("first ask creates kane's comment with @asker and rocket", async () => {
   assert.equal(all.length, 1);
   const body = all[0].body;
   assert.match(body, /\n@octocat /);
-  assert.match(body, /> why would this break checkout\?/);
+  assert.match(body, /^> \*\*@\u200B[A-Za-z0-9-]+\*\* · why would this break checkout\?$/m);
   assert.match(body, /ask @​bob/);
   assert.ok(!body.includes(FALLBACK_NOTE));
   assert.deepEqual(github.contents("issue", c.id), ["rocket"]);
@@ -333,7 +333,7 @@ test("progress edit shows \"Working on it…\" before the final body", async () 
   };
   await run(issueEvent(c), ENV, deps);
   assert.equal(seenAtCall.length, 1);
-  assert.match(seenAtCall[0], /^## <img [^\n]*kane-cli · gate-keeper\n\n> <sub><b>@\u200Boctocat<\/b> asked<\/sub>\n>\n> why would this break checkout\?\n\n> \[!NOTE\]\n> \*\*Working on it…\*\*/);
+  assert.match(seenAtCall[0], /^## <img [^\n]*kane-cli · gate-keeper\n\n> \*\*@\u200Boctocat\*\* · why would this break checkout\?\n\n> \[!NOTE\]\n> \*\*Working on it…\*\*/);
   assert.doesNotMatch(seenAtCall[0], /@octocat/, "the working comment mentions nobody");
   assert.ok(seenAtCall[0].includes(MARKER), "the progress comment keeps the marker");
   assert.deepEqual(github.contents("issue", c.id), ["rocket"]);
@@ -353,7 +353,7 @@ test("the working comment is a new comment, its quoted ask defanged, carrying th
   await run(issueEvent(c), ENV, deps);
   const working = github.writes[0];
   assert.equal(working.op, "create");
-  assert.match(working.body, /\n> @\u200Bbob explain/);
+  assert.match(working.body, /\n> \*\*@\u200B[A-Za-z0-9-]+\*\* · @\u200Bbob explain/);
   assert.equal(working.body.replace(/`[^`]*`/g, "").match(/@(?!\u200B)[A-Za-z0-9-]+/g), null, "no live mention (code spans notify nobody)");
   assert.deepEqual(readState([{ user: BOT, body: working.body }]).state, prevState, "state copied forward");
   assert.equal(github.comments.find((x) => x.id === 50).body, prior.body);
@@ -733,7 +733,7 @@ test("one sweep item failing is logged and the rest are still answered", async (
   const { github, requests, logs, deps } = setup({ comments: [c, bad, good], answer: (r) => ({ ...ANSWER, reply: `re: ${r.message.text}` }) });
   const create = github.createComment.bind(github);
   github.createComment = async (n, body) => {
-    if (body.includes("> explode")) throw new Error("boom");
+    if (body.includes(" · explode")) throw new Error("boom");
     return create(n, body);
   };
   await run(issueEvent(c), ENV, deps);

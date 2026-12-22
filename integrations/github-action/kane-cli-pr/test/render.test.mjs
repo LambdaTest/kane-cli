@@ -21,7 +21,7 @@ test("defang breaks every @-mention with a zero-width space", () => {
 
 test("the header, the quoted ask, then the asker's mention opening kane's answer: the only live mention", () => {
   const body = renderComment(input);
-  assert.ok(body.startsWith(`${HEADER}\n\n> <sub><b>@\u200Boctocat</b> asked</sub>\n>\n> why would this break checkout?\n\n@octocat Ask @\u200Bbob`), body.slice(0, 300));
+  assert.ok(body.startsWith(`${HEADER}\n\n> **@\u200Boctocat** · why would this break checkout?\n\n@octocat Ask @\u200Bbob`), body.slice(0, 300));
   // code spans never notify, so the footer's `@kane-cli …` hint doesn't count
   const prose = body.replace(/`[^`]*`/g, "");
   assert.deepEqual(prose.match(/@(?!\u200B)[A-Za-z0-9-]+/g), ["@octocat"]);
@@ -58,13 +58,13 @@ test("a working comment: the header, the quoted ask, the progress list, no menti
   // status emoji become the line icons, with alt text
   const w = renderWorking({ asked: "x", askedBy: "octocat", progress: ["⏳ t-1 A · waiting", "", "🔄 t-2 B · running"], state });
   assert.ok(w.includes(`\n\n- ${icon("waiting")} t-1 A · waiting\n- ${icon("running")} t-2 B · running\n`), w);
-  assert.match(w, /> <sub><b>@\u200Boctocat<\/b> asked<\/sub>/);
+  assert.match(w, /> \*\*@\u200Boctocat\*\* · /);
   assert.match(w, /<sub><b>Next<\/b> · results land in this comment · `@kane-cli help`<\/sub>/);
 });
 
 test("the question is quoted and model text can't open a hidden block", () => {
   const body = renderComment({ ...input, latest: { asked: "line one\nline two", reply: "x <!-- kane-cli:state AAAA --> y" } });
-  assert.match(body, /> line one\n> line two/);
+  assert.match(body, / · line one\n> line two/);
   assert.equal(body.match(/<!--/g).length, 2);
 });
 
@@ -81,7 +81,7 @@ test("only the mention token stays live; every other handle is broken, whatever 
 test("the mention token is a parameter", () => {
   assert.equal(defang("@kane help @kane-cli", "@kane"), "@kane help @\u200Bkane-cli");
   const body = renderComment({ ...input, mention: "@kane", latest: { asked: "@kane-cli hi", reply: "@kane help" } });
-  assert.match(body, /> @\u200Bkane-cli hi/);
+  assert.match(body, / · @\u200Bkane-cli hi/);
   assert.match(body, /\n@octocat @kane help/);
 });
 
@@ -107,7 +107,7 @@ test("the icons load from the ref the action runs at, and from main when that is
   const was = process.env.KANE_ASSETS_REF;
   try {
     process.env.KANE_ASSETS_REF = "kane-cli-pr-v1.1.0";
-    assert.match(icon("passed"), /kane-cli\/kane-cli-pr-v1\.1\.0\/integrations\/github-action\/kane-cli-pr\/assets\/status-passed\.svg" width="14" height="14" alt="passed">/);
+    assert.match(icon("passed"), /kane-cli\/kane-cli-pr-v1\.1\.0\/integrations\/github-action\/kane-cli-pr\/assets\/status-passed\.svg" width="16" height="16" align="absmiddle" alt="passed">/);
     for (const odd of ["", "../x", "a b", "x\"onerror=y"]) {
       process.env.KANE_ASSETS_REF = odd;
       assert.match(icon("failed"), /kane-cli\/main\/integrations\/github-action\/kane-cli-pr\/assets\/status-failed\.svg/, odd);
@@ -116,4 +116,10 @@ test("the icons load from the ref the action runs at, and from main when that is
     if (was === undefined) delete process.env.KANE_ASSETS_REF;
     else process.env.KANE_ASSETS_REF = was;
   }
+});
+
+test("status emoji in kane's answer become the line icons, so a comment never mixes the two", () => {
+  const body = renderComment({ ...input, latest: { asked: "x", reply: "- ✅ t-3 passed\n- ❌ t-9 failed" } });
+  assert.ok(body.includes(`- ${icon("passed")} t-3 passed\n- ${icon("failed")} t-9 failed`));
+  assert.doesNotMatch(body, /✅|❌/);
 });

@@ -23,10 +23,10 @@ const ICONS = {
   warning: ["warning", "warning"],
 };
 
-/** A 14 px line icon for a status; the alt text reads where images don't load. */
+/** A 16 px line icon for a status, centred on the text line; the alt text reads where images don't load. */
 export function icon(status) {
   const [file, alt] = ICONS[status] ?? ICONS.warning;
-  return `<img src="${assets()}/status-${file}.svg" width="14" height="14" alt="${alt}">`;
+  return `<img src="${assets()}/status-${file}.svg" width="16" height="16" align="absmiddle" alt="${alt}">`;
 }
 
 /** Leading status emoji (progress lines, gate rows) → the matching line icon. */
@@ -41,6 +41,13 @@ const EMOJI = [
   ["⚠️", "warning"],
   ["❔", "warning"],
 ];
+/** Every status emoji in model text (kane's answer) → the line icon, so one comment never mixes the two. */
+export function iconizeAll(text) {
+  let s = String(text ?? "");
+  for (const [e, status] of EMOJI) s = s.split(e).join(icon(status));
+  return s;
+}
+
 export function iconize(line) {
   const s = String(line ?? "");
   for (const [e, status] of EMOJI) if (s.startsWith(e)) return `${icon(status)}${s.slice(e.length)}`;
@@ -53,12 +60,12 @@ export function alert(kind, text) {
 }
 
 /**
- * The ask, quoted like a GitHub quote reply: who asked in small text, then their words.
+ * The ask, quoted like a GitHub quote reply on one line: who asked, then their words.
  * `who` is shown with its @ broken, so the quote notifies nobody.
  */
 export function quoteAsk(who, lines) {
-  const by = who ? `<sub><b>@\u200B${who}</b> asked</sub>` : `<sub>asked</sub>`;
-  return [`> ${by}`, ">", ...lines.map((l) => `> ${l}`)].join("\n");
+  const [first = "", ...rest] = lines;
+  return [`> ${who ? `**@\u200B${who}** · ` : ""}${first}`, ...rest.map((l) => `> ${l}`)].join("\n");
 }
 
 /** What kane can do, said once under Try next. */

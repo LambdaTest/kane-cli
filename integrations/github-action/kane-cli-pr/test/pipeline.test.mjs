@@ -139,7 +139,7 @@ test("auto_continue true: impact then run in one turn; the final comment comes a
   const body = all[0].body;
   assert.match(body, /\n@octocat /);
   assert.ok(body.includes(`| **1** | **1** | **${icon("failed")} 1** |`), "the scorecard: impacted, new, failing");
-  assert.match(body, /<summary><b>Tests<\/b> · 2 ran · 1 failed<\/summary>/);
+  assert.match(body, /<b>Tests<\/b> · 2 ran · 1 failed\n\n\| \| Test \|/);
   assert.ok(body.includes(`| ${icon("failed")} | **Apply gift wrap at checkout** | step 6: discount −$10.00, expected −$9.00 |`));
   assert.ok(body.includes(`| ${icon("passed")} | **Open cart from home banner** | passed in 41 s |`));
   assert.doesNotMatch(body, /Not in this folder/, "a fileless match is never a row");
@@ -657,8 +657,8 @@ test("after tests ran, the task's end starts a turn and its answer leads the res
   assert.deepEqual(w.conversation.followed, [2]);
   const body = kaneComments(w.github).at(-1).body;
   assert.match(body, /\n@octocat t-19 failed at step 6 \(1 of 2 passed\)\./);
-  assert.ok(body.indexOf("t-19 failed at step 6") < body.indexOf("<summary><b>Tests</b>"), "the answer sits above the code-drawn table");
-  assert.ok(body.indexOf("**Pass rate:** 50%") > body.indexOf("t-19 failed at step 6") && body.indexOf("**Pass rate:** 50%") < body.indexOf("<summary><b>Tests</b>"), "the task turn's blocks sit between its answer and the report");
+  assert.ok(body.indexOf("t-19 failed at step 6") < body.indexOf("<b>Tests</b> ·"), "the answer sits above the code-drawn table");
+  assert.ok(body.indexOf("**Pass rate:** 50%") > body.indexOf("t-19 failed at step 6") && body.indexOf("**Pass rate:** 50%") < body.indexOf("<b>Tests</b> ·"), "the task turn's blocks sit between its answer and the report");
   assert.equal(readState(w.github.comments).state.turns.at(-1).said, "t-19 failed at step 6 (1 of 2 passed).");
 });
 
@@ -776,7 +776,7 @@ test("a fileless match is left out of the table, the counts, the badges and the 
   const body = kaneComments(w.github).at(-1).body;
   assert.doesNotMatch(body, /Not in this folder|no file in this PR|t-9/);
   assert.ok(body.includes("| **1** | **1** |"));
-  assert.match(body, /<summary><b>Tests<\/b> · 2 ran · 1 failed<\/summary>/);
+  assert.match(body, /<b>Tests<\/b> · 2 ran · 1 failed\n\n\| \| Test \|/);
   const why = body.slice(body.indexOf("<b>Why these tests</b>"), body.indexOf("**Evidence** ·"));
   assert.match(why, /the change touches 2 requirements/, "the fileless test's requirement isn't counted");
   assert.match(why, /<sub>1 more matched test isn't in this repository, so it wasn't run\.<\/sub>\n<\/details>/);

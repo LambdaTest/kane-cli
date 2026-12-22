@@ -116,14 +116,15 @@ function testRow(r, res) {
 
 export function testsSection(rows, results) {
   const t = tally(rows, results);
-  // open when something failed: the failures are what the reader came for
-  const lines = [`<details${t.failed > 0 ? " open" : ""}>`, `<summary><b>Tests</b> · ${t.ran} ran · ${t.failed} failed</summary>`, `<br>`, ``, `| | Test | ${t.failed > 0 ? "What went wrong" : "Result"} |`, `|:---:|---|---|`];
+  const table = [`| | Test | ${t.failed > 0 ? "What went wrong" : "Result"} |`, `|:---:|---|---|`];
   for (const r of rows) {
-    const [icon, text] = testRow(r, t.byTest.get(r.test));
-    lines.push(`| ${icon} | **${cell(nameOf(r))}** | ${cell(text)} |`);
+    const [mark, text] = testRow(r, t.byTest.get(r.test));
+    table.push(`| ${mark} | **${cell(nameOf(r))}** | ${cell(text)} |`);
   }
-  lines.push(`</details>`);
-  return lines.join("\n");
+  const head = `<b>Tests</b> · ${t.ran} ran · ${t.failed} failed`;
+  // shown when something failed: the failures are what the reader came for (GitHub drops <details open>)
+  if (t.failed > 0) return [head, ``, ...table].join("\n");
+  return [`<details>`, `<summary>${head}</summary>`, `<br>`, ``, ...table, `</details>`].join("\n");
 }
 
 function squares(list, byTest) {

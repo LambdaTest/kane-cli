@@ -18,8 +18,7 @@ A result looks like this (trimmed):
 ```markdown
 ## kane-cli · gate-keeper
 
-> @octocat asked
-> does this break checkout?
+> @octocat · does this break checkout?
 
 > [!CAUTION]
 > Merge blocked. 2 of 4 tests failed, so the checkout-pr policy failed.
