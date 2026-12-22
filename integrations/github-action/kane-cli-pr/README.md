@@ -142,7 +142,7 @@ Who may ask and who may run is set by `access` in `.github/kane-cli.yml`. Anyone
 | `kane-env` | no | `prod` | TestMu environment kane-cli signs in to. Also picks the default `conversation-url` |
 | `conversation-url` | no | `""` | Base URL of kane's conversation API, ending in `/v1`. Empty uses the kane controller for `kane-env`: `https://kaneai-api.lambdatest.com/v16-controller/v1` |
 | `impact-base-url` | no | `""` | Advanced: point only the impact step at another controller. Leave empty |
-| `mention` | no | `@kane-cli` | The trigger word. The workflow's job-level `if` must test for the same word |
+| `mention` | no | `@kane-cli` | The word kane answers to: `@kane-cli` or `@KaneAI` (any case). kane's comments, hints and its note on new PRs then use that word. Set it on every kane step; the example workflow's `if` already starts the job for either word |
 | `bot-login` | no | `github-actions[bot]` | The login `github-token` writes as, so kane recognises its own comments. Change it with a GitHub App or user token |
 | `pipeline` | no | `true` | `false` is a dry run: kane says what it would do and runs nothing |
 | `pr-path` | no | `pr` | Where the workflow checked out the PR head, relative to the workspace |

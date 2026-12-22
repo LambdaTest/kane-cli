@@ -40,8 +40,9 @@ jobs:
   kane:
     # Bot comments and comments without the trigger word never start a job, so they can't take
     # the one waiting slot a person's comment needs (contains() is case-insensitive).
-    # The word here must match the action's `mention` input (default @kane-cli).
-    if: github.event.comment.user.type != 'Bot' && contains(github.event.comment.body, '@kane-cli')
+    # Both words kane can answer to start the job; the action's `mention` input (default @kane-cli,
+    # or @KaneAI) decides which one it answers.
+    if: github.event.comment.user.type != 'Bot' && (contains(github.event.comment.body, '@kane-cli') || contains(github.event.comment.body, '@kaneai'))
     # One kane job per PR at a time; a second comment waits for the first to finish.
     concurrency:
       group: kane-${{ github.event.issue.number || github.event.pull_request.number }}

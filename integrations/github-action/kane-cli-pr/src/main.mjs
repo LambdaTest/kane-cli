@@ -4,7 +4,7 @@ import { readFile } from "node:fs/promises";
 import { appendFileSync, existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { extractMention } from "./mention.mjs";
+import { extractMention, mentionOf, unknownMention, DEFAULT_MENTION, MENTIONS } from "./mention.mjs";
 import { parseConfig, ConfigError, CONFIG_PATH } from "./config.mjs";
 import { intro } from "./intro.mjs";
 import { readState, addTurns, emptyState, answeredUpto, KANE_LOGIN } from "./state.mjs";
@@ -31,7 +31,7 @@ import { stopApp } from "./app.mjs";
 export const NOTIFY_ON_RESULT = true;
 
 export { CONFIG_PATH };
-export const DEFAULT_MENTION = "@kane-cli";
+export { DEFAULT_MENTION, MENTIONS };
 export const MAX_UNDERSTOOD = 120;
 export const MAX_SWEEP = 5;
 
@@ -42,7 +42,6 @@ export const FORK = "kane doesn't answer on pull requests from forks: the workfl
 const askRefusal = (ask) => `Only ${ask.join(", ")} can ask kane here.`;
 
 const isBot = (user) => user?.type === "Bot" || /\[bot\]$/.test(user?.login ?? "");
-const mentionOf = (env) => (/^@[A-Za-z0-9_-]+$/.test(env.KANE_MENTION ?? "") ? env.KANE_MENTION : DEFAULT_MENTION);
 
 /** Repo permissions that count as MEMBER when the comment's association isn't listed. */
 export const WRITE_PLUS = ["admin", "maintain", "write"];
@@ -455,6 +454,7 @@ export async function run(event, env, deps) {
   const number = review ? event.pull_request?.number : event.issue?.number;
   if (number == null) return;
   const mention = mentionOf(env);
+  if (unknownMention(env)) log(`::warning::mention must be one of ${MENTIONS.join(", ")}; kane answers ${mention}.`);
   const ctx = {
     github,
     pipeline: makePipeline(env, deps),

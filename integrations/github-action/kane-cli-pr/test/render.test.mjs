@@ -78,11 +78,11 @@ test("only the mention token stays live; every other handle is broken, whatever 
   assert.equal(defang("@kane-cli help, @Kane-CLI: go ahead, `@KANE-CLI check`"), "@kane-cli help, @Kane-CLI: go ahead, `@KANE-CLI check`");
 });
 
-test("the mention token is a parameter", () => {
-  assert.equal(defang("@kane help @kane-cli", "@kane"), "@kane help @\u200Bkane-cli");
-  const body = renderComment({ ...input, mention: "@kane", latest: { asked: "@kane-cli hi", reply: "@kane help" } });
-  assert.match(body, / · @\u200Bkane-cli hi/);
-  assert.match(body, /\n@octocat @kane help/);
+test("the mention token is a parameter: it alone stays live, and the other word is written as it", () => {
+  assert.equal(defang("@KaneAI help @kane-cli @bob", "@KaneAI"), "@KaneAI help @\u200Bkane-cli @\u200Bbob");
+  const body = renderComment({ ...input, mention: "@KaneAI", latest: { asked: "@kane-cli hi", reply: "@kane-cli help" } });
+  assert.match(body, / · @KaneAI hi/);
+  assert.match(body, /\n@octocat @KaneAI help/);
 });
 
 test("a hint copied from a rendered help reply is a valid request", () => {
@@ -132,4 +132,11 @@ test("above a run report the answer keeps its first paragraph and folds the rest
   assert.ok(body.indexOf("REPORT") > body.indexOf("</details>"));
   const plain = renderComment({ ...input, latest: { asked: "x", reply: "one.\n\ntwo." } });
   assert.match(plain, /one\.\n\ntwo\./, "without a report the answer is whole");
+});
+
+test("with @KaneAI every word kane writes is @KaneAI: its answer, the fallback, hints and Try next", () => {
+  const body = renderComment({ ...input, mention: "@KaneAI", latest: { asked: "@KaneAI hi", reply: `Try \`@kane-cli go ahead\`.\n\n${USAGE}` } });
+  assert.doesNotMatch(body.replace(/<!--[\s\S]*?-->/g, ""), /@kane-cli/i);
+  assert.match(body, /`@KaneAI go ahead`/);
+  assert.match(body, /`@KaneAI help`/);
 });

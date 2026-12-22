@@ -63,7 +63,7 @@ inputs:
     required: false
     default: ""
   mention:
-    description: "The trigger word. The calling workflow's job-level `if` must test for the same word."
+    description: "The word kane answers to: @kane-cli (default) or @KaneAI, matched in any case. kane's comments then name that word everywhere. Set the same value on every kane step (run, report, intro). Any other value warns and uses @kane-cli."
     required: false
     default: "@kane-cli"
   bot-login:

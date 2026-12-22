@@ -66,10 +66,10 @@ test("posted once on a new PR; not on a draft, a second time, other actions, or 
 
 test("a settings problem is said in the note; a refused post (a fork's token) only logs", async () => {
   const bad = github({ config: "parallel: 99\n", link: null });
-  await intro({ action: "ready_for_review", pull_request: pull }, { KANE_MENTION: "@kane" }, { github: bad });
+  await intro({ action: "ready_for_review", pull_request: pull }, {}, { github: bad });
   assert.match(bad.posted[0].body, /\| Settings \| \.github\/kane-cli\.yml has a problem: parallel must be/);
   assert.match(bad.posted[0].body, /no project yet: link one in `\.testmuai\/assurance\.json`/);
-  assert.match(bad.posted[0].body, /`@kane which tests/);
+  assert.match(bad.posted[0].body, /`@kane-cli which tests/);
   const logs = [];
   await intro({ action: "opened", pull_request: pull }, {}, { github: github({ refuse: true }), log: (m) => logs.push(m) });
   assert.match(logs.join("\n"), /couldn't post its note/);
@@ -85,4 +85,11 @@ test("intro is a true/false setting, on by default", () => {
   assert.equal(parseConfig("").intro, true);
   assert.equal(parseConfig("intro: false").intro, false);
   assert.throws(() => parseConfig("intro: maybe"), /intro must be true or false/);
+});
+
+test("the note names the repo's word", async () => {
+  const g = github();
+  await intro({ action: "opened", pull_request: pull }, { KANE_MENTION: "@kaneai" }, { github: g });
+  assert.match(g.posted[0].body, /`@KaneAI which tests does this PR impact\?`/);
+  assert.doesNotMatch(g.posted[0].body, /@kane-cli/);
 });

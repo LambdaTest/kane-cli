@@ -1,5 +1,6 @@
 // kane's comments on the PR, one per request: the working comment while it runs, then the
 // result (latest answer, current picture, hidden state). The PR thread is the history.
+import { asMention } from "./mention.mjs";
 import { caseRef } from "./cases.mjs";
 import { MARKER, writeState } from "./state.mjs";
 import { HEADER, splitCard } from "./final.mjs";
@@ -22,7 +23,8 @@ export function defang(text, mention = "@kane-cli") {
 
 /** Defanged, and unable to open an HTML comment (so never a fake state block). */
 function safe(text, mention) {
-  return defang(text, mention).replace(/<!--/g, "&lt;!--");
+  // kane's answer and the fallback lines name the repo's own trigger word
+  return defang(asMention(text, mention), mention).replace(/<!--/g, "&lt;!--");
 }
 
 /** One line of defanged text, at most `max` chars (ends in … when cut). */

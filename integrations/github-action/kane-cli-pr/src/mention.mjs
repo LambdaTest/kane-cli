@@ -1,5 +1,23 @@
 // Finds a `@kane-cli` request in a comment body (mirrors kane-github-app/src/mention.ts).
 
+/** The words kane can answer to: a repo picks one (the action's `mention` input). The first is the default. */
+export const MENTIONS = ["@kane-cli", "@KaneAI"];
+export const DEFAULT_MENTION = MENTIONS[0];
+
+/** The trigger word for `env.KANE_MENTION`, in its own spelling; the default when unset or not one of MENTIONS. */
+export function mentionOf(env = {}) {
+  const v = String(env.KANE_MENTION ?? "").trim().toLowerCase();
+  return MENTIONS.find((m) => m.toLowerCase() === v) ?? DEFAULT_MENTION;
+}
+
+/** True when KANE_MENTION is set to something kane can't answer to (the run warns and uses the default). */
+export const unknownMention = (env = {}) => String(env.KANE_MENTION ?? "").trim() !== "" && !MENTIONS.some((m) => m.toLowerCase() === String(env.KANE_MENTION).trim().toLowerCase());
+
+const WORD = new RegExp(`(?<![A-Za-z0-9_-])(?:${MENTIONS.map((m) => m.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})(?![A-Za-z0-9_-])`, "gi");
+
+/** Every trigger word in `text` (kane's answer, the fallback lines) written as `mention`, so a comment names one word. */
+export const asMention = (text, mention = DEFAULT_MENTION) => String(text ?? "").replace(WORD, mention);
+
 const FENCE = /^\s*(```|~~~)/;
 
 function escapeRegExp(s) {

@@ -13,6 +13,7 @@ A new look for kane's comments.
 - Above a run report, kane's answer keeps its first paragraph; the rest is folded.
 - Tests are named by their Test Manager case (`TC-123`), linked to the case page. New input `test-manager-url` for a Test Manager at another address.
 - kane leaves a note on each new PR: what it changes, the linked project and policy, and what to ask. It needs no sign-in and no credits; `intro: false` in `.github/kane-cli.yml` turns it off. The example workflow adds the `pull_request` event and a small `intro` job.
+- The trigger word can be `@KaneAI` instead of `@kane-cli` (the `mention` input; the default stays `@kane-cli`). Only these two are accepted. kane's comments, hints, fallback lines and its note on new PRs name the chosen word, and its answers are rewritten to it. The example workflow's `if` starts the job for either word.
 - Every comment ends with Try next: up to three `@kane-cli` asks that fit what just happened.
 - Charts are horizontal bars in blue, with failing verdicts in red and the value on each bar, readable on GitHub's light and dark themes.
 
