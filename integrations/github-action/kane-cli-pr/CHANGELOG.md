@@ -8,8 +8,11 @@ A new look for kane's comments.
 
 - The ask is quoted at the top like a GitHub quote reply, naming who asked without notifying them.
 - A judged run opens with an alert: a red "Merge blocked" when the policy failed, a green "Clear to merge" when it passed.
-- The badges are now a scorecard (impacted, new, failing or passing, healed, policy), and a run with failures lists what to do before merging.
-- Status marks are small line icons instead of emoji. Only the policy gates that didn't pass are shown; the rest, and the policy file, are folded.
+- The badges are now a small scorecard at the top right (impacted, new, failing or passing, healed, policy), and a run with failures lists what to do before merging.
+- Status marks are small line icons in GitHub's alert colours, also in kane's own answer. Tests and Policy are folded, with the counts and the result in each title.
+- Above a run report, kane's answer keeps its first paragraph; the rest is folded.
+- Tests are named by their Test Manager case (`TC-123`), linked to the case page. New input `test-manager-url` for a Test Manager at another address.
+- kane leaves a note on each new PR: what it changes, the linked project and policy, and what to ask. It needs no sign-in and no credits; `intro: false` in `.github/kane-cli.yml` turns it off. The example workflow adds the `pull_request` event and a small `intro` job.
 - Every comment ends with Try next: up to three `@kane-cli` asks that fit what just happened.
 - Charts are horizontal bars in blue, with failing verdicts in red and the value on each bar, readable on GitHub's light and dark themes.
 

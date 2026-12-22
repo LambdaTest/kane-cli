@@ -6,11 +6,11 @@ Ask Kane CLI about a pull request in a PR comment. A reviewer writes `@kane-cli 
 
 ## What it does
 
-1. Starts on a new `issue_comment` or `pull_request_review_comment` that contains `@kane-cli` (bots and other comments never start a job)
+1. Starts on a new `issue_comment` or `pull_request_review_comment` that contains `@kane-cli` (bots and other comments never start a job). On a new pull request it leaves one note: what the PR changes, how kane is set up for the repository, and what to ask (`intro: false` turns it off)
 2. Answers in kane's conversation for the PR: one conversation per pull request, so later comments carry on where earlier ones left off. When the conversation can't be reached, it falls back to simple word rules and says so under its reply
 3. Checks impact: `kane-cli context impact` on the PR's diff names the existing tests the change affects, with a reason each, and splits them into **impacted** (the test exists on the base branch) and **new in this PR**
 4. Starts the PR's app on the runner (`app.start` in `.github/kane-cli.yml`) and runs those tests with `kane-cli testrun run --override-start-url <app.url> --policy <policy>`
-5. Edits one comment with live progress while it works (a line per test with its status), then posts the result and completes the checks `kane-cli / tests` and `kane-cli / policy`
+5. Edits one comment with live progress while it works (a line per test with its status), then posts the result and completes the checks `kane-cli / tests` and `kane-cli / policy`. Tests are named by their Test Manager case (`TC-123`), linked to the case page; set the `test-manager-url` input when your Test Manager is not https://test-manager.lambdatest.com
 6. Uploads the sealed evidence pack as an artifact and links it to the hosted viewer (https://evidence.lambdatest.com)
 
 A result looks like this (trimmed):
@@ -179,6 +179,7 @@ kane reads this file from the default branch on every comment, so a pull request
 | `access.run` | `[OWNER, MEMBER, COLLABORATOR]` | Associations that may make kane run tests |
 | `policies` | `{}` | Named policies a request can pick: `name: path` |
 | `policy` | none | The policy file every run is judged against. Applied only when the installed kane-cli has `testrun run --policy` |
+| `intro` | `true` | `true`: kane leaves a note on each new PR (opened, reopened, or marked ready for review) with what it changes, the linked project and policy, and what to ask. Built from the PR and these files, with no sign-in and no credits. `false`: no note |
 | `auto_continue` | `true` | `true`: an impact check runs the impacted tests straight away. `false`: kane lists them and waits for `go ahead` |
 | `heal` | `true` | `true` lets adaptive heal re-record a step that no longer matches the page; a healed test is marked 🩹 in the comment. `false` passes `--no-adaptive-heal`, so the gate reports what it saw |
 | `parallel` | `1` | Tests run at once on the runner (1 to 8), one Chrome each |

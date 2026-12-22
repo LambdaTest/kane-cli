@@ -1,5 +1,6 @@
 // kane's comments on the PR, one per request: the working comment while it runs, then the
 // result (latest answer, current picture, hidden state). The PR thread is the history.
+import { caseRef } from "./cases.mjs";
 import { MARKER, writeState } from "./state.mjs";
 import { HEADER, splitCard } from "./final.mjs";
 import { renderBlocks, unlinkBlocks } from "./conversation/blocks.mjs";
@@ -69,7 +70,7 @@ export function renderWorking({ asked, askedBy = null, progress = [], state, men
  * left live in the text. `fallback` adds FALLBACK_NOTE under the answer. `report` (a run's
  * scorecard and sections, final.mjs) replaces the picture and the answer's Try next.
  */
-export function renderComment({ asker, askedBy = asker, latest, picture, state, mention = "@kane-cli", fallback = false, report = null, verdict = null }) {
+export function renderComment({ asker, askedBy = asker, latest, picture, state, mention = "@kane-cli", fallback = false, report = null, verdict = null, cases = state?.impacted ?? [] }) {
   const who = asker == null ? "" : `${/^[A-Za-z0-9-]+$/.test(asker) ? `@${asker}` : safe(asker, mention)} `;
   // a run's scorecard floats top right, beside the ask, the alert and the answer
   const [card, rest] = report ? splitCard(safe(report, mention).trim()) : [null, null];
@@ -77,7 +78,7 @@ export function renderComment({ asker, askedBy = asker, latest, picture, state, 
   if (card) parts.push(card, "");
   parts.push(quote(askedBy, latest.asked, mention), "");
   if (verdict) parts.push(verdict, "");
-  const answer = iconizeAll(safe(unlinkBlocks(latest.reply, latest.blocks), mention).trim());
+  const answer = linkCases(iconizeAll(safe(unlinkBlocks(latest.reply, latest.blocks), mention).trim()), cases);
   parts.push(`${who}${report ? leadOf(answer) : answer}`);
   if (fallback) parts.push(FALLBACK_NOTE);
   // the tables, figures and charts the conversation built from the tools' own numbers, under the answer
@@ -100,4 +101,15 @@ function leadOf(answer) {
   const [first, ...more] = answer.split(/\n\s*\n/);
   const rest = more.join("\n\n").trim();
   return rest ? [first, "", "<details>", "<summary>More from kane</summary>", "<br>", "", rest, "", "</details>"].join("\n") : first;
+}
+
+/**
+ * kane's answer names tests by their project ids (`t-9`); where a test's Test Manager case is
+ * known the id becomes the linked case (TC-123), as the team knows it.
+ */
+export function linkCases(text, rows) {
+  const refs = new Map((rows ?? []).flatMap((r) => (r?.test && caseRef(r) ? [[String(r.test).toLowerCase(), caseRef(r)]] : [])));
+  if (refs.size === 0) return text;
+  // a code span holding only the id, or the bare id as a word; never inside a link or another code span
+  return String(text).replace(/`([A-Za-z]+-\d+)`|(?<![\w/\[(.-])([A-Za-z]+-\d+)(?![\w\]-])/g, (m, coded, bare) => refs.get(String(coded ?? bare).toLowerCase()) ?? m);
 }

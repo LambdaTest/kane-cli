@@ -11,6 +11,8 @@ inputs:
       "run": answer the comment (and sweep missed ones); impact and tests run here. A turn that ran
       tests leaves its result for "report", because the comment carries the evidence link and the
       pack is uploaded between the two steps. "report": post that result and complete the checks.
+      "intro": on a pull_request event, post kane's note on the new PR (what it changes, what to ask);
+      needs only github-token. `intro: false` in .github/kane-cli.yml turns it off.
     required: false
     default: "run"
   auth:
@@ -54,6 +56,10 @@ inputs:
     default: ""
   impact-base-url:
     description: "Advanced: point only the impact step at another controller (sets TESTMUAI_BASE_URL for kane-cli context impact). Leave empty."
+    required: false
+    default: ""
+  test-manager-url:
+    description: "The Test Manager web address the comment links each test's case (TC-123) to. Empty uses https://test-manager.lambdatest.com."
     required: false
     default: ""
   mention:
@@ -106,7 +112,7 @@ runs:
       env:
         KANE_PHASE: ${{ inputs.phase }}
       run: |
-        if [ "$KANE_PHASE" = "report" ] && [ -d "$GITHUB_ACTION_PATH/node_modules/yaml" ]; then exit 0; fi
+        if { [ "$KANE_PHASE" = "report" ] || [ "$KANE_PHASE" = "intro" ]; } && [ -d "$GITHUB_ACTION_PATH/node_modules/yaml" ]; then exit 0; fi
         npm ci --omit=dev --no-audit --no-fund --prefix "$GITHUB_ACTION_PATH"
 
     - name: Set up Chrome
@@ -164,6 +170,7 @@ runs:
         # the ref this action runs at: the comment's icons load from it
         KANE_ASSETS_REF: ${{ github.action_ref }}
         KANE_STATE_DIR: ${{ runner.temp }}/kane-cli-pr
+        KANE_TEST_MANAGER_URL: ${{ inputs.test-manager-url }}
       run: node "$GITHUB_ACTION_PATH/src/main.mjs"
 
     - name: Stop the PR's app; remove kane-cli's per-job login

@@ -18,6 +18,8 @@ policy: .github/kane/checkout-policy.yaml
 
 # true: an impact check runs the impacted tests straight away. false: kane lists them and asks.
 auto_continue: true
+# true: kane leaves a note on each new PR saying what it changes and what to ask.
+intro: true
 
 # true (the default) lets adaptive heal re-record a step that no longer matches the page; the comment marks a healed test.
 # false passes --no-adaptive-heal, so the gate reports what it saw.

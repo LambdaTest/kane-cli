@@ -6,6 +6,7 @@ const DEFAULT = ["OWNER", "MEMBER", "COLLABORATOR"];
 
 test("no file gives the defaults", () => {
   assert.deepEqual(parseConfig(null), {
+    intro: true,
     access: { ask: DEFAULT, run: DEFAULT },
     policies: [],
     policyPaths: {},
@@ -23,6 +24,7 @@ test("a full file is read", () => {
     "version: 1\naccess:\n  ask: [OWNER, MEMBER, COLLABORATOR, CONTRIBUTOR]\n  run: [OWNER]\npolicies:\n  checkout: .github/kane/checkout-policy.yaml\nauto_continue: true\n",
   );
   assert.deepEqual(c, {
+    intro: true,
     access: { ask: ["OWNER", "MEMBER", "COLLABORATOR", "CONTRIBUTOR"], run: ["OWNER"] },
     policies: ["checkout"],
     policyPaths: { checkout: ".github/kane/checkout-policy.yaml" },

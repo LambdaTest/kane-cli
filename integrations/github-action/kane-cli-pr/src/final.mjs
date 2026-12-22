@@ -1,5 +1,6 @@
 // The final comment's run report, in its approved layout: scorecard, To merge, Tests, Policy,
 // Why these tests, Evidence, Try next, footer. Every value comes from the run.
+import { caseRef } from "./cases.mjs";
 import { icon, alert, tryNext } from "./look.mjs";
 
 export const MASCOT_URL = "https://raw.githubusercontent.com/LambdaTest/kane-cli/main/integrations/github-action/kane-cli-pr/assets/kane-mascot.png";
@@ -13,6 +14,8 @@ export const MAX_POLICY_YAML = 6000;
 const FAILING = new Set(["failed", "broken", "interrupted"]);
 const cell = (s) => String(s ?? "").replace(/\r?\n/g, " ").replace(/\|/g, "\\|").trim();
 const nameOf = (r) => r.title || r.test;
+/** "[TC-123](link) · " before a test's name when its Test Manager case is known. */
+const refOf = (r) => (caseRef(r) ? `${caseRef(r)} · ` : "");
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 export const evidenceLink = (repo, artifactId) => `${EVIDENCE_VIEWER}?pack=gh-artifact:${repo}/${artifactId}`;
@@ -110,7 +113,7 @@ export function toMerge({ rows, results, ran, policy, verdict, policyDoc }) {
   const gates = judged ? failedBlocking(policyDoc) : [];
   if (!failing.length && !gates.length) return null;
   // what went wrong is in the Tests table right under this, so an item names the test only
-  const items = failing.slice(0, MAX_TODO).map((r) => `- [ ] Fix the change, or update **${cell(nameOf(r))}** if the new behaviour is intended`);
+  const items = failing.slice(0, MAX_TODO).map((r) => `- [ ] Fix the change, or update ${refOf(r)}**${cell(nameOf(r))}** if the new behaviour is intended`);
   if (failing.length > MAX_TODO) items.push(`- [ ] ${plural(failing.length - MAX_TODO, "more failing test")}`);
   for (const g of gates) items.push(`- [ ] ${cell(g.message || g.id)} · required ${cell(required(g))}, this run ${cell(gateValue(g.metric, g.actual))}`);
   return [judged && verdict.result === "fail" ? "**To merge**" : "**To fix**", ...items].join("\n");
@@ -133,7 +136,7 @@ export function testsSection(rows, results) {
   for (const r of rows) {
     const [mark, text] = testRow(r, t.byTest.get(r.test));
     // the icon leads the name: a narrow icon column draws it smaller than the text around it
-    lines.push(`| ${mark} **${cell(nameOf(r))}** | ${cell(text)} |`);
+    lines.push(`| ${mark} ${refOf(r)}**${cell(nameOf(r))}** | ${cell(text)} |`);
   }
   lines.push(`</details>`);
   return lines.join("\n");
@@ -184,7 +187,7 @@ export function whySection({ rows, results, ran, files = [], fileless = 0, defau
     const s = String(r.reason ?? "").replace(/\s+/g, " ").trim();
     return s ? ` — <i>${cell(s.length > 220 ? s.slice(0, 219) + "…" : s)}</i>` : "";
   };
-  const item = (r) => `  - ${cell(nameOf(r))}${r.path ? "" : " *(no file in this PR)*"}${reasonOf(r)}`;
+  const item = (r) => `  - ${refOf(r)}${cell(nameOf(r))}${r.path ? "" : " *(no file in this PR)*"}${reasonOf(r)}`;
   for (const g of groups) {
     const f = g.tests.filter((r) => FAILING.has(t.byTest.get(r.test)?.verdict)).length;
     const status = ran ? ` — ${squares(g.tests, t.byTest)} ${f} of ${g.tests.length} failing` : ` — ${g.tests.length} test${g.tests.length === 1 ? "" : "s"}`;

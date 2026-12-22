@@ -2,6 +2,9 @@
 // tests run (policy, heal, app).
 import { parse } from "yaml";
 
+/** Where the repo keeps kane's settings (read from the default branch). */
+export const CONFIG_PATH = ".github/kane-cli.yml";
+
 export class ConfigError extends Error {
   constructor(message) {
     super(message);
@@ -64,7 +67,12 @@ export function parseConfig(yamlText) {
   const heal = doc.heal ?? true;
   if (typeof heal !== "boolean") throw new ConfigError("heal must be true or false.");
 
+  // default true: kane leaves a note on each new PR saying what it can do
+  const intro = doc.intro ?? true;
+  if (typeof intro !== "boolean") throw new ConfigError("intro must be true or false.");
+
   return {
+    intro,
     access: { ask: accessList(access, "ask"), run: accessList(access, "run") },
     policies: Object.keys(policyPaths),
     policyPaths,

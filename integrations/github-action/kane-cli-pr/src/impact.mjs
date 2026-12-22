@@ -143,7 +143,7 @@ export async function runImpact({ kane, cwd, baseSha, diff, tmp, baseUrl = null 
     t.use_case && typeof t.use_case === "object"
       ? [{ id: String(t.use_case.id), title: t.use_case.title ?? ucTitle.get(String(t.use_case.id).toLowerCase()) ?? null }]
       : (t.use_cases ?? []).map((id) => ({ id: String(id), title: ucTitle.get(String(id).toLowerCase()) ?? null }));
-  const rows = result.tests.map((t) => ({ test: String(t.id), title: t.title ?? null, why: whyOf(t, result), reason: judgeReason(t), path: t.path ?? null, use_cases: useCasesOf(t) }));
+  const rows = result.tests.map((t) => ({ test: String(t.id), test_case: typeof t.test_case === "string" ? t.test_case : null, title: t.title ?? null, why: whyOf(t, result), reason: judgeReason(t), path: t.path ?? null, use_cases: useCasesOf(t) }));
   return splitByBase(rows, { cwd, baseSha });
 }
 

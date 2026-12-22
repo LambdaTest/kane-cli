@@ -5,7 +5,8 @@ import { appendFileSync, existsSync, readFileSync, rmSync, writeFileSync } from 
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { extractMention } from "./mention.mjs";
-import { parseConfig, ConfigError } from "./config.mjs";
+import { parseConfig, ConfigError, CONFIG_PATH } from "./config.mjs";
+import { intro } from "./intro.mjs";
 import { readState, addTurns, emptyState, answeredUpto, KANE_LOGIN } from "./state.mjs";
 import { renderComment, renderWorking, oneLine } from "./render.mjs";
 import { fallbackAnswer, COULDNT_READ } from "./fallback.mjs";
@@ -29,7 +30,7 @@ import { stopApp } from "./app.mjs";
  */
 export const NOTIFY_ON_RESULT = true;
 
-export const CONFIG_PATH = ".github/kane-cli.yml";
+export { CONFIG_PATH };
 export const DEFAULT_MENTION = "@kane-cli";
 export const MAX_UNDERSTOOD = 120;
 export const MAX_SWEEP = 5;
@@ -749,6 +750,12 @@ async function postSignInFailure(env, error, log) {
 
 async function main() {
   const log = (m) => console.log(m);
+  // the note on a new PR needs only the GitHub token: no sign-in, so a fork's PR doesn't fail on secrets
+  if (process.env.KANE_PHASE === "intro") {
+    const env = process.env;
+    const github = new GitHub(env.GITHUB_TOKEN, env.GITHUB_REPOSITORY, env.GITHUB_API_URL || undefined);
+    return intro(JSON.parse(await readFile(env.GITHUB_EVENT_PATH, "utf8")), env, { github, log });
+  }
   const { env, github, refresher } = await setup(process.env, { log });
   const deps = { github, refresher, now: Date.now, log };
   if (env.KANE_PHASE === "report") return report(env, deps);
