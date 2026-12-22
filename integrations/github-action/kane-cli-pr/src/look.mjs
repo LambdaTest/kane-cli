@@ -75,7 +75,7 @@ export function quoteAsk(who, lines) {
 export const CAN_ALSO = "kane can also check impact, run any project test, chart results and explain a policy";
 
 /** Try next: up to 3 [ask, why] pairs, each ask a full copyable `@kane-cli …` line. */
-export function tryNext(asks, mention = "@KaneAI") {
+export function tryNext(asks, mention = "@kane-cli") {
   const items = asks.slice(0, 3).map(([ask, why]) => `- \`${mention} ${ask}\`${why ? ` · ${why}` : ""}`);
   return ["**Try next**", ...items, "", `<sub>${CAN_ALSO} · \`${mention} help\`</sub>`].join("\n");
 }

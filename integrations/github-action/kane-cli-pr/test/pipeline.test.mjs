@@ -76,8 +76,6 @@ function world({ cfg = config(), kane = {}, comments = [] } = {}) {
   });
   const env = {
     GITHUB_EVENT_NAME: "issue_comment",
-    // these comments use the older word, as a repo that set mention: "@kane-cli" does
-    KANE_MENTION: "@kane-cli",
     KANE_CONVERSATION_URL: "https://controller.test/v1",
     LT_USERNAME: "lt-user",
     LT_ACCESS_KEY: "lt-secret-key",

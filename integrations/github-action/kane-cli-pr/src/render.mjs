@@ -1,6 +1,5 @@
 // kane's comments on the PR, one per request: the working comment while it runs, then the
 // result (latest answer, current picture, hidden state). The PR thread is the history.
-import { asMention } from "./mention.mjs";
 import { caseRef } from "./cases.mjs";
 import { MARKER, writeState } from "./state.mjs";
 import { HEADER, splitCard } from "./final.mjs";
@@ -16,15 +15,14 @@ const escapeRegExp = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
  * The one exception is the `mention` token itself (case-insensitive, as a whole token):
  * it isn't a GitHub account, so it pings nobody, and kane's `@kane-cli …` hints stay copyable.
  */
-export function defang(text, mention = "@KaneAI") {
+export function defang(text, mention = "@kane-cli") {
   const name = escapeRegExp(mention.replace(/^@/, ""));
   return String(text ?? "").replace(new RegExp(`@(?!${name}(?![A-Za-z0-9_-]))(?=[A-Za-z0-9_-])`, "gi"), "@\u200B");
 }
 
 /** Defanged, and unable to open an HTML comment (so never a fake state block). */
 function safe(text, mention) {
-  // kane's answer and the fallback lines name the repo's own trigger word
-  return defang(asMention(text, mention), mention).replace(/<!--/g, "&lt;!--");
+  return defang(text, mention).replace(/<!--/g, "&lt;!--");
 }
 
 /** One line of defanged text, at most `max` chars (ends in … when cut). */
@@ -53,7 +51,7 @@ export const MAX_WORKING = 120;
  * note and the progress list (one line per test while tests run, status icons), then the hidden
  * state (copied forward). It mentions nobody: the result is what notifies.
  */
-export function renderWorking({ asked, askedBy = null, progress = [], state, mention = "@KaneAI", answer = null }) {
+export function renderWorking({ asked, askedBy = null, progress = [], state, mention = "@kane-cli", answer = null }) {
   const parts = [HEADER, "", quote(askedBy, asked, mention), ""];
   // kane's answer so far (a task it started): what it said it would do, above the live progress
   if (answer && String(answer).trim()) parts.push(iconizeAll(safe(answer, mention).trim()), "");
@@ -72,7 +70,7 @@ export function renderWorking({ asked, askedBy = null, progress = [], state, men
  * left live in the text. `fallback` adds FALLBACK_NOTE under the answer. `report` (a run's
  * scorecard and sections, final.mjs) replaces the picture and the answer's Try next.
  */
-export function renderComment({ asker, askedBy = asker, latest, picture, state, mention = "@KaneAI", fallback = false, report = null, verdict = null, cases = state?.impacted ?? [] }) {
+export function renderComment({ asker, askedBy = asker, latest, picture, state, mention = "@kane-cli", fallback = false, report = null, verdict = null, cases = state?.impacted ?? [] }) {
   const who = asker == null ? "" : `${/^[A-Za-z0-9-]+$/.test(asker) ? `@${asker}` : safe(asker, mention)} `;
   // a run's scorecard floats top right, beside the ask, the alert and the answer
   const [card, rest] = report ? splitCard(safe(report, mention).trim()) : [null, null];

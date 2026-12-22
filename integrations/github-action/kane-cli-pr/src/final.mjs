@@ -318,7 +318,7 @@ export function nextAsks({ rows, results, ran, policy }) {
  * The verdict alert (verdictAlert) goes above the answer, so it isn't part of this.
  */
 export function renderRunReport(d) {
-  const mention = d.mention ?? "@KaneAI";
+  const mention = d.mention ?? "@kane-cli";
   const rows = d.rows ?? [];
   const parts = [scorecard(d)];
   if (d.runError) parts.push(`${icon("warning")} kane-cli: ${cell(d.runError)}`);

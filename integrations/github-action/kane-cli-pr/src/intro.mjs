@@ -4,7 +4,6 @@
 import { CONFIG_PATH, ConfigError, parseConfig } from "./config.mjs";
 import { HEADER } from "./final.mjs";
 import { PROJECT_FILE } from "./conversation/turn.mjs";
-import { mentionOf } from "./mention.mjs";
 
 export const INTRO_MARKER = "<!-- kane-cli:pr-intro -->";
 /** The pull_request actions the note is posted on (a draft gets it when it is marked ready). */
@@ -30,7 +29,7 @@ export function projectNameOf(text) {
  * .github/kane-cli.yml (null when it has a problem, `configError` then says what); `project`: the
  * linked project's name or null.
  */
-export function renderIntro({ pull, files = [], config, configError = null, project = null, mention = "@KaneAI" }) {
+export function renderIntro({ pull, files = [], config, configError = null, project = null, mention = "@kane-cli" }) {
   const adds = files.reduce((n, f) => n + (f.additions ?? 0), 0);
   const dels = files.reduce((n, f) => n + (f.deletions ?? 0), 0);
   const shown = files.slice(0, MAX_FILES_SHOWN).map((f) => code(f.filename));
@@ -81,7 +80,7 @@ export async function intro(event, env, { github, log = () => {} }) {
   if (comments.some((c) => String(c.body ?? "").includes(INTRO_MARKER))) return log("kane: intro: already posted");
   const files = await github.listPullFiles(pull.number).catch(() => []);
   const projectText = await github.getDefaultBranchFile(PROJECT_FILE).catch(() => null);
-  const body = renderIntro({ pull, files, config, configError, project: projectText ? projectNameOf(projectText) : null, mention: mentionOf(env) });
+  const body = renderIntro({ pull, files, config, configError, project: projectText ? projectNameOf(projectText) : null, mention: env.KANE_MENTION?.trim() || "@kane-cli" });
   try {
     await github.createComment(pull.number, body);
   } catch (e) {

@@ -11,8 +11,6 @@ const REPO = "octo-org/shop";
 const SHA = "a1b2c3d4e5f6";
 const ENV = {
   GITHUB_EVENT_NAME: "issue_comment",
-  // these comments use the older word, as a repo that set mention: "@kane-cli" does
-  KANE_MENTION: "@kane-cli",
   KANE_CONVERSATION_URL: "https://controller.test/v1",
   GITHUB_REPOSITORY: "octo-org/shop",
   LT_USERNAME: "lt-user",
@@ -296,7 +294,7 @@ test("no conversation URL or keys → the fallback, without a turn", async () =>
   const c = human("@kane-cli help");
   const { github, requests, deps } = setup({ comments: [c] });
   delete deps.conversation;
-  await run(issueEvent(c), { GITHUB_EVENT_NAME: "issue_comment", KANE_MENTION: "@kane-cli" }, deps);
+  await run(issueEvent(c), { GITHUB_EVENT_NAME: "issue_comment" }, deps);
   assert.equal(requests.length, 0);
   assert.match(kaneComments(github)[0].body, /Here's what kane understands/);
 });
@@ -679,7 +677,7 @@ test("no conversation URL or keys logs the no-config fallback once per turn, nev
   const later = human("@kane-cli check impact", { minute: 1 });
   const { github, logs, deps } = setup({ comments: [c, later] });
   delete deps.conversation;
-  await run(issueEvent(c), { GITHUB_EVENT_NAME: "issue_comment", KANE_CONVERSATION_URL: ENV.KANE_CONVERSATION_URL, KANE_MENTION: "@kane-cli" }, deps);
+  await run(issueEvent(c), { GITHUB_EVENT_NAME: "issue_comment", KANE_CONVERSATION_URL: ENV.KANE_CONVERSATION_URL }, deps);
   assert.equal(logs.filter((l) => l === "conversation: fallback (no-config)").length, 2, "one line per turn");
   assert.ok(kaneComments(github)[0].body.includes(FALLBACK_NOTE));
   assert.ok(!logs.join("\n").includes("lt-key"));

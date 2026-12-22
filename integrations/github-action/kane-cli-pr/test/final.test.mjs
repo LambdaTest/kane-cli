@@ -73,7 +73,7 @@ test("snapshot: a failing run, policy failed (the reference)", () => {
   assert.ok(md.includes(`<details>\n<summary><b>Policy</b> <code>checkout-pr</code> · ${icon("failed")} failed · 2 of 3 blocking gates failed</summary>`));
   assert.ok(md.includes(`| ${icon("failed")} Checkout tests green | 100 % | 0 % |`));
   assert.ok(md.indexOf(`| ${icon("passed")} No healed tests *(warning)* | 0 | 0 |`) > md.indexOf(`| ${icon("failed")} Checkout tests green`), "gates that didn't pass first");
-  assert.ok(md.includes("**Try next**\n- `@KaneAI rerun the failed ones` · after you push a fix\n- `@KaneAI why did “Apply SPRING2026 without changing free…” fail?` · kane reads the evidence"));
+  assert.ok(md.includes("**Try next**\n- `@kane-cli rerun the failed ones` · after you push a fix\n- `@kane-cli why did “Apply SPRING2026 without changing free…” fail?` · kane reads the evidence"));
   assert.doesNotMatch(md, /\(0\.\d+\)/, "no scores");
 });
 
@@ -139,7 +139,7 @@ test("snapshot: 50 tests under 8 requirements, squares capped at 10 then +n, and
 test("a non-run answer keeps the header, the quoted ask and @asker + reply, then Try next, without a scorecard or sections", () => {
   const md = renderComment({ asker: "octocat", latest: { asked: "help", reply: "I can check impact." }, picture: null, state: emptyState() });
   assert.ok(md.startsWith(`${HEADER}\n\n> **@\u200Boctocat** · help\n\n@octocat I can check impact.`));
-  assert.ok(md.includes("**Try next**\n- `@KaneAI check impact` · which tests this change affects\n- `@KaneAI does this break anything?` · run the impacted tests and judge"));
+  assert.ok(md.includes("**Try next**\n- `@kane-cli check impact` · which tests this change affects\n- `@kane-cli does this break anything?` · run the impacted tests and judge"));
   assert.doesNotMatch(md, /\| impacted|<details>|\[!/);
 });
 

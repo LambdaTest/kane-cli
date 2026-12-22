@@ -49,9 +49,9 @@ All 4 tests already exist on `main`, so they count as impacted (none are new in 
 **Evidence** · [Open the evidence pack](https://evidence.lambdatest.com/?pack=gh-artifact:octo-org/shop/12704118114) · screenshots, network and console for every step of all 4 tests · kept 30 days
 
 **Try next**
-- `@KaneAI rerun the failed ones` · after you push a fix
-- `@KaneAI why did “Apply SPRING2026 without changing free…” fail?` · kane reads the evidence
+- `@kane-cli rerun the failed ones` · after you push a fix
+- `@kane-cli why did “Apply SPRING2026 without changing free…” fail?` · kane reads the evidence
 
-<sub>kane can also check impact, run any project test, chart results and explain a policy · `@KaneAI help`</sub>
+<sub>kane can also check impact, run any project test, chart results and explain a policy · `@kane-cli help`</sub>
 
 <sub>kane-cli · ran on `e9e1bf7` in 2 m 05 s · [run log](https://github.com/octo-org/shop/actions/runs/1)</sub>
