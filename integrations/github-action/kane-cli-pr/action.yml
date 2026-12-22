@@ -161,6 +161,8 @@ runs:
         KANE_PR_PATH: ${{ inputs.pr-path }}
         KANE_ARTIFACT_ID: ${{ inputs.artifact-id }}
         KANE_CLI_USER_AGENT: github-action
+        # the ref this action runs at: the comment's icons load from it
+        KANE_ASSETS_REF: ${{ github.action_ref }}
         KANE_STATE_DIR: ${{ runner.temp }}/kane-cli-pr
       run: node "$GITHUB_ACTION_PATH/src/main.mjs"
 

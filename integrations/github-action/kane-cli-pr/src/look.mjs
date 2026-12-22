@@ -1,6 +1,14 @@
 // The comment's shared pieces: status icons, the quoted ask, GitHub alerts and Try next.
 
-const ASSETS = "https://raw.githubusercontent.com/LambdaTest/kane-cli/main/integrations/github-action/kane-cli-pr/assets";
+/**
+ * The icons load from the ref this action runs at (KANE_ASSETS_REF, the workflow's `@ref`), so a
+ * version's comments show that version's icons; `main` when it is unset or not a plain ref.
+ */
+const assets = () => {
+  const ref = process.env.KANE_ASSETS_REF ?? "";
+  const at = /^[A-Za-z0-9._/-]{1,100}$/.test(ref) && !ref.includes("..") ? ref : "main";
+  return `https://raw.githubusercontent.com/LambdaTest/kane-cli/${at}/integrations/github-action/kane-cli-pr/assets`;
+};
 
 /** Status name → icon file and alt text. */
 const ICONS = {
@@ -18,7 +26,7 @@ const ICONS = {
 /** A 14 px line icon for a status; the alt text reads where images don't load. */
 export function icon(status) {
   const [file, alt] = ICONS[status] ?? ICONS.warning;
-  return `<img src="${ASSETS}/status-${file}.svg" width="14" height="14" alt="${alt}">`;
+  return `<img src="${assets()}/status-${file}.svg" width="14" height="14" alt="${alt}">`;
 }
 
 /** Leading status emoji (progress lines, gate rows) → the matching line icon. */
