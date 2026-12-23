@@ -273,6 +273,7 @@ In a folder linked to a [shared project](./assurance/shared-projects.md), a comm
 |---|---|
 | `kane-cli context review`, `kane-cli context explain` | `kane-cli context list` |
 | `kane-cli cover gaps` | `kane-cli cover` |
+| `kane-cli context list --type gap` | `kane-cli gap list` *(0.10.21)* |
 | `--mode ci` | `--mode agent` |
 | `kane-cli testrun run --from-context <ids>` | the `kane-cli testrun run <files>` command the refusal names |
 

@@ -127,7 +127,7 @@ kane-cli design tests --use-case <uc-ref> --mode agent --max 8
 
 A gap is what a design couldn't settle by itself, recorded with what the tests assume instead: a **decision** between options, a **value** the source never states, a **source** a check needs, or a **limit** (a test cut by the scenario limit). Each design is handed the gaps already known and reports what it did with each; a gap settled for the whole project is never raised again by a later design (only an explicit reopen opens it). In a linked folder the gaps are the project's, the same in every linked folder, and `gap resolve` writes to the project at once (no session). Otherwise they are the folder's own, in `.context/`, which records what was done to each. Neither: `NO_STORE`.
 
-A design, the save of a design or update session, `context list` and `cover` end with the count (left out when nothing is open or waiting); in agent mode it is `open_gaps{total, high_risk, pending}` (`assurance-parsing.md`):
+A design, the save of a design or update session and `cover` end with the count, and so does `context list` at a terminal (left out when nothing is open or waiting). In agent mode the design's and the update's `done`, the save and the `coverage` event carry it as `open_gaps{total, high_risk, pending}` (`assurance-parsing.md`); `context list --json` and `--mode agent` print the rows only:
 
 ```text
 gaps: 2 open (1 high risk), 1 waiting for an update
@@ -149,7 +149,7 @@ kane-cli gap resolve <gap> --<way> --mode agent    # settle, answer or reopen it
 | `--text "<answer>"`, `--value <value>`, `--source <id>`, `--choose <n>` of another option | answered: the use-case's tests **don't match it yet** |
 | `--reopen` | open again; only while the row's `canReopen` is true |
 
-`--answer <id>` takes a way by its `actions[].id` (for example `opt-2`), with that way's outcome; `--because "<note>"` keeps why. An answer reaches the tests only through an update, `kane-cli maintain evolve <uc>` (§11), which designs again and spends credits; in a linked folder, save its session. At a terminal, with one use-case waiting, `gap resolve` asks `update <uc>'s tests now?`, and a yes runs that update (the command then exits with the update's code). `--update` runs it without asking; `--no-update` saves the answer only:
+`--answer <id>` takes a `choose`, `accept`, `dismiss` or `manual` way by its `actions[].id` (for example `opt-2`), with that way's outcome; an `answer`, `value` or `source` way is given only with `--text`, `--value` or `--source` (`--answer` with its id refuses `GAP_USAGE`); `--because "<note>"` keeps why. An answer reaches the tests only through an update, `kane-cli maintain evolve <uc>` (§11), which designs again and spends credits; in a linked folder, save its session. At a terminal, with one use-case waiting, `gap resolve` asks `update <uc>'s tests now?`, and a yes runs that update (the command then exits with the update's code). `--update` runs it without asking; `--no-update` saves the answer only:
 
 ```text
 $ kane-cli gap resolve gap-3 --value 10 --no-update

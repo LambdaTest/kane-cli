@@ -118,7 +118,7 @@ One payload event carrying the full `--json` document — `coverage` for `cover`
 
 `kane-cli gap list`, `kane-cli gap show <gap>` and `kane-cli gap resolve <gap>` take `--mode agent` (or `--json`). They read the folder's own `.context/`; in a linked folder, the project's gaps (`agent-contract.md` §3.8). No store and no link: `error` `NO_STORE`.
 
-- **`gap list --mode agent`** prints **no `done`**, like `context list`: one bare JSON object per gap, then, when old gaps (raised before gaps had a type) are hidden, one `{hidden_old, next}` line, which is not a gap (no `id`). Nothing matches: nothing at all, exit `0`. Its refusals are `error` + `done`. Read the exit code.
+- **`gap list --mode agent`** prints **no `done`**, like `context list`: one bare JSON object per gap, then, when old gaps (raised before gaps had a type) are hidden, one `{hidden_old, next}` line, which is not a gap (no `id`). Nothing matches and no old gap hidden: nothing at all, exit `0`. Its refusals are `error` + `done`. Read the exit code.
 - **`gap show <gap> --mode agent`**: `gap` `{gap: <row>}`, then `done` whose `next` holds the ways to settle it.
 - **`gap resolve <gap> --<way> --mode agent`**: `gap_resolved` `{gap: <row>}`, then `done`; when the answer needs an update, `done.next` = `kane-cli maintain evolve <uc> --mode agent`, one per use-case. No way given: `error` `GAP_USAGE` + `done{refused, 2}` with one `next` per way the gap takes.
 
@@ -130,8 +130,8 @@ The row (`--json` prints the same, one per line):
 | `type` | `decision`, `product_number` (what `--type value` filters), `source`, `limit` (a test cut by the scenario limit), or null for an old gap (`legacy: true`) |
 | `state`, `risk` | `open`, `accepted`, `resolved`, `dismissed`; `high`, `medium`, `low` or null |
 | `title`, `question`, `assumption`, `why`, `evidence[]` | what it asks, what the tests assume instead, why it matters, and the source lines behind it |
-| `actions[]` | the ways to settle it: `id` (what `--answer <id>` takes, e.g. `opt-2`), `kind` (`choose`, `answer`, `value`, `source`, `manual`, `accept`, `dismiss`), `label?`, `recommended?` (the assumed option, marked `(assumed)`), `then{state, session}` (`session: true` = the tests need an update), `available` |
-| `answer?` | how it was settled: `kind`, `label?`, `input?`, `note?` (`--because`), `from` (`list`, `session`, `source`, `carried`, `gone`) |
+| `actions[]` | the ways to settle it: `id` (what `--answer <id>` takes for a `choose`, `accept`, `dismiss` or `manual` way, e.g. `opt-2`), `kind` (`choose`, `answer`, `value`, `source`, `manual`, `accept`, `dismiss`), `label?`, `recommended?` (the assumed option, marked `(assumed)`), `then{state, session}` (`session: true` = the tests need an update), `available` |
+| `answer?` | how it was settled: `kind`, `label?`, `input?`, `note?` (`--because`), `from` (`list`, `session`, `source`; `carried` = an answer kept from before, shown `as before`; `gone` = dismissed because nothing it was about is left) |
 | `pending`, `pendingUseCases[]` | an answer waits for an update, in these use-cases |
 | `canReopen` | a `--reopen` would be taken now |
 | `useCases[]`, `about[]`, `builtOn[]`, `blocked[]` | the use-cases it was raised in, and what it is about, what relies on it, and what it held back from being designed |

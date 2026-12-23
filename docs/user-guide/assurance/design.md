@@ -124,7 +124,7 @@ kane-cli gap resolve gap-3 --accept  # settle it
 | `--choose <n>` of another option, `--text "<your answer>"`, `--value <value>` or `--source <id>` | answered | **don't match it yet** |
 | `--reopen` | open again | — |
 
-`--answer <id>` picks a way by its id (`gap list --json` shows them), and `--because "<note>"` keeps why with the answer.
+`--answer <id>` picks a choice, `--accept`, `--not-relevant` or `--manual` way by its id (`gap list --json` shows them); a typed answer, a value or a source is given only with `--text`, `--value` or `--source`, and `--because "<note>"` keeps why with the answer.
 
 **An answer needs an update.** Answering a gap doesn't change your tests by itself. They follow the answer when you update the use-case with [`kane-cli maintain evolve <use-case>`](./maintain.md#evolve), which designs again and uses credits. At a terminal, when one use-case is waiting, `gap resolve` asks and runs the update on a yes:
 

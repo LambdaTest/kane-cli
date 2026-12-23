@@ -60,7 +60,7 @@ Outputs that are **not** the envelope and have **no `done`** (read the exit code
 | `projects create "<name>" --agent` | one line `{"id","name"}`. Errors on stderr. It does not link the folder |
 | `context list --mode agent` | one bare object per row: `{id, label, title, trust, fresh, tests_fresh?, next?}` (`trust: "derived"` = proposed, not approved yet; `"trusted"` = approved: say *proposed* or *approved*, never the value); `--undesigned` adds `designed: false`; nothing at all when nothing matches |
 | `context sessions --mode agent` | one line holding a JSON array of `{sid, verb, subject, title, state, added, updated?, last_activity_at, owner}` |
-| `gap list --mode agent` | as `context list`: one bare object per gap (the `--json` row, §3.8), plus `next[]` on an open gap or on one whose answer waits for an update; then, when old gaps are hidden, one `{hidden_old, next}` line (not a gap: it has no `id`); nothing at all when nothing matches |
+| `gap list --mode agent` | as `context list`: one bare object per gap (the `--json` row, §3.8), plus `next[]` on an open gap or on one whose answer waits for an update; then, when old gaps are hidden, one `{hidden_old, next}` line (not a gap: it has no `id`); nothing at all when nothing matches and no old gap is hidden |
 | `install skill` (stdin not a terminal) | one line `{"type":"skill_install_result","status":"installed"\|"already-installed"\|"failed","version","installed_targets","error?"}`; exit 1 only on `failed` |
 
 Refusals of `context list`, `context sessions` and `gap list` do use the envelope: `error` + `done`.
@@ -126,7 +126,7 @@ Every pause has `sid`, `expires_at: null` and `pending_questions[]` (empty unles
 
 | Event | When | Fields that matter | Tell the person |
 |---|---|---|---|
-| `session_save` `check` | first: what the save would land | `sid`, `project`, `adds{use_cases, acceptance_criteria, scenarios, tests, open_questions, sources, style_notes}`, `changes?`/`approves?`/`archives?`/`removes?`, `held_changes?`, `replaces?`, `marks_up_to_date?`, `other_work?`, `not_updated?[]` | "Saving adds N use-cases and M tests to <project>." Without `--yes` the command stops here (`CONFIRM_REQUIRED`): show this preview and get the person's word. `held_changes` counts changes to use-cases the project already has: a save from agent mode keeps them "saved but not applied"; only a person finishing the session at a terminal applies them (each becomes its use-case's next version, approved) |
+| `session_save` `check` | first: what the save would land | `sid`, `project`, `adds{use_cases, acceptance_criteria, scenarios, tests, gaps, open_questions, sources, style_notes}` (`gaps` *(0.10.21)* is the same number as the deprecated `open_questions`), `changes?`/`approves?`/`archives?`/`removes?`, `held_changes?`, `replaces?`, `marks_up_to_date?`, `other_work?`, `not_updated?[]` | "Saving adds N use-cases and M tests to <project>." Without `--yes` the command stops here (`CONFIRM_REQUIRED`): show this preview and get the person's word. `held_changes` counts changes to use-cases the project already has: a save from agent mode keeps them "saved but not applied"; only a person finishing the session at a terminal applies them (each becomes its use-case's next version, approved) |
 | `session_save` `saving` | the save is sent | `sid` | — |
 | `session_save` `saved` | landed | `saved` (records landed; `0` = nothing to save, and the session was discarded), `test_manager`, `test_files`, `next?` (evolve what is still out of date), and 0.10.21+: `open_gaps?{total, high_risk, pending}` (after a design or update session, when gaps are open or wait for an update), `gaps_unanswered?[]` / `gaps_settled_before?[]` (answers given in the session the save couldn't record; each adds a `kane-cli gap show <gap> --mode agent` to `next`) | "Saved to <project>", then the two blocks below; then "N open gaps (M high risk)" with `kane-cli gap list --mode agent`, and name any answer that wasn't recorded |
 | `session_save` `behind` | a later save changed what this session touched; exit 2, no `error` | `conflict?{kind, id, title}` or `{kind:"link", from, to}`, `next` | "Another save changed <title>; nothing was saved." Offer `next` |
@@ -175,7 +175,7 @@ A file directly in `.testmuai/tests/` with an `assurance:` header runs on its sc
 
 ### 3.8 Gaps (`gap list`, `gap show`, `gap resolve`; 0.10.21+)
 
-A linked folder reads and settles the **project's** gaps, so every folder linked to it sees the same ones; a folder with its own `.context/` reads its own (`assurance.md` §5.1). `gap list` prints rows with no `done` (§2); the row's fields are in `assurance.md` §5.1.
+A linked folder reads and settles the **project's** gaps, so every folder linked to it sees the same ones; a folder with its own `.context/` reads its own (`assurance.md` §5.1). `gap list` prints rows with no `done` (§2); the row's fields are in `assurance-parsing.md` (Gap events).
 
 | Event | When | Fields that matter | Tell the person |
 |---|---|---|---|
@@ -342,6 +342,7 @@ On the assurance verbs, `3` is a **pause** (resumable), not a failure: run the p
 | `GAP_NOT_SETTLED` | 2 | `--reopen` of an open gap | nothing to reopen; settle it instead |
 | `GAP_APPLIED`, `GAP_ANSWER_IN_USE` | 2 | `--reopen` after an update followed its answer, or while one may be using it | don't reopen: answer it again with a flag `remedy` names |
 | `GAP_BUSY` | 2 | a save holds the gap right now | `<the command>` again in a moment |
+| `GAPS_UNREADABLE` | 2 | a design or update in a linked folder couldn't read the project's gaps, so nothing was started | `<the command>` again |
 | `GAP_ACTION_UNKNOWN` | 2 | `--answer` names an answer the gap doesn't offer, or `--manual` on a gap that isn't a source gap | use one `remedy` lists (`kane-cli gap show <gap> --mode agent` shows them) |
 | `GAP_NOT_FOUND` | 2 | no such gap here | `kane-cli gap list --mode agent` |
 | `USE_CASE_NOT_FOUND` | 2 | `gap list --use-case` names none | `kane-cli context list --mode agent` |

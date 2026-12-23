@@ -201,7 +201,7 @@ The three [gap](./design.md#gaps) commands take `--mode agent` (stamped `verb: "
 
 | Command | stdout |
 |---|---|
-| `kane-cli gap list --mode agent` | one JSON object per gap, the `--json` row plus `next[]` (the commands that settle an open gap, and the update an answered one waits for); then, when old gaps are hidden, one `{hidden_old, next}` line, which is not a gap. **No `done`**, as with `context list`: read the exit code. Nothing matches: nothing at all |
+| `kane-cli gap list --mode agent` | one JSON object per gap, the `--json` row plus `next[]` (the commands that settle an open gap, and the update an answered one waits for); then, when old gaps are hidden, one `{hidden_old, next}` line, which is not a gap. **No `done`**, as with `context list`: read the exit code. Nothing matches and no old gap hidden: nothing at all |
 | `kane-cli gap show <gap> --mode agent` | `gap` (the row), then `done` with the ways to settle it in `next` |
 | `kane-cli gap resolve <gap> --<way> --mode agent` | `gap_resolved` (the row as it reads now), then `done`. When the tests don't match the answer yet, `done.next` holds `kane-cli maintain evolve <use-case> --mode agent` for each use-case: the update, which uses credits |
 

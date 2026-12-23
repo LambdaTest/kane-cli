@@ -188,7 +188,7 @@ HyperExecute browsers ── LT tunnel ── your machine ── your app
 |---|---|
 | More sites than the `--url`'s host | `--allow-domain <host>` (repeatable). The `--url`'s host, and its subdomains, are always in |
 | A control it must never press | `--deny "<control name>"` (repeatable), under either policy, for example `--deny "Archive"` |
-| A limit on how much it explores | `--max-leases <n>`: it stops after n leases. Every run also stops after 90 minutes, on your machine too: the HyperExecute job's 120-minute timeout, less 30 minutes for the run to end cleanly. Either way it ends `budget`. There's no built-in limit on actions or model calls. Neither limits the design jobs ([below](#the-tests-it-designs)) |
+| A limit on how much it explores | `--max-leases <n>`: it stops after n leases. Every run also stops after 90 minutes, on your machine too. Either way it ends `budget`. There's no built-in limit on actions or model calls. Neither limits the design jobs ([below](#the-tests-it-designs)) |
 | More browsers at once | `--max-parallel <n>` (default 1): up to 20 cloud browsers |
 | To explore from your machine | `--local-orchestration`: your Chrome (up to 4 at once; `--headless` for no window), or `--browser remote` for cloud browsers (up to 20). The command waits until the run ends, and Ctrl+C stops it |
 

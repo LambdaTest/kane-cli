@@ -278,7 +278,7 @@ kane-cli testrun run .testmuai/tests/<file>_test.md --agent
 kane-cli cover --mode agent
 ```
 
-- `projects`, `run`, `testmd` and `testrun` take `--agent`. `context`, `design`, `maintain` and `cover` take `--mode agent`.
+- `projects`, `run`, `testmd` and `testrun` take `--agent`. `context`, `design`, `maintain`, `cover` and `gap` take `--mode agent`.
 - An agent-mode extract leaves its use-cases **proposed**, and a linked folder has no review command. So `design tests` refuses them with `isn't approved yet`, and its `next` adds `--allow-unreviewed`. Show the person the proposed use-cases (`kane-cli context list --mode agent`) and get their go-ahead before you design with it.
 - Every code these commands can stop with, and what to do about it, is in [Troubleshooting: shared projects](../troubleshooting.md#shared-projects).
 

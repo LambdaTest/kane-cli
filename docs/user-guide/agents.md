@@ -126,7 +126,7 @@ The two work together. If your repo already keeps committed Playwright tests, th
 | Commands | Agent flag |
 |---|---|
 | `run`, `testmd`, `testrun`, `projects`, `folders`, `explore`, `config show`, `generate`, `devices`, `apps` | `--agent` |
-| `context`, `design`, `maintain`, `cover` | `--mode agent` |
+| `context`, `design`, `maintain`, `cover`, `gap` | `--mode agent` |
 
 Both print JSON lines on stdout. `run` and `testmd` also take `--mode agent`. Every other command refuses the spelling it doesn't take, as an unknown option.
 
