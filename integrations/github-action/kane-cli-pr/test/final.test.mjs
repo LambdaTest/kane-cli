@@ -4,7 +4,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { renderRunReport, badge, HEADER, MAX_SQUARES } from "../src/final.mjs";
+import { renderRunReport, verdictAlert, scorecard, toMerge, HEADER, MAX_SQUARES, MAX_TODO } from "../src/final.mjs";
+import { icon } from "../src/look.mjs";
+const td = (v, l) => `<td align="center"><b>${v}</b><br><sub>${l}</sub></td>`;
 import { renderComment } from "../src/render.mjs";
 import { emptyState } from "../src/state.mjs";
 
@@ -56,59 +58,66 @@ const base = {
 
 /** The whole comment, as the report step posts it. */
 const full = (data, reply = "**Yes — this PR breaks checkout.** Every test that reads the subtotal fails.") =>
-  renderComment({ asker: "octocat", latest: { asked: "does this break checkout?", reply }, picture: "p", state: emptyState("e9e1bf7"), report: renderRunReport(data) }).split("\n<!-- kane-cli:pr-chat -->")[0];
+  renderComment({ asker: "octocat", latest: { asked: "does this break checkout?", reply }, picture: "p", state: emptyState("e9e1bf7"), report: renderRunReport(data), verdict: verdictAlert(data) }).split("\n<!-- kane-cli:pr-chat -->")[0];
 
 test("snapshot: a failing run, policy failed (the reference)", () => {
   const md = full({ ...base, results: FAILING, policy: POLICY, verdict: verdict("fail", ["all-pass", "checkout-green"]), policyDoc: { id: "checkout-pr", yaml: YAML, gates: gates(false) } });
   snapshot("failing-policy-failed", md);
-  assert.ok(md.startsWith(`${HEADER}\n\n**You asked**\n> does this break checkout?\n\n@octocat **Yes`));
-  assert.ok(md.includes("![4 failing](https://img.shields.io/badge/failing-4-cf222e?style=for-the-badge) ![policy failed](https://img.shields.io/badge/policy-failed-cf222e?style=for-the-badge)"));
-  assert.ok(md.includes("- **🎯 Apply a promo code to a cart** — 🟥🟥 2 of 2 failing"));
-  assert.ok(md.includes("**2 of 3 blocking gates failed** → merge is blocked by the `kane-cli / policy` check"));
-  assert.ok(md.includes("| ✅ | No healed tests *(warning)* | 0 | 0 |"));
-  assert.ok(md.includes("| ❌ | Checkout tests green | 100 % | 0 % |"));
-  assert.ok(md.includes("next: `@kane-cli rerun the failed ones` or `@kane-cli why did “Apply SPRING2026 without changing free…” fail?`"));
+  assert.ok(md.startsWith(`${HEADER}\n\n<table align="right">\n<tr>\n`), "the scorecard first, floated right");
+  assert.ok(md.includes(`</table>\n\n> **@\u200Boctocat** · does this break checkout?\n\n> [!CAUTION]\n> **Merge blocked.** 4 of 4 tests failed, so the \`checkout-pr\` policy failed.\n\n@octocat **Yes`));
+  assert.ok(md.includes([td("4", "impacted"), td("0", "new in PR"), td(`${icon("failed")} 4`, "failing"), td(`${icon("failed")} Failed`, "policy <code>checkout-pr</code>")].join("\n")));
+  assert.ok(md.includes("**To merge**\n- [ ] Fix the change, or update **Apply SPRING2026 without changing free shipping** if the new behaviour is intended\n"));
+  assert.ok(md.includes("- [ ] Checkout tests green · required 100 %, this run 0 %"));
+  assert.ok(md.includes("<details>\n<summary><b>Tests</b> · 4 ran · 4 failed</summary>\n<br>\n\n| Test | What went wrong |"), "folded, closed");
+  assert.ok(md.includes(`- **Apply a promo code to a cart** — ${icon("failed")}${icon("failed")} 2 of 2 failing`));
+  assert.ok(md.includes(`<details>\n<summary><b>Policy</b> <code>checkout-pr</code> · ${icon("failed")} failed · 2 of 3 blocking gates failed</summary>`));
+  assert.ok(md.includes(`| ${icon("failed")} Checkout tests green | 100 % | 0 % |`));
+  assert.ok(md.indexOf(`| ${icon("passed")} No healed tests *(warning)* | 0 | 0 |`) > md.indexOf(`| ${icon("failed")} Checkout tests green`), "gates that didn't pass first");
+  assert.ok(md.includes("**Try next**\n- `@kane-cli rerun the failed ones` · after you push a fix\n- `@kane-cli why did “Apply SPRING2026 without changing free…” fail?` · kane reads the evidence"));
   assert.doesNotMatch(md, /\(0\.\d+\)/, "no scores");
 });
 
 test("snapshot: a passing run, policy passed", () => {
   const md = full({ ...base, results: ROWS.map((r) => passed(r.test)), policy: POLICY, verdict: verdict("pass"), policyDoc: { id: "checkout-pr", yaml: YAML, gates: gates(true) } }, "No — checkout still works: all 4 impacted tests pass.");
   snapshot("passing-policy-passed", md);
-  assert.ok(md.includes("![4 passing](https://img.shields.io/badge/passing-4-1a7f37?style=for-the-badge) ![policy passed](https://img.shields.io/badge/policy-passed-1a7f37?style=for-the-badge)"));
-  assert.ok(md.includes("### 🛡️ Policy · `checkout-pr` — ✅ passed\n**All blocking gates passed**"));
-  assert.ok(md.includes("| ✅ | **Checkout below the threshold keeps $5 shipping** | passed in 41 s |"));
-  assert.doesNotMatch(md, /next:/, "nothing to rerun");
+  assert.ok(md.includes("> [!TIP]\n> **Clear to merge.** 4 of 4 tests passed, and the `checkout-pr` policy passed."));
+  assert.ok(md.includes(td(`${icon("passed")} 4`, "passing")) && md.includes(td(`${icon("passed")} Passed`, "policy <code>checkout-pr</code>")));
+  assert.ok(md.includes(`<summary><b>Policy</b> <code>checkout-pr</code> · ${icon("passed")} passed · all blocking gates passed</summary>`));
+  assert.ok(md.includes("<details>\n<summary><b>Tests</b> · 4 ran · 0 failed</summary>"));
+  assert.ok(md.includes(`| ${icon("passed")} **Checkout below the threshold keeps $5 shipping** | passed in 41 s |`));
+  assert.doesNotMatch(md, /To merge|To fix|rerun the failed/, "nothing to fix or rerun");
 });
 
 test("snapshot: policy unavailable (this kane-cli can't evaluate policies)", () => {
   const md = full({ ...base, results: FAILING, policy: { ...POLICY, supported: false }, verdict: null, policyDoc: null });
   snapshot("policy-unavailable", md);
-  assert.doesNotMatch(md, /policy-|### 🛡️ Policy|[Nn]ot available yet/, "no badge and no section without a real verdict");
+  assert.doesNotMatch(md, /\*\*Policy `|policy `|\[!CAUTION\]|\[!TIP\]|[Nn]ot available yet/, "no policy cell, alert or section without a real verdict");
+  assert.ok(md.includes("**To fix**"), "failures still get a to-do, not a merge block");
 });
 
 test("snapshot: policy not configured → no Policy section, badge n/a", () => {
   const md = full({ ...base, results: FAILING, policy: { configured: false } });
   snapshot("policy-not-configured", md);
-  assert.doesNotMatch(md, /### 🛡️ Policy|img\.shields\.io\/badge\/policy-/);
+  assert.doesNotMatch(md, /\*\*Policy `|policy `|\[!CAUTION\]/);
 });
 
 test("no verdict file (gates unknown) or an errored verdict → no Policy section and no policy badge", () => {
   for (const [verdictIn, doc] of [[verdict("fail", ["all-pass"]), { id: "checkout-pr", yaml: YAML, gates: [] }], [{ result: "errored", policies: [], error: "the pack did not seal" }, null]]) {
     const md = full({ ...base, results: FAILING, policy: POLICY, verdict: verdictIn, policyDoc: doc });
-    assert.doesNotMatch(md, /img\.shields\.io\/badge\/policy-|### 🛡️ Policy/);
+    assert.doesNotMatch(md, /\*\*Policy `|policy `|\[!CAUTION\]|\[!TIP\]/);
   }
 });
 
 test("the footer names this workflow run's id, and the evidence line names the artifact", () => {
   const md = full({ ...base, results: FAILING, policy: { configured: false }, runId: "1234567890", evidence: { ...base.evidence, artifactName: "kane-evidence-1234567890-1" } });
   assert.match(md, /<sub>kane-cli · ran on `e9e1bf7` in 2 m 05 s · run 1234567890 · \[run log\]/);
-  assert.ok(md.includes("Screenshots, network and console for every step of all 4 tests · kept 30 days · artifact `kane-evidence-1234567890-1`"));
+  assert.ok(md.includes("**Evidence** · [Open the evidence pack](https://evidence.lambdatest.com/?pack=gh-artifact:octo-org/shop/12704118114) · screenshots, network and console for every step of all 4 tests · kept 30 days · artifact `kane-evidence-1234567890-1`"));
 });
 
 test("snapshot: no evidence pack", () => {
   const md = full({ ...base, results: FAILING, evidence: { path: null, repo: base.repo, artifactId: null }, policy: { configured: false } });
   snapshot("no-evidence", md);
-  assert.ok(md.includes("### 🧾 Evidence\nNo evidence pack was produced for this run."));
+  assert.ok(md.includes("**Evidence** · No evidence pack was produced for this run."));
 });
 
 test("snapshot: 50 tests under 8 requirements, squares capped at 10 then +n, and new tests counted", () => {
@@ -118,8 +127,8 @@ test("snapshot: 50 tests under 8 requirements, squares capped at 10 then +n, and
   const results = rows.map((r, i) => (i % 3 === 0 ? failed(r.test, `value ${i}`) : i % 7 === 0 ? { test: r.test, verdict: "not_run", note: "no result came back", duration_s: null } : passed(r.test, 10)));
   const md = full({ ...base, rows, results, files: ["a.js", "b.js", "c.js", "d.js", "e.js", "f.js"], policy: { configured: false } }, "Mixed results.");
   snapshot("fifty-tests-eight-requirements", md);
-  const first = md.split("\n").find((l) => l.startsWith("- **🎯 Requirement 1**"));
-  assert.equal([...first.matchAll(/🟥|🟩|⬜/g)].length, MAX_SQUARES);
+  const first = md.split("\n").find((l) => l.startsWith("- **Requirement 1**"));
+  assert.equal([...first.matchAll(/<img /g)].length, MAX_SQUARES);
   assert.match(first, / \+12 \d+ of 22 failing$/);
   assert.match(md, /the change touches 8 requirements/);
   assert.ok(md.includes("This PR changes `a.js`, `b.js`, `c.js`, `d.js` +2 more."));
@@ -127,14 +136,34 @@ test("snapshot: 50 tests under 8 requirements, squares capped at 10 then +n, and
   assert.match(md, /46 tests already exist on `main`, so they count as impacted; 5 are new in this PR\./);
 });
 
-test("a non-run answer keeps the header, You asked and @asker + reply, without badges or sections", () => {
+test("a non-run answer keeps the header, the quoted ask and @asker + reply, then Try next, without a scorecard or sections", () => {
   const md = renderComment({ asker: "octocat", latest: { asked: "help", reply: "I can check impact." }, picture: null, state: emptyState() });
-  assert.ok(md.startsWith(`${HEADER}\n\n**You asked**\n> help\n\n@octocat I can check impact.`));
-  assert.doesNotMatch(md, /img\.shields\.io|<details>|### /);
+  assert.ok(md.startsWith(`${HEADER}\n\n> **@\u200Boctocat** · help\n\n@octocat I can check impact.`));
+  assert.ok(md.includes("**Try next**\n- `@kane-cli check impact` · which tests this change affects\n- `@kane-cli does this break anything?` · run the impacted tests and judge"));
+  assert.doesNotMatch(md, /\| impacted|<details>|\[!/);
 });
 
-test("badge labels and values are URL-encoded, with shields' dashes and underscores doubled", () => {
-  assert.equal(badge("new in PR", "a-b_c", "6e7781", "x"), "![x](https://img.shields.io/badge/new%20in%20PR-a--b__c-6e7781?style=for-the-badge)");
+test("the asker is named in the quote even when the result notifies nobody", () => {
+  const md = renderComment({ asker: null, askedBy: "octocat", latest: { asked: "help", reply: "x" }, picture: null, state: emptyState() });
+  assert.match(md, /> \*\*@\u200Boctocat\*\* · /);
+  assert.equal(md.replace(/`[^`]*`/g, "").match(/@(?!\u200B)[A-Za-z0-9-]+/g), null);
+});
+
+test("the alert: only for a judged run; a policy that failed with every test passing names its gates", () => {
+  const data = { ...base, results: ROWS.map((r) => passed(r.test)), policy: POLICY, verdict: verdict("fail", ["checks-present"]) };
+  const doc = { id: "checkout-pr", gates: [{ ...gates(true)[2], status: "fail", actual: 2 }] };
+  assert.equal(verdictAlert({ ...data, policyDoc: doc }), "> [!CAUTION]\n> **Merge blocked.** The `checkout-pr` policy failed: 1 blocking gate didn't pass.");
+  assert.equal(verdictAlert({ ...data, policy: { configured: false } }), null);
+  assert.equal(verdictAlert({ ...data, policyDoc: null }), null, "no gates read: no alert");
+});
+
+test("before a run the scorecard says the policy has not run; To merge caps its tests", () => {
+  assert.ok(scorecard({ rows: ROWS, results: null, ran: false, policy: POLICY }).includes([td("4", "impacted"), td("0", "new in PR"), td("Not run", "policy")].join("\n")));
+  const rows = Array.from({ length: MAX_TODO + 2 }, (_, i) => row(`t-${i}`, `T ${i}`, null));
+  const todo = toMerge({ rows, results: rows.map((r) => failed(r.test, "x")), ran: true, policy: { configured: false } });
+  assert.equal(todo.split("\n").length, 1 + MAX_TODO + 1);
+  assert.ok(todo.endsWith("- [ ] 2 more failing tests"));
+  assert.equal(toMerge({ rows, results: rows.map((r) => passed(r.test)), ran: true, policy: { configured: false } }), null);
 });
 
 test("the fileless note: plural, singular, and absent at zero", () => {
@@ -144,16 +173,16 @@ test("the fileless note: plural, singular, and absent at zero", () => {
   assert.doesNotMatch(md(0), /in this repository/);
 });
 
-test("a healed test shows a healed badge and says so on its row", async () => {
-  const { badges, testsSection } = await import("../src/final.mjs");
+test("a healed test shows in the scorecard and says so on its row, with the healed icon", async () => {
+  const { testsSection } = await import("../src/final.mjs");
   const rows = [{ test: "t-1", path: "a_test.md", new: false }, { test: "t-2", path: "b_test.md", new: false }];
   const results = [{ test: "t-1", verdict: "passed", duration_s: 60, healed: true }, { test: "t-2", verdict: "failed", note: "step 6: discount", healed: true }];
-  const b = badges({ rows, results, ran: true });
-  assert.match(b, /healed-2-bc4c00/);
+  const b = scorecard({ rows, results, ran: true });
+  assert.ok(b.includes(td(`${icon("healed")} 2`, "healed")));
   const s = testsSection(rows, results);
-  assert.match(s, /passed in .*🩹 healed/);
+  assert.ok(s.includes(`| ${icon("healed")} **t-1** | passed in 1 m 00 s · healed: kane re-recorded`), s);
   assert.match(s, /heal tried, still failing/);
-  const none = badges({ rows, results: results.map((r) => ({ ...r, healed: false })), ran: true });
+  const none = scorecard({ rows, results: results.map((r) => ({ ...r, healed: false })), ran: true });
   assert.doesNotMatch(none, /healed/);
 });
 

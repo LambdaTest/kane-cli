@@ -5,14 +5,24 @@ import { renderBlocks, unlinkBlocks, MAX_ROWS } from "../src/conversation/blocks
 
 const bar = { type: "chart", kind: "bar_chart", title: "Runs by status", source: "t1", x: "status", y: "runs", series: [{ name: "runs", points: [{ x: "passed", y: 14 }, { x: "failed", y: 4 }, { x: "error", y: 1 }] }] };
 
-test("a bar chart is a Mermaid xychart, with its numbers in a table under it", () => {
+test("a bar chart is a horizontal Mermaid xychart under its bold title, with its numbers in a table under it", () => {
   const md = renderBlocks([bar]);
-  assert.ok(md.startsWith("```mermaid\nxychart-beta\n"));
-  assert.match(md, /title "Runs by status"/);
+  assert.ok(md.startsWith("**Runs by status**\n```mermaid\n---\nconfig:\n  theme: base\n"));
+  assert.match(md, /backgroundColor: "transparent"/);
+  assert.match(md, /showDataLabel: true\n    chartOrientation: horizontal\n---\nxychart-beta horizontal\n/);
+  assert.doesNotMatch(md, /title "/, "no title inside the chart");
   assert.match(md, /x-axis \["passed", "failed", "error"\]/);
   assert.match(md, /y-axis "runs" 0 --> 16/);
-  assert.match(md, /\n    bar \[14, 4, 1\]\n```/);
+  // the failing verdict is its own series, so Mermaid draws it red
+  assert.match(md, /plotColorPalette: "#2f81f7, #e5534b"/);
+  assert.match(md, /\n    bar \[14, 0, 1\]\n    bar \[0, 4, 0\]\n```/);
   assert.match(md, /<details>\n<summary>The numbers<\/summary>\n\n\| status \| runs \|\n\|---\|---\|\n\| passed \| 14 \|/);
+});
+
+test("bars with no failing verdict are one blue series", () => {
+  const md = renderBlocks([{ ...bar, series: [{ name: "s", points: [{ x: "Checkout", y: 48 }, { x: "Cart", y: 18 }] }] }]);
+  assert.match(md, /\n    bar \[48, 18\]\n```/);
+  assert.equal((md.match(/\n    bar /g) ?? []).length, 1);
 });
 
 test("a line chart is a Mermaid line", () => {
