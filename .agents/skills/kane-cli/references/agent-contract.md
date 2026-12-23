@@ -184,7 +184,7 @@ A linked folder reads and settles the **project's** gaps, so every folder linked
 | `done` | last | `next?`. `gap show`: the ways to settle it (or answer it again, or reopen it), and an update for each use-case whose answer waits. `gap resolve`: `kane-cli maintain evolve <uc> --mode agent`, one per use-case whose tests don't match the answer yet | offer the update: it spends credits, pauses like any evolve, and in a linked folder ends in a session to save |
 
 - **One way per resolve:** exactly one of `--accept`, `--not-relevant`, `--manual` (a source gap), `--choose <n>`, `--text "<answer>"`, `--value <value>`, `--source <id>`, `--answer <id>`, `--reopen`; `--because "<note>"` keeps why. With none, agent mode refuses `GAP_USAGE` (`error` + `done{refused, 2}`) and `next` holds one command per way this gap takes: read them, ask the person, run one.
-- **What needs an update.** `--accept`, `--manual`, `--not-relevant` and choosing the option Kane assumed settle it with nothing to update. `--text`, `--value`, `--source` and any other option answer it: the tests don't match until `done.next`'s update runs. `--update` is refused with `--mode agent` and with `--json`.
+- **What needs an update.** `--accept`, `--manual`, `--not-relevant` and choosing the assumed option settle it with nothing to update. `--text`, `--value`, `--source` and any other option answer it: the tests don't match until `done.next`'s update runs. `--update` is refused with `--mode agent` and with `--json`.
 - **Reopen** only what `canReopen: true` marks. `GAP_APPLIED` and `GAP_ANSWER_IN_USE` mean an update followed or is using the answer: answer it again (the `remedy` names the flags) instead.
 
 ## 4. `next`

@@ -130,7 +130,7 @@ The row (`--json` prints the same, one per line):
 | `type` | `decision`, `product_number` (what `--type value` filters), `source`, `limit` (a test cut by the scenario limit), or null for an old gap (`legacy: true`) |
 | `state`, `risk` | `open`, `accepted`, `resolved`, `dismissed`; `high`, `medium`, `low` or null |
 | `title`, `question`, `assumption`, `why`, `evidence[]` | what it asks, what the tests assume instead, why it matters, and the source lines behind it |
-| `actions[]` | the ways to settle it: `id` (what `--answer <id>` takes, e.g. `opt-2`), `kind` (`choose`, `answer`, `value`, `source`, `manual`, `accept`, `dismiss`), `label?`, `recommended?` (the option Kane assumed), `then{state, session}` (`session: true` = the tests need an update), `available` |
+| `actions[]` | the ways to settle it: `id` (what `--answer <id>` takes, e.g. `opt-2`), `kind` (`choose`, `answer`, `value`, `source`, `manual`, `accept`, `dismiss`), `label?`, `recommended?` (the assumed option, marked `(assumed)`), `then{state, session}` (`session: true` = the tests need an update), `available` |
 | `answer?` | how it was settled: `kind`, `label?`, `input?`, `note?` (`--because`), `from` (`list`, `session`, `source`, `carried`, `gone`) |
 | `pending`, `pendingUseCases[]` | an answer waits for an update, in these use-cases |
 | `canReopen` | a `--reopen` would be taken now |

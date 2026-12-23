@@ -118,7 +118,7 @@ kane-cli gap resolve gap-3 --accept  # settle it
 
 | You run `gap resolve <gap>` with | The gap is | Your tests |
 |---|---|---|
-| `--accept` (keep what the tests assume; for a decision, the option Kane assumed), or `--choose <n>` of that option | accepted | stay as they are |
+| `--accept` (keep what the tests assume; for a decision, the assumed option), or `--choose <n>` of that option | accepted | stay as they are |
 | `--manual` (a source gap: you check it by hand) | accepted | stay as they are |
 | `--not-relevant` | dismissed | stay as they are |
 | `--choose <n>` of another option, `--text "<your answer>"`, `--value <value>` or `--source <id>` | answered | **don't match it yet** |
