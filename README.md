@@ -49,7 +49,7 @@ kane-cli explore context status <exploration-id>                         # what 
 kane-cli context pull --project <project-id>                             # bring the designed tests into this folder
 ```
 
-On every screen it reaches, the explorer runs five checks: console errors, failed network requests, broken links, slow requests, and accessibility violations found by axe-core. Each finding carries its evidence: screenshots, the steps that led there, and the network and console logs. Every run stops at built-in limits (an hour, 400 actions or 800 model calls) or at `--max-leases`, and `--policy read_only` blocks write requests; the default policy is `mutating`.
+On every screen it reaches, the explorer runs five checks: console errors, failed network requests, broken links, slow requests, and accessibility violations found by axe-core. Each finding carries its evidence: screenshots, the steps that led there, and the network and console logs. Every run stops after 90 minutes (the HyperExecute job's timeout, less time for the run to end cleanly) or at `--max-leases`, and `--policy read_only` blocks write requests; the default policy is `mutating`.
 
 ([Exploration →](docs/user-guide/exploration.md) · [Kane Exploration overview](https://www.testmuai.com/kane-exploration/))
 
@@ -343,6 +343,9 @@ kane-cli design tests --use-case <ref> # Design ACs, scenarios, and one test per
 kane-cli design explain <ref>          # Replay why a designed item exists (no AI call).
 kane-cli cover                         # Two-axis coverage: proven by a pack vs owed by the graph.
 kane-cli cover gaps                    # Ranked list of what to design next.
+kane-cli gap list                      # What a design couldn't settle by itself: open gaps by default (--json, --mode agent).
+kane-cli gap show <gap>                # One gap: what it asks, what was assumed, the ways to settle it.
+kane-cli gap resolve <gap> --accept    # Settle a gap (--choose <n>, --text, --value, --not-relevant, …; --reopen).
 kane-cli maintain reconcile            # Triage a changed source document into suite updates.
 
 # Kane Exploration (map your app, design tests from it)

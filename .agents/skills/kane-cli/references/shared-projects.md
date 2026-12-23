@@ -108,6 +108,17 @@ from `context list --mode agent`), then ask **once for the batch**: "I found the
 approved them yet, so tell me any to leave out or change first." Pass `--allow-unreviewed` only after a yes, and only for the use-cases they keep. A person at a terminal approves them by finishing the
 session there.
 
+**Changes to use-cases the project already has** (0.10.21+). A session can hold a change to an existing use-case
+(`session_save` `held_changes`). Saved from agent mode, it stays saved but not applied. A person who finishes the session
+at a terminal applies each one as that use-case's next version, approved; one whose use-case or source changed since
+stays held with the session.
+
+**Gaps** (0.10.21+). A design leaves gaps: what it couldn't settle by itself (`assurance.md` §5.1). The project keeps
+them, so every folder linked to it sees and settles the same ones. After step 5 the save reports their count
+(`session_save.open_gaps`); list them with `kane-cli gap list --mode agent` and settle one, on the person's word, with
+`kane-cli gap resolve <gap> --<way> --mode agent`. That writes to the project at once, with no session to save. An
+answer reaches the tests only through `kane-cli maintain evolve <uc> --mode agent` and the save of its session.
+
 **What things cost.** These are approximate figures from real runs of small documents; the person's billing page is
 the authority. On the assurance commands (`context ingest`, `context extract`, `design tests` …) the stream's
 `usage.total_credits` gives the real figure. A local `testrun run` stream carries no credits total (not on `testrun_done`,
@@ -116,7 +127,7 @@ difference:
 
 | Step | Credits (approximate) |
 |---|---|
-| `projects list`, `projects create`, `context list`, `context sessions`, `cover`, a save, `explore list`, `explore context status` | 0 |
+| `projects list`, `projects create`, `context list`, `context sessions`, `cover`, a save, `gap list`, `gap show`, `gap resolve` (not the update an answer needs), `explore list`, `explore context status` | 0 |
 | linking (`context extract --project` when every document is already read) and `context pull` | 0 |
 | reading one document (`context ingest`, or `context extract` with something unread) | about 5 |
 | designing one use-case's tests (`design tests`) | about 10–15 |
@@ -250,12 +261,13 @@ commands are refused with `REMOTE_UNSUPPORTED` (exit 2):
 | Refused | Use instead |
 |---|---|
 | `context review`, `context explain` | `kane-cli context list --mode agent`; the checkpoint in §4 |
-| `cover gaps` | `kane-cli cover --mode agent` |
+| `cover gaps` | `kane-cli cover --mode agent`; for the questions a design couldn't settle, `kane-cli gap list --mode agent` (0.10.21+) |
 | `context sessions show`, `context sessions clean` | `kane-cli context sessions --mode agent`; `… sessions discard <sid> --yes --mode agent` |
 | `context sync`, `push`, `clone` (and `context pull` where its help has no `--project`: §7b) | the shared project is the team's copy; `kane-cli context pull --mode agent` brings its tests (§7a). A location pull is refused `PULL_LOCATION_LINKED` |
 | `context view`, `fsck`, `rebuild`, `retire`, `revert`, `name`, `design explain` | none in a linked folder |
 | `--mode ci` on `extract`, `design tests` and `maintain reconcile` | `--mode agent` |
 | `context ingest --plan`, `--mode override` | `kane-cli context ingest <file> --mode agent` |
+| `context list --type gap` | `kane-cli gap list --mode agent` (0.10.21+) |
 | `context list --type` other than `source`, `usecase`, `scenario`, `test` | one of those four |
 | `context list --all` | `kane-cli context list --mode agent` |
 | `maintain reconcile --plan`, `--apply`, a URL in `--from` | `kane-cli maintain reconcile --from <file> --source-id <id> --mode agent`; for an address, `kane-cli context ingest <address> --mode agent` |

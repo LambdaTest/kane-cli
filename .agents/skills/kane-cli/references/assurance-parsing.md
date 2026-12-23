@@ -56,7 +56,7 @@ A stream that ends **without** `done` means the process crashed — outcome unkn
 | `gate_refused` | a design gate refused the run (may be the first event); may carry `next[]` | surface the reason + offer the `next` commands |
 | `phase_entry_override` *(0.7.1+)* | a design `--phase` entry applied: `phase`, `missing[]` | note the entry point |
 | `error` | `message` + stable `code` when one exists — the 0.6.x set (`NO_STORE`, `PREFLIGHT`, `SOURCE_MISSING`, `BLOB_MISSING`, `HIGH_RISK_CI`, `STALE_BASIS`) plus the 0.7.1+ set (`EXTRACT_LOCKED`, `TRUST_USAGE`, `TRUST_UNDER_CI`, `HOLD_MULTI_SOURCE`, `UC_UNREVIEWED`, `UNKNOWN_PHASE`, `PHASE_ORDER`, `CITE_UNVERIFIED`, `WRONG_VERB`, `INGEST_UNAUTHORIZED_REF`, `STRUCTURED_FLAGS_USAGE`/`STRUCTURED_TARGET_UNKNOWN`, `PAIR_MISMATCH`/`BINDING_MISMATCH`, media families `PDF_*`/`DOCX_*`) plus the 0.7.2+ landing codes above. Three 0.7.2+ reconcile refusals carry NO `code` — instead a bracketed marker ends the `message`: `[SOURCE_HELD]`, `[SESSIONS_UNREADABLE]`, `[HELD_REVIEW]`; match on the marker. Many runtime failures are message-only — never require a code | map per `references/assurance.md` §9 |
-| `done` | **always last**: `status` + `exit_code`; may carry `next[]` | terminal |
+| `done` | **always last**: `status` + `exit_code`; may carry `next[]`. *(0.10.21+)* design: `open_gaps{total, high_risk, pending}` on a complete run while the use-case has open gaps or answers waiting for an update, and on any exit `gaps_unanswered[]` / `gaps_settled_before[]` (answers given in the run that the folder couldn't record; on a complete run each adds a `kane-cli gap show <gap> --mode agent` to `next`) | terminal; report the gap count and point to `kane-cli gap list --mode agent` (Gap events, below) |
 
 **`next[]`** on pauses, refusals, and `done` lists ready-to-run follow-up commands. Usual shape: objects `{cmd, why, title}`; a few refusal sites emit plain strings — handle both. Offer them to the user; never auto-run a mutating `next` command.
 
@@ -93,17 +93,17 @@ Use `text` + `options[].label` + `recommended_index` + `rationale` to decide or 
 | Event | When | Payload |
 |---|---|---|
 | `evolve_batch` | `--from-stale`, first | `stale_nodes`, `use_cases` |
-| `evolve_target` | once per designed use-case, before any question | `ref?`, `use_case`, `pairs` (the blast radius), `because?` |
-| `evolve_paused` | a question has no answer; the run ends here, exit `3` | `pending_questions[]` (id `evolve:<use-case>`, options `proceed` / `decline`), `resume`, `next[]` (two ready commands: proceed all, decline all) |
+| `evolve_target` | once per designed use-case, before any question | `ref?`, `use_case`, `pairs` (the blast radius), `because?`, `gap_answers?[{id, title, answer}]` (0.10.21+: the answered gaps this update follows) |
+| `evolve_paused` | a question has no answer; the run ends here, exit `3` | `pending_questions[]` (id `evolve:<use-case>`, options `proceed` / `decline`), `resume`, `next[]` (two ready commands: proceed all, decline all), `gap_answers?[{use_case, id, title, answer}]` (0.10.21+) |
 | `child_start` / `child_end` | around the design run, after a proceed | `child: "design"`, `subject` / `ok`, `dur_s`, `exit_code?` |
 | *(the design run's events)* | between the two, stamped `verb: "design"` | every event of `design tests --mode agent` except its `done`; a paused design session arrives as `session_paused` with `sid`, `resume`, `next[]` |
 | `evolve_diff` | after a clean design run | `use_case`, `generation` (`before`, `after`), `superseded[]`, `minted[]`, `retained[]` (pairs as `scenario` + `test`), `moves[]` (`ac`, `before[]`, `after[]`) |
 | `evolve_skipped` | a use-case not evolved | `use_case`, `reason`: `declined`, `no-design` in a `--from-stale` batch, or `source_changed` (out of date only because its source changed; `next?` reviews that change with `kane-cli maintain reconcile`, `remedy?`) |
 | `error` | a refusal or failure | `message`, `code?`: `MODE_USAGE` (only `interactive` and `agent` are accepted), `ANSWER_USAGE` (an answer to a question the run does not ask, or a value that is neither option) |
-| `done` | last | `status`, `exit_code`, `next?`: `complete` 0, `refused` 2, `paused` 3, `error` with the design run's own code; `next[]` carries every paused session's resume, uncapped |
+| `done` | last | `status`, `exit_code`, `next?`: `complete` 0, `refused` 2, `paused` 3, `error` with the design run's own code; `next[]` carries every paused session's resume, uncapped; *(0.10.21+)* `open_gaps?` (as design's) after a complete run that designed |
 
 - **Answering.** `--answer evolve:<use-case>=1` (or `=proceed`) and `--answer evolve:<use-case>=2` (or `=decline`), repeatable, with `--mode agent`. A refused answer is `error` + `done` with nothing before it.
-- **Refusals.** An explicit target that is fresh and has no `--because`, that was never designed, or that is out of date only because its source changed (`evolve_skipped` `source_changed`; `--because` lets it run), exits `2`. A `--from-stale` run with nothing stale exits `0`, and one whose every stale use-case is source-changed sends those `evolve_skipped` events and exits `0`.
+- **Refusals.** An explicit target that was never designed exits `2`. So does one that is fresh and has no `--because`, or that is out of date only because its source changed (`evolve_skipped` `source_changed`; `--because` lets it run), unless an answered gap waits for it (0.10.21+): that answer starts the update by itself, even on a use-case that is still proposed. A `--from-stale` run also takes every use-case an answer waits for (0.10.21+). A `--from-stale` run with nothing stale exits `0`, and one whose every stale use-case is source-changed sends those `evolve_skipped` events and exits `0`.
 - **Batches.** Every use-case runs whatever the earlier ones did. The exit is the first design-run code that is neither 0 nor 3; otherwise 3 if any paused; otherwise 0.
 
 ## Sync events (verb `sync`) *(0.8.14+)*
@@ -112,7 +112,31 @@ Use `text` + `options[].label` + `recommended_index` + `rationale` to decide or 
 
 ## Coverage events (verbs `cover` / `gaps`) *(0.7.1+)*
 
-One payload event carrying the full `--json` document — `coverage` for `cover`, `gaps` for `cover gaps`; with a `<uc-id>` (0.8.2+) the `gaps` document closes over that use-case — then `done` (with the worklist's ready-commands in `next[]`). Refusal = `error` + `done{refused, 2}`.
+One payload event carrying the full `--json` document — `coverage` for `cover`, `gaps` for `cover gaps`; with a `<uc-id>` (0.8.2+) the `gaps` document closes over that use-case — then `done` (with the worklist's ready-commands in `next[]`). Refusal = `error` + `done{refused, 2}`. *(0.10.21+)* `coverage` also carries `open_gaps{total, high_risk, pending}` while gaps are open or answers wait for an update (not with `--from <pack>`). `cover gaps` is the coverage worklist; the questions a design couldn't settle are `kane-cli gap list` (below).
+
+## Gap events (verb `gap`) *(0.10.21+)*
+
+`kane-cli gap list`, `kane-cli gap show <gap>` and `kane-cli gap resolve <gap>` take `--mode agent` (or `--json`). They read the folder's own `.context/`; in a linked folder, the project's gaps (`agent-contract.md` §3.8). No store and no link: `error` `NO_STORE`.
+
+- **`gap list --mode agent`** prints **no `done`**, like `context list`: one bare JSON object per gap, then, when old gaps (raised before gaps had a type) are hidden, one `{hidden_old, next}` line, which is not a gap (no `id`). Nothing matches and no old gap hidden: nothing at all, exit `0`. Its refusals are `error` + `done`. Read the exit code.
+- **`gap show <gap> --mode agent`**: `gap` `{gap: <row>}`, then `done` whose `next` holds the ways to settle it.
+- **`gap resolve <gap> --<way> --mode agent`**: `gap_resolved` `{gap: <row>}`, then `done`; when the answer needs an update, `done.next` = `kane-cli maintain evolve <uc> --mode agent`, one per use-case. No way given: `error` `GAP_USAGE` + `done{refused, 2}` with one `next` per way the gap takes.
+
+The row (`--json` prints the same, one per line):
+
+| Field | Meaning |
+|---|---|
+| `id`, `memberIds[]` | `gap-3`; a table shows `GAP-3`. After a redesign a gap can take a new id: every id in `memberIds` still finds it |
+| `type` | `decision`, `product_number` (what `--type value` filters), `source`, `limit` (a test cut by the scenario limit), or null for an old gap (`legacy: true`) |
+| `state`, `risk` | `open`, `accepted`, `resolved`, `dismissed`; `high`, `medium`, `low` or null |
+| `title`, `question`, `assumption`, `why`, `evidence[]` | what it asks, what the tests assume instead, why it matters, and the source lines behind it |
+| `actions[]` | the ways to settle it: `id` (what `--answer <id>` takes for a `choose`, `accept`, `dismiss` or `manual` way, e.g. `opt-2`), `kind` (`choose`, `answer`, `value`, `source`, `manual`, `accept`, `dismiss`), `label?`, `recommended?` (the assumed option, marked `(assumed)`), `then{state, session}` (`session: true` = the tests need an update), `available` |
+| `answer?` | how it was settled: `kind`, `label?`, `input?`, `note?` (`--because`), `from` (`list`, `session`, `source`; `carried` = an answer kept from before, shown `as before`; `gone` = dismissed because nothing it was about is left) |
+| `pending`, `pendingUseCases[]` | an answer waits for an update, in these use-cases |
+| `canReopen` | a `--reopen` would be taken now |
+| `useCases[]`, `about[]`, `builtOn[]`, `blocked[]` | the use-cases it was raised in, and what it is about, what relies on it, and what it held back from being designed |
+
+In agent mode an open row, or one whose answer waits, adds `next[]`: up to four resolve commands, and a `kane-cli maintain evolve <uc> --mode agent` for each use-case its answer waits for. Exit codes: `0` ok, `1` a read that failed (`LIST_FAILED`), `2` every refusal and `RESOLVE_FAILED`. Codes and what to do: `agent-contract.md` §6, Gaps.
 
 ## Exit codes (these commands only)
 

@@ -62,7 +62,7 @@ Every stage is a separate command, so you can stop, review, and resume at any po
 | **Test** | Exactly one runnable test per scenario (strict 1:1), written as a normal `*_test.md` file. |
 | **derived / trusted / archived** | Trust states. Everything an agent proposes starts `derived` (unreviewed); your review promotes it to `trusted` or rejects it to `archived`. Nothing is silently trusted. |
 | **fresh / stale / orphaned** | Freshness. When a source document changes, everything extracted from the old snapshot reads `stale` until re-verified; a node whose sources are all retired reads `orphaned`. |
-| **Gap** | A recorded, ranked piece of missing coverage — a criterion no test verifies, a question nobody answered, a scenario cut by budget. Gaps are first-class output, not silence. |
+| **Gap** | Something a design couldn't settle by itself: a decision between options, a value the sources never state, a source a check needs, or a test cut by the scenario limit. The design records it, and what the tests assume instead, rather than inventing an answer. List and settle gaps with `kane-cli gap` *(0.10.21)*; an answer reaches the tests with the next update. See [Gaps](./design.md#gaps). (`kane-cli cover gaps` is the coverage worklist, a different thing.) |
 | **Evidence pack** | The sealed `.evidence` file every run produces — the proof coverage is measured from. |
 
 ## Assurance vs `generate`

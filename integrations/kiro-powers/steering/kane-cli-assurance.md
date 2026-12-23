@@ -36,6 +36,21 @@ This exit-3 meaning applies to these assurance commands only — `run`/`testmd`/
 
 Gates return commands, not dead ends (0.7.1+): designing an unreviewed or already-designed use-case exits 2 with the runnable follow-ups in the event's `next[]` — offer those to the user; never auto-run `--force` or `--allow-unreviewed`. There is no `--because` flag on `design tests`. Present the designed tests plus **gaps and warnings** — first-class output, not noise — then stop at the review checkpoint.
 
+# Gaps (0.10.21+)
+
+A gap is what a design couldn't settle by itself: a decision between options, a value the source never states, a source a check needs, or a test cut by the scenario limit. A design ends with their count (`open_gaps` on the stream).
+
+```bash
+kane-cli gap list --mode agent                   # the open gaps; --use-case, --type decision|value|source|limit, --pending, --status, --legacy
+kane-cli gap show <gap> --mode agent             # what it asks, what was assumed, the ways to settle it
+kane-cli gap resolve <gap> --accept --mode agent # exactly one way: --accept, --not-relevant, --manual, --choose <n>, --text "<answer>", --value <v>, --source <id>, --answer <id>, --reopen
+```
+
+- Settle a gap on the user's word, never on your own. `--accept`, `--manual`, `--not-relevant` and the assumed option need no update. `--text`, `--value`, `--source` or another option answers it, and the tests don't match the answer until `kane-cli maintain evolve <use-case>` runs (credits): `done.next` names it.
+- `gap list --mode agent` prints one JSON row per gap and **no `done`** (read the exit code); a last `{hidden_old, next}` line is not a gap. `gap show` ends `gap` + `done`, `gap resolve` ends `gap_resolved` + `done`.
+- `--type value` rows carry `type: "product_number"`; ids are `gap-3` in JSON, `GAP-3` in tables. Reopen only while `canReopen` is true; otherwise answer again.
+- In a folder linked to a shared project the gaps are the project's, and `gap resolve` writes there at once. `cover gaps` is the coverage worklist, a different command.
+
 # The authoring bridge
 
 On 0.8.4+, batch designed tests directly with `kane-cli testrun run` — unauthored members classify as `author`, the run authors them, and the evidence consolidates afterwards (best-effort); `--from-context` selects members by assurance test ids. On pre-0.8.4 CLIs, `testrun` refuses never-authored members (`missing_meta`) — author each once with `kane-cli testmd run` first. Designed tests may carry `{{variables}}` for values the requirements never pinned: design declares each name it invents as an empty stub in `.testmuai/variables/assurance.json` and reports them (`variables_declared` during the run, `variables_summary` on a clean completion); surface them as a to-do and fill them before any run, per **Fill the variables before any run** in the `kane-cli-run` steering file, or the run types the placeholder as written. On 0.8.2+, `kane-cli cover gaps` is the **coverage ribbon** (one row per use-case, no commands); drill into `cover gaps <uc-id>` for every AC plus a `next` actions block, or `--json` for `ready_command` rows (`--rollup lenient|strict` picks the proven formula; `--flat` and gaps' `--from` are removed and refuse; `--mode agent` delivers the same data as one event plus `next[]`). A failing row leads with the evidence command — surface its warning that re-running an authored test against a broken app may heal the test around the failure.
