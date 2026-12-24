@@ -76,7 +76,7 @@ Click submit and verify the confirmation banner.
 | `url` | root | Start URL for the first step (bare domains get `https://`). Overridden by `--url`; falls back to config `default_url`. |
 | `tags` | root | Labels for batch selection: YAML list, `[a, b]`, or bare `a, b`. Trimmed, lowercased, deduped. Selected with `testrun --tags` (`references/testrun.md`); shown by `testmd list`. Empty → parse error; per-step → parse error. |
 | `max_steps` | root + step | Max agent reasoning steps. Default `50`; a value in the file wins over `--max-steps`. |
-| `timeout` | root + step | Hard kill per step in seconds. |
+| `timeout` | root + step | Not enforced. Limit a run with the `--timeout` flag. |
 | `headless` | root | No browser window. |
 | `variables` | root + step | `{{name}}` params, same shape as §3, with `secret: true` for credentials. Counts as a value for the pre-run check (0.8.12+), even when `value` is empty. A `{{name}}` that is declared nowhere and has no pool value gets a warning before the run starts, and the run types it as written (SKILL.md §3) |
 | `global_context` / `local_context` | root + step | Inline Markdown or path |
@@ -265,7 +265,7 @@ Exit codes:
 | 0 | ✅ Passed |
 | 1 | ❌ Failed |
 | 2 | ⚠️ Error (auth, setup, infra) — for `testmd`, also includes parse errors, `--on-lock-conflict fail`, and `wait` when the test's saved version moved on meanwhile |
-| 3 | ⏱️ Timeout or cancelled (`run`). A `testmd run` that times out or is cancelled ends `failed`, exit 1 |
+| 3 | ⏱️ Timeout or cancelled (`run`). A `testmd run` stopped at its `--timeout`, which limits the whole test, also exits 3. One that is cancelled ends `failed`, exit 1 |
 
 In a folder linked to a shared project, a designed test's run can also stop before it starts, or exit 1 after passing: `agent-contract.md` §3.7.
 
@@ -314,6 +314,6 @@ This stream is **not** the one-shot `run` stream. Every line is typed, and the f
 | `test_md_evidence_ingest`, `test_md_bundle_sync` | `status` | Informational, before the summary |
 | `test_md_summary` | `overall_status`, `duration_s`, `steps: {total, passed, failed, skipped, replay_decisions, author_decisions}` | The numbers for the card. `replay_decisions` is how many steps replayed, `author_decisions` how many were authored |
 | `coverage` | `status` (`written`, `none`, `skipped`, `failed`), `pct?`, `pack` | One per sealed pack, just before `test_md_done` (which repeats it as `coverage`). `skipped`: say nothing (`references/parsing.md`) |
-| `test_md_done` | `overall_status`, `duration_s`, `session_id`, `share_url?`, `coverage?` | Completion. The last line of a run that started (a linked folder's stop before the start: `agent-contract.md` §3.7). `share_url` is absent on a pure replay |
+| `test_md_done` | `overall_status`, `reason?` (`Timeout: Ns exceeded` when `--timeout` stopped it), `duration_s`, `session_id`, `share_url?`, `coverage?` | Completion. The last line of a run that started (a linked folder's stop before the start: `agent-contract.md` §3.7). `share_url` is absent on a pure replay |
 
 Most lines are inner `step_event`s (screenshots, reasoning, actions). Skip them unless you are diagnosing a failure: for the card you need only the step starts and ends, the summary and the completion event. On a failure, the failing step is the `test_md_step_end` with `status: "failed"`, its title comes from the matching `test_md_step_start`, and the last inner `step_end` or `step_event` before it says what went wrong.

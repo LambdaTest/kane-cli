@@ -337,7 +337,7 @@ kane-cli run "<objective>" --agent [flags]
 | `--agent` | Emit NDJSON to stdout. Mandatory for Kiro. | off |
 | `--headless` | Run Chrome without a window. | off |
 | `--max-steps <n>` | Cap agent reasoning steps. | 30 |
-| `--timeout <s>` | Hard kill after N seconds. | none |
+| `--timeout <s>` | Time limit for the whole run, browser start included. Use 300 or more for a multi-step flow. | none |
 | `--variables '<json>'` | Inline JSON variables. | none |
 | `--variables-file <path>` | Variables from a JSON file. | none |
 | `--global-context <file>` | Override global context Markdown. | `~/.testmuai/kaneai/global-memory.md` |
@@ -400,7 +400,7 @@ kane-cli run "Go to https://www.amazon.in and search for 'laptop'" --agent
 
 ```bash
 kane-cli run "Go to {{app_url}}, sign in with {{username}} and {{password}}, assert the dashboard shows 'Welcome'" \
-  --agent --headless --timeout 120 \
+  --agent --headless --timeout 300 \
   --variables '{"username":{"value":"alice"},"password":{"value":"s3cret","secret":true}}'
 ```
 
@@ -437,7 +437,7 @@ For `_test.md` examples and the full `kane-cli testmd` reference, load **`kane-c
 - **Use imperative verbs:** "go to", "click", "type", "store as", "assert".
 - **Use the `store … as '<name>'` pattern** for any value you want back. Vague phrasing won't persist.
 - **Parameterize credentials and environment URLs** with `{{variables}}`. Mark secrets `"secret": true` so they're masked in logs.
-- **Headless + a real timeout** for hooks and CI (`--headless --timeout 120`).
+- **Headless + a real timeout** for hooks and CI (`--headless --timeout 300`).
 - **Split large flows** (>15 agent steps) into multiple parallel runs, each self-contained (own URL, own auth, own assertions).
 - **Build automation on `run_end`.** Progress events are for live narration only.
 - **On failure, extract the failing step's screenshot** from the run's evidence pack and render it inline. Don't paste log paths back to the user.

@@ -173,7 +173,7 @@ kane-cli run "<objective>" --agent [flags]
 | `--agent` | **Required for Kiro.** Emit one JSON object per line on stdout. Without it, Kane CLI renders a TUI. | off |
 | `--headless` | Run Chrome without a window. | off |
 | `--max-steps <n>` | Cap agent reasoning steps. | `50` |
-| `--timeout <s>` | Hard kill after N seconds. | none |
+| `--timeout <s>` | Time limit for the whole run, browser start included. Use 300 or more for a multi-step flow. | none |
 | `--url <url>` | Start URL for the run. Overrides config `default_url`; bare domains get `https://`. | config `default_url` |
 | `--allow-missing-url` | Non-TTY only: start from the browser's current page instead of failing when no start URL resolves. | off |
 | `--variables '<json>'` | Inline variables JSON. | none |
@@ -537,7 +537,7 @@ Swap `❓ **Missing**` for `🔍 **Why**` when the cause is not a missing value 
 
 ## Stopped early (exit `3`)
 
-Timeout or cancelled:
+Timeout or cancelled. A run that had to be ended by force has no `credits_consumed`. If you mention credits, say the number is not known, never 0.
 
 ```markdown
 | | |
@@ -654,7 +654,7 @@ Each sub-objective must be **self-contained**: it navigates to its own URL, auth
 1. Decompose the user's request into N independent sub-objectives.
 2. Spawn N invocations in parallel, each:
    ```bash
-   kane-cli run "Go to <url> and <sub-objective>" --agent --headless --timeout 120
+   kane-cli run "Go to <url> and <sub-objective>" --agent --headless --timeout 300
    ```
 3. Each parser captures the exit code, parses `run_end`, and on failure reads the failing-step screenshot.
 4. After all complete, format a single batch summary.
@@ -690,14 +690,14 @@ When Kiro has just generated or modified UI code, use Kane CLI as the verificati
 
 1. Identify the user-visible behavior the change is supposed to deliver.
 2. Translate it into one targeted objective (action + assertion).
-3. Run headless with a tight timeout.
+3. Run headless with a time limit.
 4. If passed, summarize and continue. If failed, read the screenshot, diagnose, and propose a concrete code fix — don't just say "it failed".
 
 Example:
 
 ```bash
 kane-cli run "Go to http://localhost:5173/settings/profile, click 'Save', assert a green 'Saved' toast appears within 3 seconds and the page does not reload" \
-  --agent --headless --timeout 60
+  --agent --headless --timeout 300
 ```
 
 ---

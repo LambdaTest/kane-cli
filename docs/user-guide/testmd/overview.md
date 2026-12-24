@@ -82,7 +82,7 @@ Frontmatter is YAML inside `---` fences at the top of the file. Every key is opt
 | `url` | string | root only | Start URL for the test's first step. Bare domains are normalized to `https://`. Overridden by the `--url` flag; falls back to the configured `default_url`. See [Default start URL](../configuration.md#default-start-url). |
 | `tags` | list or string | root only | Labels for selecting tests in batch runs. Accepts a YAML list, a bracketed inline list (`tags: [smoke, checkout]`), or a bare comma string (`tags: smoke, checkout`). Tags are trimmed, lowercased, and de-duplicated. Shown by `kane-cli testmd list` and the interactive picker; selected with [`testrun --tags`](../testrun.md#selecting-tests); recorded in the run's [evidence pack](../evidence.md). |
 | `max_steps` | integer | root + per-step | Maximum agent reasoning steps for the run or step. Engine fallback is `30` when neither step config nor CLI supplies a value; CLI default is `50`. |
-| `timeout` | integer (seconds) | root + per-step | Hard kill timer applied per step. No default. |
+| `timeout` | integer (seconds) | root + per-step | Not enforced. Limit a run with the `--timeout` flag. |
 | `global_context` | string (Markdown text) or file path | root + per-step | Standing instructions inlined into the agent's context. See [variables-and-context.md](../variables-and-context.md). |
 | `local_context` | string or file path | root + per-step | Project-scoped guidance. Same shape as `global_context`. |
 | `variables` | object | root + per-step | Named values usable as `{{name}}` in objectives. See [Variables](#variables). |

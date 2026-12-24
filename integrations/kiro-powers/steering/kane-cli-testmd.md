@@ -158,7 +158,7 @@ Every key is optional. Unrecognised keys are rejected at parse time.
 | `url` | **root only** | Start URL for the test's first step (bare domains get `https://`). Overridden by `--url`; falls back to config `default_url`. |
 | `tags` | **root only** | Labels for batch selection: YAML list, `[a, b]`, or bare `a, b`. Trimmed, lowercased, deduped. Selected with `testrun --tags`; shown by `testmd list`. Empty → parse error (`tags must be a non-empty list of non-empty strings`); per-step → parse error. |
 | `max_steps` | root + per-step | Max agent reasoning steps. Engine fallback `30` when neither step config nor CLI supplies a value; CLI default is `50`. |
-| `timeout` | root + per-step | Hard kill timer per step, seconds. No default. |
+| `timeout` | root + per-step | Not enforced. Limit a run with the `--timeout` flag. |
 | `headless` | **root only** | Launch Chrome without a window. |
 | `variables` | root + per-step | `{{name}}` parameters, same shape as `kane-cli run`, with `secret: true` for credentials. |
 | `global_context` / `local_context` | root + per-step | Inline Markdown or a path to a file. |

@@ -224,7 +224,7 @@ kane-cli run "<objective>" --agent [options]
 |------|---------|---------|
 | `--headless` | No visible browser window | Off |
 | `--max-steps <n>` | Cap agent reasoning steps | 50 |
-| `--timeout <s>` | Hard kill after N seconds | No limit |
+| `--timeout <s>` | Time limit for the whole run, browser start included. Use 300 or more for a multi-step flow | No limit |
 | `--url <url>` | Start URL for the run (overrides config `default_url`; bare domains get `https://`) | Config `default_url` |
 | `--variables <json>` | Inline variables JSON (for `{{key}}` in objective) | None |
 | `--variables-file <path>` | Load variables from a JSON file | None |
@@ -254,7 +254,7 @@ Other flags (`--global-context`, `--local-context`, `--cdp-endpoint`, `--allow-m
 kane-cli run "Go to https://www.amazon.in and search for 'laptop'" --agent
 
 # Headless with timeout
-kane-cli run "Go to https://app.example.com and verify login page loads" --agent --headless --timeout 60
+kane-cli run "Go to https://app.example.com and verify login page loads" --agent --headless --timeout 300
 
 # With inline credentials
 kane-cli run "Go to https://app.example.com and login with {{username}} and {{password}}" --agent \

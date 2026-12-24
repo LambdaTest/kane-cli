@@ -22,7 +22,7 @@ Each sub-objective must be **self-contained**: navigates to its own URL, authent
 1. Decompose the user's request into N independent sub-objectives
 2. Spawn N Agent tool calls in a **single message** — each runs:
    ```bash
-   kane-cli run "Go to <url> and <sub-objective>" --agent --headless --timeout 120
+   kane-cli run "Go to <url> and <sub-objective>" --agent --headless --timeout 300
    ```
 3. Each agent parses the NDJSON output, waits for `run_end`, returns: status, steps, duration, summary, session path
 4. After ALL agents complete, format the batch summary
@@ -32,7 +32,7 @@ Each sub-objective must be **self-contained**: navigates to its own URL, authent
 ```text
 Run this kane-cli browser test and report results:
 
-    kane-cli run "Go to <url> and <objective>" --agent --headless --timeout 120
+    kane-cli run "Go to <url> and <objective>" --agent --headless --timeout 300
 
 After the command completes:
 1. Capture the exit code
