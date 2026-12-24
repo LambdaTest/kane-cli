@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.10.22] - 2026-12-24
+
+### iOS testing on current tooling
+- **iOS simulators now run on Xcode 27** — the newest simulator and OS images are supported, so recent iPhone and iPad targets are available without pinning an older toolchain.
+
+### More predictable capture timing
+- **Capture starts at `DOMContentLoaded`** — this is a default change: kane-cli no longer waits for network activity to settle before settling on a capture cadence.
+- **Pages that keep a connection open no longer stall a run** — sites with websockets, long-polling, analytics beacons, or streaming requests used to delay capture indefinitely while waiting for network quiet. Capture now begins as soon as the DOM is ready.
+- **Timing is consistent between runs** — because the cadence is anchored to a fixed page lifecycle event rather than variable network conditions, repeat runs of the same flow line up more closely.
+
 ## [0.10.21] - 2026-12-21
 
 ### Gaps you can see and answer
