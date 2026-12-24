@@ -87,7 +87,7 @@ Swap `❓ **Missing**` for `🔍 **Why**` when the cause is not a missing value 
 
 ## 5. Stopped early
 
-Exit code `3` (timeout or cancelled).
+Exit code `3` (timeout or cancelled). A run that had to be ended by force has no `credits_consumed`. If you mention credits, say the number is not known, never 0.
 
 ```markdown
 | | |

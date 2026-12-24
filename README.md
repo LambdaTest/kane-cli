@@ -401,7 +401,7 @@ TUI slash commands (`/run`, `/mobile`, `/desktop`, `/doctor`, `/login`, `/logout
 | `--agent`                   | off                                   | Emit NDJSON to stdout. **Required for any scripted use.**               |
 | `--headless`                | off                                   | Run Chrome with no visible window. Required in CI.                      |
 | `--max-steps <n>`           | `50`                                  | Cap on agent reasoning steps.                                           |
-| `--timeout <s>`             | none                                  | Hard kill the run after N seconds.                                      |
+| `--timeout <s>`             | none                                  | Time limit for the whole run. Use 300 or more for a multi-step flow.    |
 | `--url <url>`               | config `default_url`                  | Start URL for the run. Overrides the configured default; bare domains get `https://`. |
 | `--allow-missing-url`       | off                                   | Non-TTY only: proceed from the browser's current page instead of failing when no start URL resolves. |
 | `--mode <name>`             | config value, otherwise `testing`     | `action` (strict) or `testing` (lenient) on auth walls / blocked pages. |
@@ -551,7 +551,7 @@ In CI, skip the interactive login by passing credentials as flags. Inject them f
 ```bash
 # Example: GitHub Actions step
 kane-cli login --username "${{ secrets.LT_USERNAME }}" --access-key "${{ secrets.LT_ACCESS_KEY }}"
-kane-cli run "<objective>" --agent --headless --timeout 120
+kane-cli run "<objective>" --agent --headless --timeout 300
 ```
 
 Run `kane-cli login --help` for the full set of authentication flags supported by your installed version.
