@@ -7,6 +7,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.10.23] - 2026-12-24
+
+### JavaScript steps (web)
+- **Run your own code** — put JavaScript in a step and it runs exactly as you wrote it. Or describe what you want and kane-cli writes the script.
+- **Act on one element** — a script can run on a specific element of the page, available in your code as `el` (for example `el.click()`).
+- **Use the result later** — a value the script returns can be stored in a variable for later steps.
+- **Failures are visible** — if your script throws an error, the step fails and shows it.
+
+### Email steps
+- **Email steps replay** — a `Read email {{inbox.<name>}}` step in a `_test.md` file now replays: it waits for the email and saves its values for later steps.
+- **Email steps survive an upload** — uploading a test keeps its email step and the inbox it reads.
+- **Inbox names are checked first** — a name that breaks the naming rule is reported, with a suggested fix, before a browser opens.
+- Test Inbox is off by default. Turn it on with `kane-cli config set-test-inbox on`.
+
+### Fast agent (opt-in)
+- **A faster agent for web runs** — opt in with `kane-cli config set-fast-agent on`, or in the TUI under Config → Fast Agent.
+- It applies to web runs on your own machine. Mobile runs, `explore` and `testrun run --remote` keep using the standard agent.
+
+### Changed: "not present" checks are stricter
+- **Hidden content is looked at first** — before a check that something is *not* on a web page can pass, kane-cli now accounts for collapsed sections, open dialogs and content that is still loading. A check that used to pass too early may now fail.
+
 ## [0.10.22] - 2026-12-24
 
 ### iOS testing on current tooling
