@@ -293,19 +293,6 @@ When to suggest one: the user's objective has a placeholder-ish literal that wou
 3. The rest you ask for once, in one message, using each variable's `description` when design gave one. Plain values (a URL, an email, a user name) the user gives you here or adds to the file, their choice. Secrets, which are any row with `secret: true`, any description that names a credential, and any name containing `password`, `secret`, `token` or `key`, the user fills in the file and tells you when done; you never ask for the value in chat, never echo it, and report names and file paths only.
 4. Then a fresh `--dry-run` of the exact selection: a valid plan with no `warning` is the check. A member whose rows are all filled may run while the others wait. Never fill a placeholder just to silence the check; a throwaway value is right only when the description asks for one, such as a deliberately wrong password. A frontmatter declaration with an empty value also silences the check, so look at the values a step relies on, not only at the warning. A name still empty is typed into the page as written; if a run then failed at that step, say so.
 
-### Test Inbox: a real email address (0.10.23+)
-
-`{{inbox.<name>}}` is a real address for the run, and the agent can read the email it gets. Use it when the flow needs the email itself: a verification code, a magic link, a password reset. For a unique address nobody reads, `{{smart.random_email}}` is enough.
-
-```text
-"Sign up at https://app.example.com/signup with {{inbox.signup}}, read the verification email sent to {{inbox.signup}}, store the 6-digit code as 'code', enter the stored code, then verify the dashboard loads"
-```
-
-- **Off by default.** With it off, the step fails with `Test Inbox is off`. The fix is `kane-cli config set-test-inbox on`: a saved setting, so ask the person before you change it.
-- **Names:** 3–30 lowercase letters, digits or underscores, starting with a letter; `new` is taken. A bad name exits `2` before a browser opens, and stderr suggests a valid one.
-- Don't declare it in a variables file. Each replay types a new address.
-- Mobile runs can use it; reading the email needs Chrome on this machine. `explore` never uses it.
-
 ## Context files
 
 The agent picks up two Markdown context files automatically:
@@ -739,7 +726,6 @@ kane-cli config set-url <url>             # default start URL (used when --url i
 kane-cli config set-bug-detection <mode>  # off | stop | continue (default off); per-run --bug-detection overrides
 kane-cli config set-assertion-failure-mode <stop|continue>  # failed assertion while authoring (default stop); per-run --assertion-failure-mode
 kane-cli config set-fast-agent <on|off>   # (0.10.23+) faster agent for local web runs (default off)
-kane-cli config set-test-inbox <on|off>   # (0.10.23+) {{inbox.<name>}} email addresses (default off)
 kane-cli config chrome-profile <path>     # or the interactive picker in TTY
 kane-cli config project <project-id>      # or the interactive picker in TTY (OAuth + basic both work)
 kane-cli config folder  <folder-id>       # or the interactive picker in TTY

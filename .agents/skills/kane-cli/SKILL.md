@@ -182,7 +182,6 @@ When the user's request involves a browser — or writing test cases:
 - A single one-shot browser task → build a `kane-cli run --agent` command (§3 + §4)
 - A test they want to save / re-run / commit → Read `references/testmd.md` first, then use `kane-cli testmd`
 - A test needs data set up, an API or database call, or a value computed outside the browser → an `@executor` script step in the `_test.md` (0.10.17+): Read `references/testmd.md` §`@executor` script steps. Page actions stay plain-English steps
-- The flow sends an email the test must read (verification code, magic link, password reset) → `{{inbox.<name>}}` (0.10.23+): Read `references/objectives-cookbook.md` §6 Test Inbox. It is off by default
 - The person asks for JavaScript in a web step → Read `references/objectives-cookbook.md` §3.6 (0.10.23+)
 - The person wants faster web runs, or mentions faster mode / fast agent → Read `references/setup-and-config.md` §Config commands (0.10.23+)
 - Run a suite of saved tests (several `_test.md` at once) → Read `references/testrun.md` first, then use `kane-cli testrun run … < /dev/null`

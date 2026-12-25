@@ -58,7 +58,6 @@ Every field in `tui-config.json`:
 | `mode` | `"action"` \| `"testing"` | `"testing"` | Agent behaviour when the run hits an authentication wall, blocked page, or error page. See below. | `kane-cli config set-mode <action\|testing>` |
 | `bug_detection` | `"off"` \| `"stop"` \| `"continue"` | `"off"` | Whether the agent flags suspected product bugs while authoring. See [Bug detection](#bug-detection). | `kane-cli config set-bug-detection <mode>`, or per-run `--bug-detection` |
 | `fast_agent` | boolean | `false` | *(0.10.23)* Use the faster agent for web runs on this machine. See [Fast agent](#fast-agent). | `kane-cli config set-fast-agent <on\|off>` |
-| `test_inbox` | boolean | `false` | *(0.10.23)* Let runs use `{{inbox.<name>}}` email addresses and read their email. See [Test Inbox](./features/test-inbox.md). | `kane-cli config set-test-inbox <on\|off>` |
 | `assertion_failure_mode` | `"stop"` \| `"continue"` | `"stop"` | What a failed assertion does while authoring. `stop` ends the run there; `continue` keeps the check failed and runs the remaining steps. Replay always stops at the first failure. | `kane-cli config set-assertion-failure-mode <stop\|continue>`, or per-run `--assertion-failure-mode` |
 | `code_export.enabled` | boolean | `true` | Whether to generate a code export after the upload pipeline completes (requires a TMS upload). | TUI menu, or per-run `--code-export` flag |
 | `code_export.language` | `"python"` \| `"javascript"` | `"python"` | Output language for the generated code. | per-run `--code-language <lang>` |

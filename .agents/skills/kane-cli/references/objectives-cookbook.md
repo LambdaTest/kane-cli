@@ -461,19 +461,6 @@ Objective patterns:
 
 When to suggest one: the user's objective has a placeholder-ish literal that would collide or go stale on replay (`test@example.com` on a sign-up form, `"My Project"` on a create form with unique names, a hard-coded date). Offer the smart variable in one line; keep the literal if the user wants a fixed value.
 
-### Test Inbox: a real email address (0.10.23+)
-
-`{{inbox.<name>}}` is a real address for the run, and the agent can read the email it gets. Use it when the flow needs the email itself: a verification code, a magic link, a password reset. For a unique address nobody reads, `{{smart.random_email}}` is enough.
-
-```text
-"Sign up at https://app.example.com/signup with {{inbox.signup}}, read the verification email sent to {{inbox.signup}}, store the 6-digit code as 'code', enter the stored code, then verify the dashboard loads"
-```
-
-- **Off by default.** With it off, the step fails with `Test Inbox is off`. The fix is `kane-cli config set-test-inbox on`: a saved setting, so ask the person before you change it.
-- **Names:** 3–30 lowercase letters, digits or underscores, starting with a letter; `new` is taken. A bad name exits `2` before a browser opens, and stderr suggests a valid one.
-- Don't declare it in a variables file. Each replay types a new address.
-- Mobile runs can use it; reading the email needs Chrome on this machine. `explore` never uses it.
-
 For the full variables-loading precedence and context-file behavior, Read `references/setup-and-config.md`.
 
 ---

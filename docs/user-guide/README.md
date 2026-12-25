@@ -73,7 +73,6 @@ Every page below is standalone — start wherever your job starts.
 
 - [Checkpoints overview](./features/checkpoints/overview.md) — every assertion type: [visual](./features/checkpoints/visual.md), [textual](./features/checkpoints/textual.md), [URL](./features/checkpoints/url.md), [title](./features/checkpoints/title.md), and [DevTools](./features/checkpoints/devtools/overview.md) (network, console, performance, cookies, storage, clipboard).
 - [API calls in objectives](./features/api-calls.md) · [Browser state](./features/browser-state.md) · [JavaScript steps](./features/javascript.md) *(0.10.23)*.
-- [Test Inbox](./features/test-inbox.md) *(0.10.23)*: a real email address for each run, for sign-ups, codes and password resets.
 
 ## Reference
 
