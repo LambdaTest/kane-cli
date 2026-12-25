@@ -53,6 +53,16 @@ kane-cli devices list --target simulator    # the simulators kane-cli can run ag
 
 When the iOS checks pass, your simulator setup is complete. Address a simulator on a run with `--device-name "<name>" --os-version <v>` as the list prints them.
 
+## Test a website
+
+To test a website in Safari instead of an app, pass `--browser safari`:
+
+```bash
+kane-cli run "Open the menu and go to Pricing" --target simulator --browser safari --url https://example.com
+```
+
+Safari ships with every simulator. See [Mobile web](./overview.md#mobile-web).
+
 ## Common failures
 
 | Symptom | Cause | Fix |

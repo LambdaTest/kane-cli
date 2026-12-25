@@ -157,7 +157,7 @@ Devices:
 
 If the device list can't be read, the job is dispatched anyway with a `real_device_list_unavailable` note, and the hub has the final say.
 
-Every real-device member needs an `app:` (`mobile_app_required` otherwise): `.apk` or `.aab` for Android, `.ipa` for iOS, or an `APP…` id. `testrun` has no `--app` flag, and `--device-slug` is refused for real devices. Adaptive heal is off on real devices, so a replay step that fails fails the test.
+Every real-device member needs an `app:` (`.apk` or `.aab` for Android, `.ipa` for iOS, or an `APP…` id), or a `browser:` for a [mobile web](./mobile/overview.md#mobile-web) test (`mobile_app_required` otherwise). `testrun` has no `--app` flag, and `--device-slug` is refused for real devices. Adaptive heal is off on real devices, so a replay step that fails fails the test.
 
 If the app talks to a backend on `localhost` or your private network, pass `--tunnel-name <name>` (or `--tunnel`) and start LT on your machine with `--env ht-prod`, which the grid needs. With a name, HyperExecute checks the tunnel before the job starts. If the cloud refuses the tunnel, agents get a `remote_error` with code `tunnel_refused` and the steps to check. See [A private or local backend](./mobile/real-device.md#a-private-or-local-backend-lt-tunnel), and [Reaching localhost or a private app](./tunnel.md) for every kind of run.
 
@@ -187,7 +187,7 @@ One remote run is one HyperExecute job, which allocates **one kind of runtime**.
 | `mobile_os_version_split` | Emulator tests asking for different Android versions | One run per version, or `--os-version` to force one |
 | `mobile_pool_split` | Simulator tests whose iOS versions need different HyperExecute pools | One run per pool, or `--os-version` to force one |
 | `mobile_remote_unsupported` | A device target the grid cannot provide | Run it locally, or deselect it |
-| `mobile_app_required` | A real-device test has no `app:` | Add `app: <path-to-build \| AppId>` to the file |
+| `mobile_app_required` | A real-device test has no `app:` or `browser:` | Add `app: <path-to-build \| AppId>` to the file, or `browser:` for a website test |
 | `mobile_app_missing` | A device test names a local build that is not on this machine | Fix the path, or use an `APP…` id |
 | `mobile_app_not_uploadable` | The build is not one the cloud takes for that target | `.apk` for emulator, `.zip` of the `.app` for simulator, `.apk` / `.aab` for android, `.ipa` for ios, or an `APP…` id |
 | `mobile_app_upload_failed` | Uploading the build from your machine failed | Fix the upload (network, auth), or use an `APP…` id |

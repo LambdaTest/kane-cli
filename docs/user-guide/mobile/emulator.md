@@ -65,12 +65,23 @@ kane-cli devices list --target emulator    # the emulators kane-cli can run agai
 
 When the Android checks pass and your AVD is listed, your emulator setup is complete. Address it on a run with `--device-name "<name>" --os-version <v>` as the list prints them.
 
+## Test a website
+
+To test a website in Chrome instead of an app, pass `--browser chrome`:
+
+```bash
+kane-cli run "Open the menu and go to Pricing" --target emulator --browser chrome --url https://example.com
+```
+
+The AVD's image must include Chrome. If it doesn't, create an AVD from an image with Google Play. See [Mobile web](./overview.md#mobile-web).
+
 ## Common failures
 
 | Symptom | Cause | Fix |
 |---------|-------|-----|
 | Emulator boots extremely slowly or hangs | An x86 or x86_64 image on Apple Silicon | Recreate the AVD from an `arm64-v8a` system image |
 | doctor cannot find the emulator, or "No Android emulator found" when picking a device | SDK in a non-default location, or no AVD created yet | Set `ANDROID_HOME`, and create an AVD in Android Studio -> Device Manager |
+| `Chrome is not installed (or is disabled) on …` | The AVD's image has no Chrome, or Chrome is disabled | Create the AVD from an image with Google Play, or install Chrome on the emulator |
 | Prompts to install Intel HAXM | Following an Intel-Mac guide | Not needed on Apple Silicon. It uses the built-in Hypervisor.framework, so skip HAXM |
 
 ## Next steps

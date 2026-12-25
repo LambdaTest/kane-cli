@@ -1,6 +1,6 @@
 # Mobile testing
 
-kane-cli can run tests against **real Android and iOS devices** in the TestMu AI cloud, and against mobile virtual devices: Apple's **iOS Simulator** and Google's **Android Emulator**. You author and run mobile tests the same way you already do for the browser. The difference is that a mobile test runs against an **app you provide** on a device instead of a browser.
+kane-cli can run tests against **real Android and iOS devices** in the TestMu AI cloud, and against mobile virtual devices: Apple's **iOS Simulator** and Google's **Android Emulator**. You author and run mobile tests the same way you already do for the desktop browser. A mobile test runs on a device, against an **app you provide** or a **website in the device's own browser**.
 
 There are three places that device can live:
 
@@ -14,8 +14,9 @@ There are three places that device can live:
 
 ## What "mobile" means here
 
-- **Native app testing.** A mobile test drives an installed app. You pass a build (or an app id from a previous upload) with `--app`; kane-cli installs it on the device and runs your objective against it. Pointing a mobile run at a website is not supported yet. WebViews inside the app under test are handled.
-- **Four mobile targets.** `emulator` is a virtual Android device and `simulator` is a virtual iOS device, both on your Mac. `android` and `ios` are real devices in the TestMu AI cloud. The default target stays **desktop** (the browser), so nothing changes for your existing web runs.
+- **Native app testing.** A mobile test drives an installed app. You pass a build (or an app id from a previous upload) with `--app`; kane-cli installs it on the device and runs your objective against it. WebViews inside the app under test are handled.
+- **Mobile web testing.** A mobile test can also open a website in the device's browser: Chrome on Android, Safari on iOS. You name the browser with `--browser` instead of passing an app. See [Mobile web](#mobile-web).
+- **Four mobile targets.** `emulator` is a virtual Android device and `simulator` is a virtual iOS device, both on your Mac. `android` and `ios` are real devices in the TestMu AI cloud. The default target stays **desktop** (the browser), so nothing changes for your existing desktop web runs.
 
 | | `emulator` / `simulator` | `android` / `ios` |
 |---|---|---|
@@ -23,6 +24,7 @@ There are three places that device can live:
 | Host | macOS on Apple Silicon (any machine with `--remote`) | Any machine |
 | Setup | Xcode / Android Studio + `kane-cli doctor --install` | `kane-cli login` |
 | Builds | `.apk` (Android), `.zip` of the `.app` (iOS) | `.apk` / `.aab` (Android), `.ipa` (iOS) |
+| Browser (mobile web) | `chrome` (Android), `safari` (iOS) | `chrome` (Android), `safari` (iOS) |
 | Device choice | `--device-name` **and** `--os-version` | Either one alone, or neither (the hub picks) |
 | Adaptive heal on replay | Yes | No |
 | Live view | The simulator/emulator window | A view-only Chrome window |
@@ -75,6 +77,41 @@ kane-cli testrun run --match '^tests/app/' --device-name "Pixel 7 API 35" --os-v
 ```
 
 Pick a device with `--device-name` and `--os-version` as `kane-cli devices list --target emulator|simulator` prints them, or save defaults with `kane-cli config set-device-name` / `set-os-version`. In the interactive TUI, switch targets with `/mobile` and `/desktop`. For the full flag list and the app formats each target accepts, see [Running tests](../running-tests.md).
+
+## Mobile web
+
+To test a website the way a phone shows it, name the browser instead of an app:
+
+```bash
+# Chrome on Android
+kane-cli run "Search for 'headphones' and open the first result" --target emulator --browser chrome --url https://example.com
+kane-cli run "Search for 'headphones' and open the first result" --target android --browser chrome --url https://example.com
+
+# Safari on iOS
+kane-cli run "Open the menu and go to Pricing" --target simulator --browser safari --url https://example.com
+kane-cli run "Open the menu and go to Pricing" --target ios --browser safari --url https://example.com
+```
+
+- **The browser follows the platform.** `chrome` runs on `emulator` and `android`; `safari` runs on `simulator` and `ios`. Any other pair is refused before the run starts.
+- **A run opens an app or a browser, not both.** `--app` together with `--browser` is refused.
+- **The start page** comes from `--url`, then your default URL, as on desktop. You can also name the site in the objective.
+- **Nothing is installed.** The run uses the browser already on the device, so there is no build to pass. An emulator needs an image with Chrome; one with Google Play has it.
+- **In the TUI**, `/mobile` asks what you want to test. Choose **Website**.
+- **JavaScript steps** run on desktop web only, not on a mobile target.
+
+Save the browser as your default with `kane-cli config set-browser chrome` (or `safari`), after `kane-cli config set-target`. It takes the place of a saved app.
+
+In a [`_test.md`](../testmd/overview.md#mobile-target), use `browser:` instead of `app:`:
+
+```yaml
+---
+target: android
+browser: chrome
+url: https://example.com
+---
+```
+
+These tests run with `testmd run` and `testrun run`, on your machine or with `--remote`, like any other mobile test.
 
 ## Running a mobile suite on the cloud grid
 

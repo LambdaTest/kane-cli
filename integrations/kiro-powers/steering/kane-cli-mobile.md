@@ -1,8 +1,8 @@
-# Kane CLI: mobile steering (driving a native app on a real or virtual device)
+# Kane CLI: mobile steering (driving a native app or a website on a real or virtual device)
 
-Load this file when the user wants a `kane-cli run` (or a saved `_test.md`) to drive a **native mobile app** on a real Android or iOS device in the TestMu AI cloud, or on a virtual Android or iOS device, instead of the browser. For ordinary web work, stay on the **`kane-cli-run`** steering file. Desktop (the browser) is the **default** target and is unaffected by everything here.
+Load this file when the user wants a `kane-cli run` (or a saved `_test.md`) to drive a **native mobile app**, or a **website in the device's own browser**, on a real Android or iOS device in the TestMu AI cloud, or on a virtual Android or iOS device, instead of the desktop browser. For ordinary web work, stay on the **`kane-cli-run`** steering file. Desktop (the browser) is the **default** target and is unaffected by everything here.
 
-The single rule that scopes this file: **mobile is opt-in.** A run with no `--target` still drives Chrome exactly as before. Only reach for this file once the user asks to test a native app.
+The single rule that scopes this file: **mobile is opt-in.** A run with no `--target` still drives Chrome exactly as before. Only reach for this file once the user asks to test a native app, or a website on a phone.
 
 ---
 
@@ -26,12 +26,12 @@ The single rule that scopes this file: **mobile is opt-in.** A run with no `--ta
 | Target | Drives | Notes |
 |---|---|---|
 | `desktop` | The browser (Chrome) | **Default.** Everything in the `kane-cli-run` steering file applies unchanged. |
-| `emulator` | A virtual **Android** device | Runs an Android app you provide. |
-| `simulator` | A virtual **iOS** device | Runs an iOS app you provide. |
+| `emulator` | A virtual **Android** device | Runs an Android app you provide, or a website in Chrome. |
+| `simulator` | A virtual **iOS** device | Runs an iOS app you provide, or a website in Safari. |
 | `android` | A **real Android** device in the TestMu AI cloud | Any machine. See "Real devices". |
 | `ios` | A **real iOS** device in the TestMu AI cloud | Any machine. See "Real devices". |
 
-`emulator` = virtual Android, `simulator` = virtual iOS, `android` / `ios` = real devices. There is **no** mobile-web or URL target: a mobile run always drives an **app**. WebViews inside that app are handled normally, but you never point a mobile run at a website.
+`emulator` = virtual Android, `simulator` = virtual iOS, `android` / `ios` = real devices. A mobile run opens either an **app** (`--app`) or a **website in the device's browser** (`--browser`, see "Mobile web" below). WebViews inside an app are handled normally.
 
 ---
 
@@ -48,7 +48,8 @@ kane-cli run "<objective>" --agent --target simulator --app APP123456
 | `--target desktop\|emulator\|simulator\|android\|ios` | Pick the target. Default is the saved session target, else `desktop`. |
 | `--device-name <name>` | Which device, as `kane-cli devices list --target emulator\|simulator` prints it. Needs `--os-version` on an emulator/simulator (on a real device it stands alone). In a TTY, omitting it opens a one-time picker whose answer is saved; in `--agent`/non-TTY runs a device must already be set (flags, `config set-device-name` + `set-os-version`, or the file's `device_name:`/`os_version:`) or the run exits 2 naming the fix. |
 | `--os-version <version>` | The device's OS version (`14`, `17.5`). Alone = any device on that version. |
-| `--app <path\|APPid>` | The app under test. **Required for every mobile run** (see below). |
+| `--app <path\|APPid>` | The app under test. **Required for every native app run** (see below). |
+| `--browser chrome\|safari` | Test a website in the device's browser instead of an app (see "Mobile web"). Not together with `--app`. |
 
 On **desktop**, the device flags and `--app` are ignored (they only apply to mobile targets).
 
@@ -65,7 +66,29 @@ In the interactive TUI, `/mobile` and `/desktop` switch the surface and `/doctor
 
 ---
 
-# The app under test: required, and its formats
+# Mobile web: a website in the device's browser
+
+When the user wants a **website** tested on a phone, name the browser instead of an app. Nothing is installed and no build is needed:
+
+```bash
+kane-cli run "<objective>" --agent --target emulator --browser chrome --url https://example.com    # Chrome, virtual Android
+kane-cli run "<objective>" --agent --target simulator --browser safari --url https://example.com   # Safari, virtual iOS
+kane-cli run "<objective>" --agent --target android --browser chrome --url https://example.com     # Chrome, real Android
+kane-cli run "<objective>" --agent --target ios --browser safari --url https://example.com         # Safari, real iPhone
+```
+
+- **Browser by platform:** `chrome` on `emulator` / `android`, `safari` on `simulator` / `ios`. Any other pair exits 2.
+- **An app or a browser, never both:** `--app` with `--browser` exits 2.
+- **Start page:** pass `--url`, or name the site in the objective.
+- **Saved test:** `browser: chrome` (or `safari`) in place of `app:`, plus `url:`. It runs with `testmd run` and `testrun run`, local or `--remote`.
+- **Saved default:** `kane-cli config set-browser chrome|safari` (after `config set-target`). It replaces the saved app.
+- **Emulator:** the AVD's image must include Chrome. On `Chrome is not installed (or is disabled) on …`, have the user create an AVD from an image with Google Play.
+- **Not on mobile:** JavaScript steps. They run on desktop web only.
+- "Test my site on mobile" means this. A narrow desktop window is not a phone; use it only if the user asks for it.
+
+---
+
+# The app under test: required for a native app, and its formats
 
 A browser run navigates to a URL. A mobile run drives an **app**. Every mobile run needs one, supplied one of two ways:
 
@@ -130,7 +153,7 @@ A `_test.md` selects its surface through the **`target:`** frontmatter key — *
   ---
   ```
 
-  `app:` follows the same rule as `--app` and is **required** with a mobile target — and refused with a browser one; `no_reset:`, `device_name:` and `os_version:` pair with a mobile target the same way. The platform never appears in the file: `emulator`/`android` are Android, `simulator`/`ios` are iOS. `no_reset:` is refused with `android`/`ios`. The nested form (`target: {platform, app}`) is not accepted — the parser refuses it and spells out this flat shape.
+  `app:` follows the same rule as `--app` and is **required** with a mobile target unless the file sets `browser: chrome|safari` for a website — and refused with a browser target; `no_reset:`, `device_name:` and `os_version:` pair with a mobile target the same way. The platform never appears in the file: `emulator`/`android` are Android, `simulator`/`ios` are iOS. `no_reset:` is refused with `android`/`ios`. The nested form (`target: {platform, app}`) is not accepted — the parser refuses it and spells out this flat shape.
 
 Author it once, then replay from cache. Everything else about the `_test.md` format is unchanged. Load the **`kane-cli-testmd`** steering file. Run a mobile test with `kane-cli testmd run <path> --agent`.
 
@@ -202,7 +225,7 @@ kane-cli testmd run tests/login_test.md --agent --target android   # override th
 - **Confirm the device from the output**, since agent runs get no live view: stderr prints `Connecting to a real Android device…` then `Running on: Real device · <name> · Android <ver> · App <APP id>`, and the evidence pack's environment records the allocated `device`. Report that name to the user, not the pattern you asked for.
 - **Live view:** at a terminal (TUI, or `run`/`testmd run` in a TTY) a view-only Chrome window shows the device. Never for `--agent`/non-TTY runs, and its address is never printed — don't promise the user a link. `--no-stream` or `config set-device-stream off` turns it off.
 - **Settings:** `config set-auto-grant-permissions on|off` (Android) and `config set-auto-accept-alerts on|off` (iOS) change the value for the **saved** target, default on; real and virtual devices keep separate values, so `config set-target android|ios` first.
-- **`_test.md`:** `target: android|ios`, `app:` (required), optional `device_name:` (name or pattern) and `os_version:`. `no_reset:` is refused.
+- **`_test.md`:** `target: android|ios`, `app:` (required, or `browser:` for a website), optional `device_name:` (name or pattern) and `os_version:`. `no_reset:` is refused.
 - **testrun:** real-device members run locally from any host, each with its own session, so `--parallel` is allowed (plan permitting). `--remote` makes a HyperExecute job on **Linux** runners; per member flag > file > hub, printed as a `Devices:` block and one `remote_member_device` event each. Android and iOS real devices can share a job; mixing with web or emulator/simulator members is `mobile_remote_mixed`. No `--app` on testrun (each file's `app:`; missing = `mobile_app_required`), and `--device-slug` is refused.
 
 ## A private or local backend (LT tunnel)
@@ -247,7 +270,7 @@ kane-cli testrun run --tags smoke --remote --tunnel-name <name> --override-start
 | `"X" is not available as a real Android device.` / `no real Android device runs Android 9.` | Pick from `devices list --target android --remote`, or drop the flag and let the hub pick. |
 | `no real Android devices are listed right now — try again later.` | Nothing free on the hub for that platform. Tell the user; retry later. |
 | `… cannot run on a real iOS device — use an .ipa file, or an iOS app ID …` | Wrong build type for the platform. |
-| `no app for this real-device test — add app: …` | Add `app:` to the file or pass `--app`. |
+| `no app for this real-device test — add app: …` | Add `app:` to the file or pass `--app`; for a website, `browser:` or `--browser`. |
 | `… has to be uploaded before it can run on a real device, but your account's org id was not found.` | `kane-cli login` again, or use an `APP…` id. |
 | `error: real devices are not listed from this machine — add --remote` | Add `--remote` to `devices list`. |
 | `failed to start: the mobile hub refused the tunnel (hub: either tunnel is not running or disconnected)` | Walk the user through the `next: check that` list: LT running under the same account; one tunnel, or pass `--tunnel-name`; no `--env` for a run from this machine, `--env ht-prod` for `--remote`. |
@@ -257,10 +280,10 @@ kane-cli testrun run --tags smoke --remote --tunnel-name <name> --override-start
 
 # What works on mobile
 
-The **same natural-language objective grammar** applies: action verbs, assertions, extractions ("store … as '<name>'"), if/else, chaining, and variables all carry over. A mobile run just drives an app instead of a page. Parsing, `--agent` output, and results presentation are identical to a web run (see the **`kane-cli-run`** steering file).
+The **same natural-language objective grammar** applies: action verbs, assertions, extractions ("store … as '<name>'"), if/else, chaining, and variables all carry over. A mobile run just drives a device instead of a desktop page. Parsing, `--agent` output, and results presentation are identical to a web run (see the **`kane-cli-run`** steering file).
 
 Checkpoint support depends on platform and app. Native network operations and Android storage/cookie paths for visible Chrome or debuggable WebViews exist in the implementation. Full desktop DevTools parity, general native DOM support and equivalent iOS support are not established; verify the specific checkpoint and prerequisites on the intended device.
 
-Write mobile objectives around what the app shows and does (open a screen, tap, type, assert visible text or state, store a value). And **never point a mobile run at a URL**: a mobile run drives an app, not a website.
+Write mobile objectives around what the app or page shows and does (open a screen, tap, type, assert visible text or state, store a value). To test a website, pass `--browser`, never `--app`.
 
 In the interactive TUI, `/mobile` (emulator, simulator, or a real Android/iOS device, on any host) and `/desktop` can switch targets before the first dispatch. The target locks after dispatch; use `/new` to start a new session before switching.

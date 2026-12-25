@@ -212,7 +212,7 @@ For variables and context file behavior, see [./variables-and-context.md](./vari
 
 ### Mobile runs
 
-By default a run targets the **desktop** browser (Chrome), so every example above is unchanged. From any machine you can instead point a run at a [real device](./mobile/real-device.md) in the TestMu AI cloud: `android` or `ios`. On macOS Apple Silicon you can also use a virtual mobile device on this machine: an `emulator` (a virtual Android device) or a `simulator` (a virtual iOS device). Every mobile run needs an app under test. (From any other machine, run a saved emulator/simulator suite on the cloud grid with [`testrun run --remote`](./remote-execution.md).)
+By default a run targets the **desktop** browser (Chrome), so every example above is unchanged. From any machine you can instead point a run at a [real device](./mobile/real-device.md) in the TestMu AI cloud: `android` or `ios`. On macOS Apple Silicon you can also use a virtual mobile device on this machine: an `emulator` (a virtual Android device) or a `simulator` (a virtual iOS device). Every mobile run needs an app under test, or a browser to open a website in. (From any other machine, run a saved emulator/simulator suite on the cloud grid with [`testrun run --remote`](./remote-execution.md).)
 
 ```bash
 # desktop (default): nothing changes for web runs
@@ -227,13 +227,18 @@ kane-cli run "Sign in and open the account tab" --target simulator --app ./build
 # real device (any machine): the hub picks a free device unless you name one
 kane-cli run "Sign in and open the account tab" --target ios --app ./builds/MyApp.ipa
 kane-cli run "Add the first item to the cart" --target android --device-name "Pixel.*" --app ./builds/app-release.apk
+
+# mobile web: a website in the device's browser, no app
+kane-cli run "Open the menu and go to Pricing" --target android --browser chrome --url https://example.com
+kane-cli run "Open the menu and go to Pricing" --target simulator --browser safari --url https://example.com
 ```
 
 The mobile run flags:
 
 - `--target desktop|emulator|simulator|android|ios`: which target to run against. Defaults to the saved session target, otherwise `desktop`.
 - `--device-name <name>` + `--os-version <version>`: pick a device as `kane-cli devices list --target emulator|simulator` prints it (on an emulator or simulator a name needs a version; a version alone matches any device on it; on a real device either one alone is enough, a name can be a pattern, and with neither the hub picks — list real devices with `kane-cli devices list --target android|ios --remote`). In the TUI/TTY, omitting them opens a one-time picker and the choice is saved; in non-interactive runs a device must already be set (via the flags or `kane-cli config set-device-name` / `set-os-version`) or the run exits with the fix spelled out.
-- `--app <path|APPid>`: the app under test, required for every mobile run. Pass a build (emulator: `.apk`, simulator: `.zip`, android: `.apk` or `.aab`, ios: `.ipa`) or an uploaded app id (`APP` followed by six or more digits; `kane-cli apps list --target <kind>` lists yours). On the `desktop` target, the device flags and `--app` are ignored.
+- `--app <path|APPid>`: the app under test, required for every native app run. Pass a build (emulator: `.apk`, simulator: `.zip`, android: `.apk` or `.aab`, ios: `.ipa`) or an uploaded app id (`APP` followed by six or more digits; `kane-cli apps list --target <kind>` lists yours). On the `desktop` target, the device flags and `--app` are ignored.
+- `--browser chrome|safari`: test a website in the device's browser instead of an app: `chrome` on `emulator` / `android`, `safari` on `simulator` / `ios`. Not together with `--app`. See [Mobile web](./mobile/overview.md#mobile-web).
 - `--no-stream`: on a real device, don't open its live view for this run (it opens in its own Chrome window by default at a terminal; never for agents).
 - `--tunnel` / `--tunnel-name <name>`: on a real device, route the device's traffic through your running LT tunnel, so the app can reach a backend on `localhost` or your private network. `--tunnel-name` picks the tunnel by the name LT was started with, and turns the tunnel on; `--tunnel` alone uses your one running tunnel. Real devices only: on the `desktop`, `emulator` and `simulator` targets the tunnel flags are ignored, since Chrome and a local virtual device already reach your machine. To explore an app through a tunnel, see [Exploration](./exploration.md#an-app-on-localhost-or-a-private-network). See [A private or local backend](./mobile/real-device.md#a-private-or-local-backend-lt-tunnel), and [Reaching localhost or a private app](./tunnel.md) for which tunnel every kind of run needs.
 
