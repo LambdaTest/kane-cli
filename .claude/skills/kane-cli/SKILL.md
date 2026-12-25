@@ -182,6 +182,9 @@ When the user's request involves a browser — or writing test cases:
 - A single one-shot browser task → build a `kane-cli run --agent` command (§3 + §4)
 - A test they want to save / re-run / commit → Read `references/testmd.md` first, then use `kane-cli testmd`
 - A test needs data set up, an API or database call, or a value computed outside the browser → an `@executor` script step in the `_test.md` (0.10.17+): Read `references/testmd.md` §`@executor` script steps. Page actions stay plain-English steps
+- The flow sends an email the test must read (verification code, magic link, password reset) → `{{inbox.<name>}}` (0.10.23+): Read `references/objectives-cookbook.md` §6 Test Inbox. It is off by default
+- The person asks for JavaScript in a web step → Read `references/objectives-cookbook.md` §3.6 (0.10.23+)
+- The person wants faster web runs, or mentions faster mode / fast agent → Read `references/setup-and-config.md` §Config commands (0.10.23+)
 - Run a suite of saved tests (several `_test.md` at once) → Read `references/testrun.md` first, then use `kane-cli testrun run … < /dev/null`
 - Need test cases from a description the user gives in chat, with no document → **don't hand-write them**; write the description to a requirements file and design from it (§6)
 - Has requirement documents (PRD/spec) and wants a designed suite, coverage accounting, or suite upkeep → Read `references/assurance.md` first — the assurance commands (`context`/`design`/`cover`/`maintain reconcile`, kane-cli 0.6.1+; several features need newer releases, up to 0.8.14+ — the reference marks each)

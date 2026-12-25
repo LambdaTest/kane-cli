@@ -155,10 +155,15 @@ kane-cli config show                          # Show all current settings (inclu
 kane-cli config set-window <W>x<H>           # Browser window size (e.g. 1920x1080)
 kane-cli config set-url <url>                 # Default start URL (bare domains get https://; used when --url / test.md url: is absent)
 kane-cli config set-bug-detection <mode>      # off | stop | continue (default off) — flag product bugs while authoring; per-run --bug-detection overrides
+kane-cli config set-assertion-failure-mode <stop|continue>  # A failed assertion while authoring: end the run, or run the remaining steps (default stop); per-run --assertion-failure-mode
+kane-cli config set-fast-agent <on|off>       # (0.10.23+) Faster agent for local web runs (default off)
+kane-cli config set-test-inbox <on|off>       # (0.10.23+) {{inbox.<name>}} email addresses (default off)
 kane-cli config chrome-profile <path>         # Chrome profile path (or interactive picker in TTY)
 kane-cli config project <project-id>          # TMS project ID (or interactive picker in TTY)
 kane-cli config folder <folder-id>            # TMS folder ID (or interactive picker in TTY)
 ```
+
+**Fast agent (0.10.23+), also called faster mode:** an opt-in agent that plans several steps at once. It applies to web runs on this machine; mobile, `explore` and `testrun run --remote` keep the standard agent. Pages with several fields gain the most. When the person says web runs are slow, offer it once; it is a saved setting, so change it only after a yes. For a single run, put `V16_FAST_AGENT=1` (or `0`) in front of the command: it wins over the setting.
 
 **Start URL resolution** (first match wins): `--url <url>` flag → (test.md only) `url:` frontmatter → config `default_url`. The built-in playground default counts as "unset". With none of these set, the agent uses a site named in the objective; if nothing supplies a URL, a TTY run asks and a non-TTY run fails — pass `--allow-missing-url` to a non-TTY run to start from the current page instead.
 

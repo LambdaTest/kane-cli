@@ -313,6 +313,20 @@ then open https://app.example.com and verify the dashboard loads
 
 **Session:** a direct call is made by the agent, not by the page — do not assume it shares the browser's cookies or login. An endpoint behind the app's sign-in may answer a direct call as an anonymous client (401/403) even while the browser is signed in. To exercise such an endpoint as the signed-in user, trigger the request from the UI and observe it (§3.2); to call it directly, pass the credential explicitly (a bearer token or API key in a `secret: true` variable, §6).
 
+### 3.6 JavaScript steps (0.10.23+, web only)
+
+A step runs JavaScript only when it asks for it. Code you give runs exactly as written; a described script is written by the agent:
+
+```text
+"run this JavaScript and store the result as 'page_title': return document.title"
+"on the Save button, run this JavaScript: el.click()"
+"use JavaScript to generate a random email ending in @test.com and store it as 'email'"
+```
+
+- `el` is the element the step names. `return` gives the value to store.
+- A script that throws fails the step and shows the error. `await` is not supported; the limit is 20 KB.
+- Prefer plain English for ordinary clicks, typing and reads: it behaves the way a user does. For a script on the machine instead of in the page, use an `@executor` step (`references/testmd.md`).
+
 ---
 
 ## 4. Extraction — the "store as" rule
@@ -447,6 +461,19 @@ Objective patterns:
 
 When to suggest one: the user's objective has a placeholder-ish literal that would collide or go stale on replay (`test@example.com` on a sign-up form, `"My Project"` on a create form with unique names, a hard-coded date). Offer the smart variable in one line; keep the literal if the user wants a fixed value.
 
+### Test Inbox: a real email address (0.10.23+)
+
+`{{inbox.<name>}}` is a real address for the run, and the agent can read the email it gets. Use it when the flow needs the email itself: a verification code, a magic link, a password reset. For a unique address nobody reads, `{{smart.random_email}}` is enough.
+
+```text
+"Sign up at https://app.example.com/signup with {{inbox.signup}}, read the verification email sent to {{inbox.signup}}, store the 6-digit code as 'code', enter the stored code, then verify the dashboard loads"
+```
+
+- **Off by default.** With it off, the step fails with `Test Inbox is off`. The fix is `kane-cli config set-test-inbox on`: a saved setting, so ask the person before you change it.
+- **Names:** 3–30 lowercase letters, digits or underscores, starting with a letter; `new` is taken. A bad name exits `2` before a browser opens, and stderr suggests a valid one.
+- Don't declare it in a variables file. Each replay types a new address.
+- Mobile runs can use it; reading the email needs Chrome on this machine. `explore` never uses it.
+
 For the full variables-loading precedence and context-file behavior, Read `references/setup-and-config.md`.
 
 ---
@@ -468,6 +495,8 @@ Negative assertions verify the *absence* of something:
 "assert no console errors after clicking Save"
 "assert no API calls failed during the checkout flow"
 ```
+
+On the web (0.10.23+), a "not present" check accounts for collapsed sections, open dialogs and content still loading before it passes. When you only mean what is on screen, write "not visible".
 
 Positional assertions check where something is on the page:
 

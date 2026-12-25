@@ -73,6 +73,20 @@ The agent can make API calls itself — not just observe the requests a page mak
 
 Use the response in plain English (`the response status`, `store the id from the response body as 'order_id'`, later `the stored order_id value`); `{{name}}` is reserved for your own variables, secrets, and the runtime namespaces (`{{global.*}}`, `{{environment.*}}`, `{{smart.*}}`). A pasted `curl` works too. API calls and browser actions mix in one objective — use a direct call to set up state (seed a record, hit a backend), and DevTools/Network (below) to **observe** the requests the page itself makes.
 
+## JavaScript steps (0.10.23+, web only)
+
+A step runs JavaScript only when it asks for it. Code you give runs exactly as written; a described script is written by the agent:
+
+```text
+"run this JavaScript and store the result as 'page_title': return document.title"
+"on the Save button, run this JavaScript: el.click()"
+"use JavaScript to generate a random email ending in @test.com and store it as 'email'"
+```
+
+- `el` is the element the step names. `return` gives the value to store.
+- A script that throws fails the step and shows the error. `await` is not supported; the limit is 20 KB.
+- Prefer plain English for ordinary clicks, typing and reads: it behaves the way a user does. For a script on the machine instead of in the page, use an `@executor` step (`kane-cli-testmd.md`).
+
 ## Combining patterns
 
 Chain action → extraction → assertion in a single objective:
@@ -278,6 +292,19 @@ When to suggest one: the user's objective has a placeholder-ish literal that wou
 2. A value you already have, because the user said it or the requirement document states it, you write into that key in the file the event names (for `run`, `--variables '{"name":{"value":"…"}}'` also works), and you tell the user what you filled and where.
 3. The rest you ask for once, in one message, using each variable's `description` when design gave one. Plain values (a URL, an email, a user name) the user gives you here or adds to the file, their choice. Secrets, which are any row with `secret: true`, any description that names a credential, and any name containing `password`, `secret`, `token` or `key`, the user fills in the file and tells you when done; you never ask for the value in chat, never echo it, and report names and file paths only.
 4. Then a fresh `--dry-run` of the exact selection: a valid plan with no `warning` is the check. A member whose rows are all filled may run while the others wait. Never fill a placeholder just to silence the check; a throwaway value is right only when the description asks for one, such as a deliberately wrong password. A frontmatter declaration with an empty value also silences the check, so look at the values a step relies on, not only at the warning. A name still empty is typed into the page as written; if a run then failed at that step, say so.
+
+### Test Inbox: a real email address (0.10.23+)
+
+`{{inbox.<name>}}` is a real address for the run, and the agent can read the email it gets. Use it when the flow needs the email itself: a verification code, a magic link, a password reset. For a unique address nobody reads, `{{smart.random_email}}` is enough.
+
+```text
+"Sign up at https://app.example.com/signup with {{inbox.signup}}, read the verification email sent to {{inbox.signup}}, store the 6-digit code as 'code', enter the stored code, then verify the dashboard loads"
+```
+
+- **Off by default.** With it off, the step fails with `Test Inbox is off`. The fix is `kane-cli config set-test-inbox on`: a saved setting, so ask the person before you change it.
+- **Names:** 3–30 lowercase letters, digits or underscores, starting with a letter; `new` is taken. A bad name exits `2` before a browser opens, and stderr suggests a valid one.
+- Don't declare it in a variables file. Each replay types a new address.
+- Mobile runs can use it; reading the email needs Chrome on this machine. `explore` never uses it.
 
 ## Context files
 
@@ -710,11 +737,16 @@ kane-cli config show
 kane-cli config set-window 1920x1080
 kane-cli config set-url <url>             # default start URL (used when --url is absent)
 kane-cli config set-bug-detection <mode>  # off | stop | continue (default off); per-run --bug-detection overrides
+kane-cli config set-assertion-failure-mode <stop|continue>  # failed assertion while authoring (default stop); per-run --assertion-failure-mode
+kane-cli config set-fast-agent <on|off>   # (0.10.23+) faster agent for local web runs (default off)
+kane-cli config set-test-inbox <on|off>   # (0.10.23+) {{inbox.<name>}} email addresses (default off)
 kane-cli config chrome-profile <path>     # or the interactive picker in TTY
 kane-cli config project <project-id>      # or the interactive picker in TTY (OAuth + basic both work)
 kane-cli config folder  <folder-id>       # or the interactive picker in TTY
 kane-cli feedback --test-id <id> --feedback-type <positive|negative> --details "..."
 ```
+
+**Fast agent (0.10.23+), also called faster mode:** an opt-in agent that plans several steps at once. It applies to web runs on this machine; mobile, `explore` and `testrun run --remote` keep the standard agent. Pages with several fields gain the most. When the user says web runs are slow, offer it once, and change the setting only after a yes.
 
 ## Chrome launch overrides (environment variables)
 
