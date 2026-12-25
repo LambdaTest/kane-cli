@@ -129,6 +129,7 @@ Besides your own variables, an objective can use values that kane-cli resolves a
 | `{{environment.<name>}}` | A variable of the run's Test Manager environment. |
 | `{{smart.<name>}}` | A generated value: a date, random test data, or session info (table below). |
 | `{{secrets.<…>}}`, `{{totp.<…>}}` | A secret, or a one-time code generated when it is typed. These are never shown to the agent. |
+| `{{inbox.<name>}}` | *(0.10.23)* A real email address for this run, whose email the agent can read. Off until you turn on [Test Inbox](./features/test-inbox.md). |
 
 How they behave:
 

@@ -11,6 +11,7 @@ This page lists common problems you may hit while using kane-cli, what causes th
 - [Runner SSL: CERTIFICATE_VERIFY_FAILED behind a TLS-inspecting proxy](#runner-ssl-certificate_verify_failed-behind-a-tls-inspecting-proxy) — Python runner TLS trust (Netskope, Zscaler, GlobalProtect)
 - [Run timed out or max steps exceeded](#run-timed-out-or-max-steps-exceeded)
 - [Variables not resolving](#variables-not-resolving)
+- [Test Inbox is off, or an inbox name is refused](#test-inbox-is-off-or-an-inbox-name-is-refused)
 - [Upload failed or TMS error](#upload-failed-or-tms-error)
 - [CLI exits with code 2 and no output](#cli-exits-with-code-2-and-no-output)
 - [Update available notice](#update-available-notice)
@@ -173,6 +174,14 @@ If a `{{my_var}}` placeholder appears **literally** in a browser action, one of 
    ```
 
    If the inline form works, the issue is with file loading, not the variable itself.
+
+## Test Inbox is off, or an inbox name is refused
+
+- **`Test Inbox is off`**: a step uses `{{inbox.<name>}}` and the setting is off. Run `kane-cli config set-test-inbox on`, then run again.
+- **`inbox names use 3–30 lowercase letters, …`** (exit code `2`): use the name the message suggests, for example `{{inbox.sign_up}}` instead of `{{inbox.Sign-Up}}`.
+- **A replay found no matching email**: check that the app sent it. The step names the inbox, what it looked for and how long it waited.
+
+See [Test Inbox](./features/test-inbox.md).
 
 ## "Upload failed" or "TMS error"
 

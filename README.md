@@ -382,6 +382,8 @@ kane-cli config set-auto-accept-alerts <on|off>       # iOS: accept alerts autom
 kane-cli config set-device-stream <on|off>            # Real devices: open the live view while a test runs (default on).
 kane-cli config set-bug-detection <off|stop|continue>
                                        # Flag suspected product bugs while authoring (default off).
+kane-cli config set-fast-agent <on|off>               # Faster agent for local web runs (default off).
+kane-cli config set-test-inbox <on|off>               # Real email addresses in tests: {{inbox.<name>}} (default off).
 kane-cli config project [<id>]         # Default project for uploads (interactive picker if no id).
 kane-cli config folder [<id>]          # Default folder for uploads (interactive picker if no id).
 kane-cli config chrome-profile [<path>]
@@ -642,6 +644,7 @@ curl -fsSL https://raw.githubusercontent.com/LambdaTest/kane-cli/main/install.sh
   - [Installation](docs/user-guide/installation.md) · [Getting started](docs/user-guide/getting-started.md) · [Authentication](docs/user-guide/authentication.md)
   - [Running tests](docs/user-guide/running-tests.md) · [Configuration](docs/user-guide/configuration.md) · [Variables & context](docs/user-guide/variables-and-context.md)
   - test.md files: [overview](docs/user-guide/testmd/overview.md) · [running](docs/user-guide/testmd/running.md) · [composition](docs/user-guide/testmd/composition.md)
+  - [Test Inbox](docs/user-guide/features/test-inbox.md) · [JavaScript steps](docs/user-guide/features/javascript.md) · [API calls](docs/user-guide/features/api-calls.md)
   - [Evidence packs](docs/user-guide/evidence.md) · [Batch runs (testrun)](docs/user-guide/testrun.md)
   - [Kane Exploration](docs/user-guide/exploration.md): map your app and design tests from it, no requirements document needed
   - Assurance: [overview](docs/user-guide/assurance/overview.md) · [context graph](docs/user-guide/assurance/context.md) · [test design](docs/user-guide/assurance/design.md) · [coverage](docs/user-guide/assurance/coverage.md) · [maintain](docs/user-guide/assurance/maintain.md) · [automation](docs/user-guide/assurance/automation.md)
