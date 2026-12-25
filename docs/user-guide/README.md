@@ -73,6 +73,7 @@ Every page below is standalone — start wherever your job starts.
 
 - [Checkpoints overview](./features/checkpoints/overview.md) — every assertion type: [visual](./features/checkpoints/visual.md), [textual](./features/checkpoints/textual.md), [URL](./features/checkpoints/url.md), [title](./features/checkpoints/title.md), and [DevTools](./features/checkpoints/devtools/overview.md) (network, console, performance, cookies, storage, clipboard).
 - [API calls in objectives](./features/api-calls.md) · [Browser state](./features/browser-state.md).
+- [Email testing with Test Inbox](./features/test-inbox.md): give a run a real address with `{{inbox.<name>}}`, then read a code or a link from the email that arrives.
 
 ## Reference
 

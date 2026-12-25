@@ -187,6 +187,7 @@ When the user's request involves a browser — or writing test cases:
 - Has requirement documents (PRD/spec) and wants a designed suite, coverage accounting, or suite upkeep → Read `references/assurance.md` first — the assurance commands (`context`/`design`/`cover`/`maintain reconcile`, kane-cli 0.6.1+; several features need newer releases, up to 0.8.14+ — the reference marks each)
 - A **designed** test (its `_test.md` carries an `assurance:` block) failed a run → Read `references/assurance.md` §6.1 **before touching the file** — an edit is adopted as the next design version on the next run; classify the failure first (app bug → report it; requirement changed → reconcile; wording → redesign through the CLI; capability missing → stop), and edit a step of an existing designed test by hand only after reading `references/objectives-cookbook.md`
 - Share a **local** context store through a repository, a bucket or a folder, join one, keep two stores level, or resolve a sync conflict → Read `references/context-sync.md` first (kane-cli 0.8.14+). A team in Test Manager uses a shared project instead (`references/shared-projects.md`); a linked folder refuses `kane-cli context sync`, `kane-cli context push` and `kane-cli context clone` (`REMOTE_UNSUPPORTED`), and a location pull (a location name, `--rebase`, `--yes` or `--answer`: `PULL_LOCATION_LINKED`); a plain `kane-cli context pull --mode agent` there brings the project's tests (`references/shared-projects.md` §7); the store is shared through a location, never by copying or git-merging `.context/`
+- A flow sends an email the test must read (sign-up code, OTP, magic link, password reset, invite), or a step uses `{{inbox.<name>}}` → Read `references/test-inbox.md` first (kane-cli 0.10.20+, `kane-cli config set-test-inbox on`)
 - Multiple independent browser tasks → Read `references/parallel.md` first
 - View, share, or validate run evidence (`.evidence` packs) → Read `references/evidence.md`
 - Judge a run or pack against quality gates (a policy YAML, `--policy`, `--policy-id`, `kane-cli evidence verdict`, `kane-cli policy …`), or gate CI on more than pass/fail → Read `references/policy.md` first (after 0.10.0-rc.3)
@@ -279,7 +280,7 @@ How you phrase the objective string determines what the agent does. Four pattern
 ### Two rules that make an objective replayable
 
 1. **End every flow in a terminal assertion.** Close with a check of the resulting page state (`verify the cart shows 1 item`), not a bare `submit` or `confirm the dialog`. A run only earns a replayable pass/fail from a verify/assert — a pure-action objective (`add a laptop to the cart`) gets none. If the objective has several phases, each ends in its own check. Phrase the closing check as what is on screen once the last action completes, so it verifies with no further click or navigation; if the evidence is elsewhere, make getting there an explicit action (`place the order, open Order History, then verify the newest order shows "Processing"`), never `verify the order succeeded by checking Order History`. Two traps: `confirm the dialog` is an action, not a check; and `verify the Submit button is visible` fails exactly when the action worked (the control disappears on success) — assert the outcome, not the trigger.
-2. **Intent for the actions, literal for the data.** Phrase actions as goals (`Log in with {{user}}`) so the run absorbs layout drift; keep exact values literal or in `{{variables}}`. Data that must be fresh on every run (a sign-up email, a unique name, today's date) is a smart variable — `{{smart.random_email}}`, `{{smart.random_string_8}}`, `{{smart.current_date}}` — never a fixed value the second replay collides with (`references/objectives-cookbook.md` §6). An expected-optional branch (a sometimes-there cookie banner) goes in an `if/else`, not assumed away.
+2. **Intent for the actions, literal for the data.** Phrase actions as goals (`Log in with {{user}}`) so the run absorbs layout drift; keep exact values literal or in `{{variables}}`. Data that must be fresh on every run (a sign-up email, a unique name, today's date) is a smart variable — `{{smart.random_email}}`, `{{smart.random_string_8}}`, `{{smart.current_date}}` — never a fixed value the second replay collides with (`references/objectives-cookbook.md` §6). When the test must **read** the email that address receives, use Test Inbox instead: `{{inbox.<name>}}`, or "a new email address" in plain words (`references/test-inbox.md`). An expected-optional branch (a sometimes-there cookie banner) goes in an `if/else`, not assumed away.
 
 **Shape:** an intent action carrying literal data, then a verify of an observable end state — `Search for "{{query}}" and open the first result, then verify the title contains "{{query}}"`. Full grammar in `references/objectives-cookbook.md §1`.
 
@@ -290,7 +291,7 @@ Vague phrasing like "read", "tell me", "report" does NOT reliably extract data �
 ❌ `"go to example.com and read the page title"`
 ✅ `"go to example.com, store the page title as 'page_title'"`
 
-Stored values appear in `run_end.final_state` and become the second results table per §1.4. Refer back to a stored value in plain English (`the stored price value`), never as `{{price}}`; `{{name}}` is for your own variables, secrets, and the runtime namespaces (`{{global.*}}`, `{{environment.*}}`, `{{smart.*}}`) only.
+Stored values appear in `run_end.final_state` and become the second results table per §1.4. Refer back to a stored value in plain English (`the stored price value`), never as `{{price}}`; `{{name}}` is for your own variables, secrets, and the runtime namespaces (`{{global.*}}`, `{{environment.*}}`, `{{smart.*}}`, `{{inbox.*}}`) only.
 
 ### Calling APIs directly
 
@@ -301,7 +302,7 @@ The agent can make API calls itself — not just observe the page's traffic. Phr
  assert the response status is 200"
 ```
 
-Use the response in plain English: `the response status`, `store the id from the response body as 'order_id'`, and later `the stored order_id value`. Never `{{login.status}}`: `{{name}}` is for your own variables, secrets, and the runtime namespaces (`{{global.*}}`, `{{environment.*}}`, `{{smart.*}}`) only. A pasted `curl` works too. Full grammar in `references/objectives-cookbook.md` §3.5.
+Use the response in plain English: `the response status`, `store the id from the response body as 'order_id'`, and later `the stored order_id value`. Never `{{login.status}}`: `{{name}}` is for your own variables, secrets, and the runtime namespaces (`{{global.*}}`, `{{environment.*}}`, `{{smart.*}}`, `{{inbox.*}}`) only. A pasted `curl` works too. Full grammar in `references/objectives-cookbook.md` §3.5.
 
 ### Chaining
 
@@ -389,6 +390,7 @@ A draft in chat cannot be run, and a hand-written `_test.md` carries no requirem
 | Known bugs a test hit, or correcting a failure's diagnosis (`kane-cli bugs list\|show\|mark\|note\|duplicate\|retire\|categories`) | `references/bugs.md` |
 | View, share, validate, or merge evidence packs | `references/evidence.md` |
 | Judge a pack against a policy, run with `--policy`, or store/list policies in Test Manager | `references/policy.md` |
+| A flow sends an email the test reads (code, link, reset), or `{{inbox.<name>}}` | `references/test-inbox.md` |
 | Multiple independent browser tasks | `references/parallel.md` |
 | Need full NDJSON event schema (`run`) | `references/parsing.md` |
 | Browse / create projects or folders, or parse the auto-default event | `references/test-manager.md` |

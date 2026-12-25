@@ -233,6 +233,7 @@ Requires kane-cli 0.9.0 or later (check `kane-cli --version`); on an older relea
 | `{{environment.<name>}}` | A variable of the run's Test Manager environment |
 | `{{smart.<name>}}` | A generated value (table below) |
 | `{{secrets.<…>}}`, `{{totp.<…>}}` | A secret / a one-time code at type time — never shown to the agent |
+| `{{inbox.<name>}}` | A real address in the named Test Inbox, new on every run (0.10.20+, `config set-test-inbox on`): load the `kane-cli-test-inbox` steering file |
 
 - `global`, `environment` and `smart` resolve **when each objective starts**, so the agent sees the real value. The saved test keeps the reference, so every replay rolls a fresh value.
 - **`{{…}}` only** — `${…}` is a dataset column, never a namespace. `{{a}}{{b}}` is two references.
@@ -266,6 +267,8 @@ Objective patterns:
 "Book a table for {{smart.next_day}} at 7 PM, then verify the confirmation shows tomorrow's date"
 "Filter the orders by date from {{smart.start_of_month}} to {{smart.current_date}}, then verify the list is not empty"
 ```
+
+`{{smart.random_email}}` receives no mail. When the test must read the email (a verification code, a sign-in link), use Test Inbox: `{{inbox.signup}}`, or "a new email address" in plain words, then `read the code from the email sent to {{inbox.signup}} and store it as 'otp'`. Load the `kane-cli-test-inbox` steering file.
 
 When to suggest one: the user's objective has a placeholder-ish literal that would collide or go stale on replay (`test@example.com` on a sign-up form, `"My Project"` on a create form with unique names, a hard-coded date). Offer the smart variable in one line; keep the literal if the user wants a fixed value.
 
