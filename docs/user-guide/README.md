@@ -47,6 +47,7 @@ Every page below is standalone — start wherever your job starts.
 ### Web and every target
 
 - [Running tests](./running-tests.md) — objectives, the TUI, run flags, slash commands.
+- [JavaScript steps](./features/javascript.md) *(0.10.23)*: run your own code in the page, or describe what you want.
 - test.md files: [overview](./testmd/overview.md) (the file format) · [running](./testmd/running.md) (replay, caching, CI) · [composition](./testmd/composition.md) (`@import` and shared helpers) · [script steps](./testmd/executor.md) (`@executor`: run a command or script as a step).
 - [Batch runs (testrun)](./testrun.md) — many tests, one execution, one evidence pack.
 - [Remote runs (`--remote`)](./remote-execution.md) — the same suite as one HyperExecute job: grid browsers, grid emulators/simulators, and real devices from any machine.
@@ -72,7 +73,7 @@ Every page below is standalone — start wherever your job starts.
 ## Checks and assertions
 
 - [Checkpoints overview](./features/checkpoints/overview.md) — every assertion type: [visual](./features/checkpoints/visual.md), [textual](./features/checkpoints/textual.md), [URL](./features/checkpoints/url.md), [title](./features/checkpoints/title.md), and [DevTools](./features/checkpoints/devtools/overview.md) (network, console, performance, cookies, storage, clipboard).
-- [API calls in objectives](./features/api-calls.md) · [Browser state](./features/browser-state.md) · [JavaScript steps](./features/javascript.md) *(0.10.23)*.
+- [API calls in objectives](./features/api-calls.md) · [Browser state](./features/browser-state.md).
 
 ## Reference
 
