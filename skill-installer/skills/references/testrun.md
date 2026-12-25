@@ -127,7 +127,7 @@ Remote preflight refusals arrive as one `remote_error` per reason (then `testrun
 | `code` | Meaning | Fix to suggest |
 |---|---|---|
 | `mobile_remote_mixed` | more than one kind in one selection: web, emulator/simulator, real-device | one run per kind |
-| `mobile_app_required` | a real-device member has no `app:` | add `app:` to the file (testrun has no `--app`) |
+| `mobile_app_required` | a real-device member has no `app:` or `browser:` | add `app:` to the file (testrun has no `--app`), or `browser:` for a website test |
 | `mobile_remote_mixed_platform` | emulator + simulator members | one run per platform |
 | `mobile_os_version_split` | emulator members on different Android versions | one run per version, or `--os-version` |
 | `mobile_pool_split` | simulator members whose iOS versions need different HyperExecute pools | one run per pool, or `--os-version` |

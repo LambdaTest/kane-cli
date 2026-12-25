@@ -1,6 +1,6 @@
 # Real devices
 
-kane-cli can run your native app tests on **real Android and iOS devices in the TestMu AI cloud**. You author and run them the same way as an emulator or simulator test, from **any machine**: macOS (Intel or Apple Silicon), Linux, or Windows. No Xcode, Android Studio, or `kane-cli doctor --install` is needed. kane-cli asks the TestMu AI device hub for a device, installs your app on it, and drives it.
+kane-cli can run your native app and mobile web tests on **real Android and iOS devices in the TestMu AI cloud**. You author and run them the same way as an emulator or simulator test, from **any machine**: macOS (Intel or Apple Silicon), Linux, or Windows. No Xcode, Android Studio, or `kane-cli doctor --install` is needed. kane-cli asks the TestMu AI device hub for a device, installs your app on it (or opens its browser), and drives it.
 
 > Requires kane-cli 0.9.0 or later. Check with `kane-cli --version`.
 
@@ -70,7 +70,7 @@ kane-cli checks your choice against the device list before it asks for a session
 
 ## The app under test
 
-Every real-device run needs an app:
+A native app run needs an app:
 
 1. **A local build.** Android takes `.apk` or `.aab`; iOS takes `.ipa`. kane-cli uploads it to your account the first time (a per-machine cache skips a build the account already has) and prints its `APP…` id.
 2. **An uploaded app id**, `APP` followed by digits. List your real-device uploads with:
@@ -82,10 +82,21 @@ Every real-device run needs an app:
 
 A simulator `.zip` never runs on a real iPhone: build an `.ipa`. Every session starts with a **fresh install** of the app.
 
+## A website in the device's browser
+
+To test a website, pass `--browser` instead of `--app`: `chrome` on `android`, `safari` on `ios`.
+
+```bash
+kane-cli run "Open the menu and go to Pricing" --target android --browser chrome --url https://example.com
+kane-cli run "Open the menu and go to Pricing" --target ios --browser safari --url https://example.com
+```
+
+See [Mobile web](./overview.md#mobile-web).
+
 ## In the TUI
 
 - Run `/mobile` and choose **Android** or **iOS** (real device). `/mobile` works on any machine.
-- Pick a device ("Any available Android device" is the top row), then the app: a local build, one of your uploads, or an app id.
+- Pick a device ("Any available Android device" is the top row), then choose **App** or **Website**. For an app, pick a local build, one of your uploads, or an app id. A website opens in Chrome on Android and Safari on iOS.
 - A **live view** of the device opens in its own Chrome window while the test runs. It is view-only, with a "View only — the test is driving this device" badge. Its address carries your account key, so kane-cli never prints it.
 - One device session lasts for the whole TUI session. `/new` and exit close it. If the hub drops an idle session, the next objective opens a new one.
 - To change the device or app mid-session, run `/new` first.
@@ -118,9 +129,9 @@ os_version: "15"           # optional
 ---
 ```
 
-- `app:` is required (or pass `--app`).
+- `app:` is required (or pass `--app`), unless the test opens a website: then use `browser: chrome` (Android) or `browser: safari` (iOS) instead.
 - `no_reset:` is refused: a real-device session always starts with a fresh install.
-- `kane-cli testmd run <path> --target android|ios` overrides the file's target. `--device-name`, `--os-version`, `--app`, `--no-stream`, `--tunnel` and `--tunnel-name` work as on `run`.
+- `kane-cli testmd run <path> --target android|ios` overrides the file's target. `--device-name`, `--os-version`, `--app`, `--browser`, `--no-stream`, `--tunnel` and `--tunnel-name` work as on `run`.
 
 ## Suites (`testrun`)
 
@@ -137,7 +148,7 @@ Devices:
   tests/devices/login_test.md  Real device · any Android device · Android 15  (test file)
 ```
 
-Android and iOS real-device members can share one job. A job can't mix real-device members with web, emulator, or simulator members. `testrun` takes the app from each file's `app:` (there is no `--app` on `testrun`), and `--device-slug` is refused for real devices. See [Remote runs](../remote-execution.md).
+Android and iOS real-device members can share one job. A job can't mix real-device members with web, emulator, or simulator members. `testrun` takes the app or browser from each file's `app:` or `browser:` (there is no `--app` on `testrun`), and `--device-slug` is refused for real devices. See [Remote runs](../remote-execution.md).
 
 ## A private or local backend (LT tunnel)
 
@@ -219,7 +230,7 @@ kane-cli never starts or stops the tunnel. You run it in your own terminal, so y
 | `no real Android device runs Android 9.` | Pick a version the list shows, or drop `--os-version`. |
 | `no real Android devices are listed right now — try again later.` | The hub has no devices for that platform at the moment. Try again later. |
 | `… cannot run on a real iOS device — use an .ipa file, or an iOS app ID …` | Use the build type the platform takes (see the table at the top). |
-| `no app for this real-device test — add app: <path-to-build \| AppId> to the file, or pass --app.` | Add `app:` to the file, or pass `--app`. |
+| `no app for this real-device test — add app: <path-to-build \| AppId> to the file, or pass --app.` | Add `app:` to the file, or pass `--app`. For a website test, use `browser:` or `--browser`. |
 | `… has to be uploaded before it can run on a real device, but your account's org id was not found.` | `kane-cli login` again, or use an `APP…` id from `kane-cli apps list`. |
 | `error: real devices are not listed from this machine — add --remote` | Add `--remote` to `devices list`. |
 | `failed to start: the mobile hub refused the tunnel (hub: either tunnel is not running or disconnected)` | The lines after it list what to check: an LT tunnel is running under the same account; only one is running, or you passed `--tunnel-name`; and it was started with no `--env` for a run from your machine, or `--env ht-prod` for `--remote`. See [A private or local backend](#a-private-or-local-backend-lt-tunnel). |

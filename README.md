@@ -166,11 +166,13 @@ kane-cli launches your locally installed Google Chrome (stable channel) via the 
 
 ### Mobile (local on macOS Apple Silicon, or on the cloud grid from any machine)
 
-kane-cli can also run native app tests on real Android and iOS devices, or on an iOS Simulator or Android Emulator. It is off by default, so your web runs are unaffected.
+kane-cli can also test a native app, or a website in the device's own browser, on real Android and iOS devices, or on an iOS Simulator or Android Emulator. It is off by default, so your desktop web runs are unaffected.
 
 - **Locally** — macOS Apple Silicon (arm64) only. Install the platform tooling you already use: **Xcode** (for iOS), or **Android Studio** with one `arm64-v8a` AVD (for Android); sign in and install kane-cli's managed test tooling: `kane-cli login && kane-cli doctor --target simulator --install`; then `kane-cli run "<objective>" --target simulator --app ./MyApp.zip`.
 - **On a real device** — from any machine, with no mobile tooling: `kane-cli run "<objective>" --target android --app ./app.apk` (or `--target ios --app ./MyApp.ipa`) runs on a real device in the TestMu AI cloud. Needs **KaneAI Max** (one real device) or **KaneAI credits + Real Device Plus Automation Cloud** — see [Real devices](docs/user-guide/mobile/real-device.md).
 - **On the cloud grid** — from Linux, Windows, or any Mac, with no mobile tooling: `kane-cli testrun run --match '^tests/app/' --remote --device-name "Pixel 7" --os-version 14` runs a saved mobile suite on a HyperExecute emulator or simulator (needs a LambdaTest plan with HyperExecute macOS runners and `kane-cli plugin install remote-execution`).
+
+- **A website on a phone** — name the browser instead of an app: `kane-cli run "<objective>" --target android --browser chrome --url https://example.com` (or `--target ios --browser safari`). Works on emulators and simulators too — see [Mobile web](docs/user-guide/mobile/overview.md#mobile-web).
 
 > Full setup and prerequisites: [Mobile testing](docs/user-guide/mobile/overview.md) · [Remote runs on the cloud grid](docs/user-guide/remote-execution.md).
 
@@ -377,6 +379,7 @@ kane-cli config set-target <desktop|emulator|simulator|android|ios>
 kane-cli config set-device-name <name> # Default mobile device, as `kane-cli devices list` prints it.
 kane-cli config set-os-version <v>     # Its OS version (e.g. 15, 17.5).
 kane-cli config set-app <path|APPid>   # Default app under test for mobile runs.
+kane-cli config set-browser <chrome|safari>  # Or the default browser, for mobile web runs.
 kane-cli config set-auto-grant-permissions <on|off>   # Android: grant app permissions automatically (default on).
 kane-cli config set-auto-accept-alerts <on|off>       # iOS: accept alerts automatically (default on).
 kane-cli config set-device-stream <on|off>            # Real devices: open the live view while a test runs (default on).
@@ -409,6 +412,7 @@ TUI slash commands (`/run`, `/mobile`, `/desktop`, `/doctor`, `/login`, `/logout
 | `--device-name <name>`      | none                                  | Which mobile device to use, as `kane-cli devices list --target <kind>` prints it. Needs `--os-version` on an emulator/simulator; on a real device it can stand alone and can be a pattern. |
 | `--os-version <version>`    | none                                  | The device's OS version (`15`, `17.5`); alone = any device on that version. |
 | `--app <path\|APPid>`       | none                                  | App under test for a mobile run: a build (`.apk` for emulator, `.zip` for simulator, `.apk`/`.aab` for android, `.ipa` for ios) or an uploaded `APP…` id. |
+| `--browser <chrome\|safari>` | none                                  | On a mobile target, test a website in the device's browser instead of an app: `chrome` on Android, `safari` on iOS. Not together with `--app`. |
 | `--no-stream`               | off                                   | Real devices: don't open the device's live view for this run. |
 | `--tunnel`                  | off                                   | Real devices (`--target android\|ios`), and web tests on `testrun run --remote`: route the traffic through your running LT tunnel, to reach a private or local backend. Ignored on a local `desktop`, `emulator` and `simulator`. Which tunnel each run needs: [docs/user-guide/tunnel.md](docs/user-guide/tunnel.md). |
 | `--tunnel-name <name>`      | your one running tunnel               | The LT tunnel to use, by its `--tunnelName`. Turns `--tunnel` on. |

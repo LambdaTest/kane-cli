@@ -50,6 +50,7 @@ Every field in `tui-config.json`:
 | `device_name` | string \| null | `null` | Default mobile device, by the name `kane-cli devices list --target <kind>` prints. Pairs with `os_version`. When empty, a TTY run prompts once and saves the choice; a non-interactive run needs `--device-name` or this key set. Ignored on the `desktop` target. | `kane-cli config set-device-name <name>` |
 | `os_version` | string \| null | `null` | OS version of the default mobile device (`14`, `17.5`). Required alongside `device_name`. | `kane-cli config set-os-version <version>` |
 | `app` | string \| null | `null` | Default app under test for mobile runs: a build path (`.apk` / `.zip`) or an uploaded app id. Ignored on the `desktop` target. | `kane-cli config set-app <path\|APPid>` |
+| `browser` | `"chrome"` \| `"safari"` \| null | `null` | Default browser for mobile web runs: `chrome` on Android, `safari` on iOS. Takes the place of `app`; a config holds one or the other. | `kane-cli config set-browser <chrome\|safari>` |
 | `model` | string | `"v16-alpha"` | Reasoning + vision model used by the agent. | (internal default) |
 | `project_id` | string \| null | `null` | TestmuAI TMS project ID for upload | `kane-cli config project [id]` |
 | `project_name` | string \| null | `null` | Display name of the selected project (set automatically by the picker) | set by `kane-cli config project` |
@@ -155,15 +156,16 @@ On macOS Apple Silicon, kane-cli can run against a virtual mobile device on this
 kane-cli config set-target emulator            # desktop | emulator | simulator | android | ios
 kane-cli config set-device-name "Pixel 7 API 35"   # as `kane-cli devices list --target emulator` prints it
 kane-cli config set-os-version 15
-kane-cli config set-app ./builds/app-debug.apk
+kane-cli config set-app ./builds/app-debug.apk    # or, for a website: kane-cli config set-browser chrome
 ```
 
 - **`target`**: `desktop` (the default) runs Chrome; `emulator` runs a virtual Android device and `simulator` a virtual iOS device; `android` and `ios` run on a real device in the TestMu AI cloud. Existing web runs are unaffected.
 - **Real-device settings**: `kane-cli config set-device-stream on|off` turns the real-device live view on or off (default on). `kane-cli config set-auto-grant-permissions on|off` (Android) and `set-auto-accept-alerts on|off` (iOS) change the setting for the saved target, and real and virtual devices keep separate values (default on). See [Real devices](./mobile/real-device.md).
 - **`device_name`** + **`os_version`**: the device a mobile run selects, in the vocabulary of `kane-cli devices list --target <kind>`. On an emulator or simulator a name needs a version; a version alone matches any device on it. On a real device either one alone is enough, and with neither the hub picks. When unset, a TTY run prompts once and saves the choice; non-interactive runs need them set (or `--device-name` / `--os-version`).
-- **`app`**: the app under test for a mobile run: a build path (emulator `.apk`, simulator `.zip`, android `.apk`/`.aab`, ios `.ipa`) or an uploaded app id (`APP` followed by six or more digits). Required for every mobile run. On the `desktop` target, the device keys and `app` are ignored.
+- **`app`**: the app under test for a mobile run: a build path (emulator `.apk`, simulator `.zip`, android `.apk`/`.aab`, ios `.ipa`) or an uploaded app id (`APP` followed by six or more digits). Required for every native app run. On the `desktop` target, the device keys and `app` are ignored.
+- **`browser`**: the device's browser, for [mobile web](./mobile/overview.md#mobile-web) runs: `chrome` on `emulator` / `android`, `safari` on `simulator` / `ios`. Saving a browser clears the saved `app`, and saving an app clears the browser. Set the target first.
 
-A run reads these as its defaults; override any of them for a single run with `--target`, `--device-name`, `--os-version`, and `--app`. Setup and the full list of accepted app formats are in [Mobile testing](./mobile/overview.md). These defaults describe *local* devices; a [`testrun run --remote`](./remote-execution.md) run names its device from the grid catalog with the same two flags.
+A run reads these as its defaults; override any of them for a single run with `--target`, `--device-name`, `--os-version`, and `--app` or `--browser`. Setup and the full list of accepted app formats are in [Mobile testing](./mobile/overview.md). These defaults describe *local* devices; a [`testrun run --remote`](./remote-execution.md) run names its device from the grid catalog with the same two flags.
 
 ### Bug detection
 
