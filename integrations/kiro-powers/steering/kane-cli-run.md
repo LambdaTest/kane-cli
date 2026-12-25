@@ -73,6 +73,20 @@ The agent can make API calls itself — not just observe the requests a page mak
 
 Use the response in plain English (`the response status`, `store the id from the response body as 'order_id'`, later `the stored order_id value`); `{{name}}` is reserved for your own variables, secrets, and the runtime namespaces (`{{global.*}}`, `{{environment.*}}`, `{{smart.*}}`). A pasted `curl` works too. API calls and browser actions mix in one objective — use a direct call to set up state (seed a record, hit a backend), and DevTools/Network (below) to **observe** the requests the page itself makes.
 
+## JavaScript steps (0.10.23+, web only)
+
+A step runs JavaScript only when it asks for it. Code you give runs exactly as written; a described script is written by the agent:
+
+```text
+"run this JavaScript and store the result as 'page_title': return document.title"
+"on the Save button, run this JavaScript: el.click()"
+"use JavaScript to generate a random email ending in @test.com and store it as 'email'"
+```
+
+- `el` is the element the step names. `return` gives the value to store.
+- A script that throws fails the step and shows the error. `await` is not supported; the limit is 20 KB.
+- Prefer plain English for ordinary clicks, typing and reads: it behaves the way a user does. For a script on the machine instead of in the page, use an `@executor` step (`kane-cli-testmd.md`).
+
 ## Combining patterns
 
 Chain action → extraction → assertion in a single objective:
@@ -710,11 +724,15 @@ kane-cli config show
 kane-cli config set-window 1920x1080
 kane-cli config set-url <url>             # default start URL (used when --url is absent)
 kane-cli config set-bug-detection <mode>  # off | stop | continue (default off); per-run --bug-detection overrides
+kane-cli config set-assertion-failure-mode <stop|continue>  # failed assertion while authoring (default stop); per-run --assertion-failure-mode
+kane-cli config set-fast-agent <on|off>   # (0.10.23+) faster agent for local web runs (default off)
 kane-cli config chrome-profile <path>     # or the interactive picker in TTY
 kane-cli config project <project-id>      # or the interactive picker in TTY (OAuth + basic both work)
 kane-cli config folder  <folder-id>       # or the interactive picker in TTY
 kane-cli feedback --test-id <id> --feedback-type <positive|negative> --details "..."
 ```
+
+**Fast agent (0.10.23+), also called faster mode:** an opt-in agent that plans several steps at once. It applies to web runs on this machine; mobile, `explore` and `testrun run --remote` keep the standard agent. Pages with several fields gain the most. When the user says web runs are slow, offer it once, and change the setting only after a yes.
 
 ## Chrome launch overrides (environment variables)
 

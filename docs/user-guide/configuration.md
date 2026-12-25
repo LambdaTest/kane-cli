@@ -60,6 +60,8 @@ Every field in `tui-config.json`:
 | `code_export.enabled` | boolean | `true` | Whether to generate a code export after the upload pipeline completes (requires a TMS upload). | TUI menu, or per-run `--code-export` flag |
 | `code_export.language` | `"python"` \| `"javascript"` | `"python"` | Output language for the generated code. | per-run `--code-language <lang>` |
 | `code_export.skip_validation` | boolean | `true` | Skip the post-codegen worker-side validation step. | TUI menu, or per-run `--skip-code-validation` / `--no-skip-code-validation` |
+| `assertion_failure_mode` | `"stop"` \| `"continue"` | `"stop"` | What a failed assertion does while authoring. `stop` ends the run there; `continue` keeps the check failed and runs the remaining steps. Replay always stops at the first failure. | `kane-cli config set-assertion-failure-mode <stop\|continue>`, or per-run `--assertion-failure-mode` |
+| `fast_agent` | boolean | `false` | *(0.10.23)* Use the faster agent for web runs on this machine. See [Fast agent](#fast-agent). | `kane-cli config set-fast-agent <on\|off>` |
 
 ## Updating settings
 
@@ -146,6 +148,24 @@ kane-cli config set-mode testing
 - **`action`** — the agent hard-stops on authentication, blocked, and error pages so you can intervene manually before the run proceeds.
 
 You can override the saved mode for a single run with `--mode <action|testing>` on `kane-cli run`.
+
+### Fast agent
+
+*(0.10.23)* Fast agent, or faster mode, is an opt-in agent for web runs. It plans several steps at once and starts on them while it is still planning, so there are fewer pauses between actions.
+
+```bash
+kane-cli config set-fast-agent on
+```
+
+In the TUI, use **Config → Fast Agent**. It is off by default while we keep improving it.
+
+- It applies to web runs on your own machine. Mobile runs, `kane-cli explore` and `kane-cli testrun run --remote` keep using the standard agent.
+- Pages with several fields gain the most. A flow where every click opens a new page gains less.
+- To switch it for one run only, set `V16_FAST_AGENT` to `1` (on) or `0` (off). It wins over the saved setting:
+
+  ```bash
+  V16_FAST_AGENT=1 kane-cli run "Go to https://app.example.com/signup, fill the form and verify the welcome page"
+  ```
 
 ### Mobile target
 
