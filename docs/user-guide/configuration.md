@@ -1,6 +1,6 @@
 # Configuration
 
-kane-cli stores persistent settings at `~/.testmuai/kaneai/tui-config.json`. Most settings are managed through `kane-cli config` subcommands; a few are managed through interactive pickers in TUI mode, and one (the code-export block) is toggled from the TUI menu.
+kane-cli stores persistent settings at `~/.testmuai/kaneai/tui-config.json`. Most settings are managed through `kane-cli config` subcommands, and many also through interactive pickers in TUI mode.
 
 This page covers the persistent settings stored in `tui-config.json`. Authentication credentials are managed separately under `~/.testmuai/kaneai/profiles/` — see [authentication.md](./authentication.md).
 
@@ -57,9 +57,13 @@ Every field in `tui-config.json`:
 | `folder_name` | string \| null | `null` | Display name of the selected folder (set automatically by the picker) | set by `kane-cli config folder` |
 | `mode` | `"action"` \| `"testing"` | `"testing"` | Agent behaviour when the run hits an authentication wall, blocked page, or error page. See below. | `kane-cli config set-mode <action\|testing>` |
 | `bug_detection` | `"off"` \| `"stop"` \| `"continue"` | `"off"` | Whether the agent flags suspected product bugs while authoring. See [Bug detection](#bug-detection). | `kane-cli config set-bug-detection <mode>`, or per-run `--bug-detection` |
-| `code_export.enabled` | boolean | `true` | Whether to generate a code export after the upload pipeline completes (requires a TMS upload). | TUI menu, or per-run `--code-export` flag |
-| `code_export.language` | `"python"` \| `"javascript"` | `"python"` | Output language for the generated code. | per-run `--code-language <lang>` |
-| `code_export.skip_validation` | boolean | `true` | Skip the post-codegen worker-side validation step. | TUI menu, or per-run `--skip-code-validation` / `--no-skip-code-validation` |
+| `assertion_failure_mode` | `"stop"` \| `"continue"` | `"stop"` | What a failed assertion does while authoring. `stop` ends the run there; `continue` keeps the check failed and runs the remaining steps. Replay always stops at the first failure. | `kane-cli config set-assertion-failure-mode <stop\|continue>`, or per-run `--assertion-failure-mode` |
+| `var_env` | string \| null | `null` | The Test Manager environment that `testmd run` and `testrun run` use by default *(0.11.0)*. `kane-cli run` ignores it. See [Environments](./test-data.md#environments). | `kane-cli config set-var-env <name\|none>`, or per-run `--var-env` |
+| `max_local_browsers` | number | `3` | How many Chrome windows [fullscreen](./fullscreen.md#how-many-browsers-at-once) opens at once on this machine, 1 to 9 *(0.11.0)*. | `kane-cli config set-max-local-browsers <n>` |
+| `hints_enabled` | boolean | `true` | Show kane-cli's tips *(0.11.0)*. | `kane-cli config set-hints <on\|off>` |
+| `code_export.enabled` | boolean | `true` | Whether to generate a code export after the upload pipeline completes (requires a TMS upload). | TUI menu, `kane-cli config set-code-export <on\|off>` *(0.11.0)*, or per-run `--code-export` flag |
+| `code_export.language` | `"python"` \| `"javascript"` | `"python"` | Output language for the generated code. | `kane-cli config set-code-export-language <python\|javascript>` *(0.11.0)*, or per-run `--code-language <lang>` |
+| `code_export.skip_validation` | boolean | `true` | Skip the post-codegen worker-side validation step. | TUI menu, `kane-cli config set-code-export-validate <on\|off>` *(0.11.0)*, or per-run `--skip-code-validation` / `--no-skip-code-validation` |
 
 ## Updating settings
 
@@ -87,7 +91,7 @@ kane-cli needs a start URL for the first navigation of a run. It resolves one in
 kane-cli config set-url https://app.example.com
 ```
 
-Bare domains are accepted and normalized — `config set-url example.com` stores `https://example.com`. The value is rejected without changing the saved config if it is not a valid URL. The built-in playground value (`https://kaneai-playground.lambdatest.io`) counts as "unset", so a fresh install behaves as if no default were configured.
+Bare domains are accepted and normalized — `config set-url example.com` stores `https://example.com`. The value is rejected without changing the saved config if it is not a valid URL. The built-in playground value (`https://kaneai-playground.lambdatest.io`) counts as "unset", so a fresh install behaves as if no default were configured. `kane-cli config reset-url` goes back to it.
 
 In TUI mode, set the same value with `/config set-url <url>`, or pick **Default URL** from the interactive `/config` menu.
 
@@ -106,6 +110,8 @@ You can also set a project ID directly without the picker:
 ```bash
 kane-cli config project <project-id>
 ```
+
+From 0.11.0, the project's exact name works too: `kane-cli config project "Checkout revamp"`.
 
 In a non-interactive shell (CI, pipes), pass an explicit `<project-id>`. To discover the right ID first, use `kane-cli projects list` (see [test-manager-integration.md](./test-manager-integration.md)).
 
@@ -161,6 +167,9 @@ kane-cli config set-app ./builds/app-debug.apk
 - **`target`**: `desktop` (the default) runs Chrome; `emulator` runs a virtual Android device and `simulator` a virtual iOS device; `android` and `ios` run on a real device in the TestMu AI cloud. Existing web runs are unaffected.
 - **Real-device settings**: `kane-cli config set-device-stream on|off` turns the real-device live view on or off (default on). `kane-cli config set-auto-grant-permissions on|off` (Android) and `set-auto-accept-alerts on|off` (iOS) change the setting for the saved target, and real and virtual devices keep separate values (default on). See [Real devices](./mobile/real-device.md).
 - **`device_name`** + **`os_version`**: the device a mobile run selects, in the vocabulary of `kane-cli devices list --target <kind>`. On an emulator or simulator a name needs a version; a version alone matches any device on it. On a real device either one alone is enough, and with neither the hub picks. When unset, a TTY run prompts once and saves the choice; non-interactive runs need them set (or `--device-name` / `--os-version`).
+- **`set-device`** *(0.11.0)*: `kane-cli config set-device "Pixel 7" 14` saves the name and the version in one command. Set the target first. On a real device the version is optional.
+- **`set-no-reset`** *(0.11.0)*: `kane-cli config set-no-reset on|off` keeps an app's data between runs on an emulator or simulator.
+- **`set-appium-url`** *(0.11.0)*: `kane-cli config set-appium-url <url>|off` uses an Appium server that you run yourself instead of the one kane-cli installs.
 - **`app`**: the app under test for a mobile run: a build path (emulator `.apk`, simulator `.zip`, android `.apk`/`.aab`, ios `.ipa`) or an uploaded app id (`APP` followed by six or more digits). Required for every mobile run. On the `desktop` target, the device keys and `app` are ignored.
 
 A run reads these as its defaults; override any of them for a single run with `--target`, `--device-name`, `--os-version`, and `--app`. Setup and the full list of accepted app formats are in [Mobile testing](./mobile/overview.md). These defaults describe *local* devices; a [`testrun run --remote`](./remote-execution.md) run names its device from the grid catalog with the same two flags.
@@ -183,8 +192,9 @@ Override the saved value for a single run with `--bug-detection <off|stop|contin
 
 ### Code export
 
-The `code_export` block enables and configures generated code output that is produced after a successful TMS upload. There is no `kane-cli config` subcommand for this block. Set it from one of:
+The `code_export` block enables and configures generated code output that is produced after a successful TMS upload. Set it from one of:
 
+- **The command line** *(0.11.0)*: `kane-cli config set-code-export on|off`, `set-code-export-language python|javascript` and `set-code-export-validate on|off`.
 - **The TUI** — open the config menu, choose Code Export, and toggle the `enabled` and `skip_validation` switches. The TUI writes the change back to `tui-config.json`.
 - **Per-run flags** on `kane-cli run`:
   - `--code-export` to enable for this run only.

@@ -68,6 +68,51 @@ kane-cli config set-os-version 15
 
 kane-cli checks your choice against the device list before it asks for a session. If the list can't be read, it warns and runs anyway; the hub has the final say.
 
+## Private devices
+
+If your organisation has its own devices in the TestMu AI cloud, a run can use those instead of the public ones:
+
+```bash
+kane-cli run "<objective>" --target android --app ./app.apk --private-device          # any of your private devices
+kane-cli testmd run tests/devices/login_test.md --udid <udid>                          # one device, by its UDID
+```
+
+| Flag | What it does |
+|---|---|
+| `--private-device` | Use your organisation's private devices |
+| `--udid <udid>` | Use this private device. Turns `--private-device` on |
+| `--no-private-device` | Use the public devices for this run, even when private is saved |
+
+`run`, `testmd run` and `testrun run` take all three. To save the choice for your saved real-device target:
+
+```bash
+kane-cli config set-target android
+kane-cli config set-private-device on
+kane-cli config set-device-udid <udid>     # "" means any of your private devices
+```
+
+In the TUI, it is under **Config → Mobile → Android** or **iOS**. A private run isn't checked against the public device list. `testrun run --remote` never reads the saved values, so pass the flag there.
+
+From 0.11.0, `testrun run --remote --private-device` also takes a private device's name in `--device-name`.
+
+## An app already on a private device
+
+*(0.11.0)* When your app is already installed on one of your private devices, name it by its bundle id (iOS) or package name (Android). Nothing is uploaded:
+
+```bash
+kane-cli run "Sign in and open the account tab" --target ios --app com.example.shop
+kane-cli testmd run tests/devices/login_test.md --app com.example.shop --udid <udid>
+```
+
+It works as `--app` on `run` and `testmd run`, and as `app:` in a test file, `testrun run --remote` included.
+
+- The run uses your private devices by itself, without `--private-device`. `--udid` picks one, and `--no-private-device` is refused.
+- Set the device to **dedicated cleanup** in the TestMu AI device settings. A full cleanup uninstalls apps after each session.
+- kane-cli opens the app that is already there and doesn't reinstall it. Don't rely on a clean state: start the test with a step that takes the app to a known screen.
+- These runs aren't saved to Test Manager, which needs an uploaded app.
+- Apps that the device restricts, such as Settings, don't open.
+- `kane-cli config set-app` and the TUI's app picker still take a build or an `APP…` id.
+
 ## The app under test
 
 Every real-device run needs an app:
@@ -97,6 +142,21 @@ kane-cli config set-device-stream off
 ```
 
 The live view needs Google Chrome (or `KANE_CLI_CHROME_PATH`). Without it, kane-cli prints `note: no live view of the device — <reason>` and the test runs anyway. Agent and non-interactive runs never open a live view.
+
+## Traffic from another country
+
+*(0.11.0)* `--geolocation <code>` sends a saved test's traffic through a country or a city, so the app's backend sees a visitor from there:
+
+```bash
+kane-cli testmd run tests/devices/prices_test.md --geolocation DE
+kane-cli testrun run --match '^tests/devices/' --geolocation US/AL < /dev/null
+```
+
+It doesn't change the device's GPS position. Codes, limits and web tests are in [Running from another country](../remote-execution.md#running-from-another-country).
+
+## Faster screenshots *(opt-in)*
+
+`KANE_MOBILE_FRAME_STREAM=true` takes a real device's screenshots from its live video stream instead of asking the device for each one, for one run. `kane-cli config set-frame-stream on` saves the choice *(0.11.0)*. While it is on, the live view is off for Android, and SmartUI snapshots have a lower resolution.
 
 ## Permissions and alerts
 

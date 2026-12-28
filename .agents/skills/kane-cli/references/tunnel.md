@@ -11,7 +11,7 @@ A cloud browser or device can't reach `localhost` or a private network on its ow
 | Surface | From this machine | On HyperExecute (`--remote`) |
 |---|---|---|
 | Real device (`--target android\|ios`) | ✅ LT, no `--env` | ✅ LT `--env ht-prod` |
-| Web (desktop Chrome) | ➖ not needed: the local Chrome reaches the machine (`--tunnel` only warns) | ✅ LT `--env ht-prod` *(after 0.10.17; earlier releases: no tunnel for web)* |
+| Web (desktop Chrome) | ➖ not needed: the local Chrome reaches the machine (`--tunnel` only warns) | ✅ LT `--env ht-prod` *(0.10.18+; earlier releases: no tunnel for web)* |
 | Emulator / simulator | ➖ not needed: the device runs on the Mac | ❌ not supported |
 | Exploration (`explore run`) | `--local-orchestration --browser remote`: ✅ LT `--env ht-prod`; with local Chrome `--tunnel` is refused | ✅ LT `--env ht-prod` |
 

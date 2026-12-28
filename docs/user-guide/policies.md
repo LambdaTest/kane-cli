@@ -1,7 +1,6 @@
 # Policies and verdicts
 
-<!-- release: needs evidence policies -->
-> Needs the kane-cli release after **0.10.0-rc.3** (`kane-cli --version`).
+> Requires kane-cli **0.10.0** or later (`kane-cli --version`).
 
 A run tells you whether each test passed. A **policy** tells you whether the run as a whole is good enough: no broken tests, a pass rate above a floor, every test asserting something, no healed tests. kane-cli judges a sealed [evidence pack](./evidence.md) against a policy and writes the outcome, the **verdict**, to a file next to the pack.
 

@@ -95,6 +95,8 @@ Many flags are shared with `run`, but not all; check `kane-cli testmd run --help
 | `--name <name>` | none | Persist the run under this name. Slug: `[a-zA-Z0-9_-]+`. |
 | `--on-lock-conflict <readonly\|fail\|wait>` | none | Behavior when another user holds the test's edit lock. `readonly` = replay-only / no upload; `fail` = exit `2`; `wait` = block until released. |
 | `--no-adaptive-heal` | healing enabled | Disable adaptive healing after replay failure |
+| `--var-env <name>` | the file's `var_env:`, then the saved default | *(0.11.0)* The environment for this run (`steering/kane-cli-test-data.md`). |
+| `--geolocation <code>` | none | *(0.11.0)* Real devices: traffic from a country or city (`US`, `US/AL`). Web tests need `testrun run --remote` (`steering/kane-cli-testrun.md`). |
 | `--author` | off | Force authorable steps to re-author; replay-only steps still replay. |
 | `--bug-detection <off\|stop\|continue>` | config (`off`) | Flag suspected product bugs while **authoring** (`stop` halts on a confirmed bug; `continue` records it). Replay failures always investigate regardless. |
 
@@ -106,7 +108,7 @@ Many flags are shared with `run`, but not all; check `kane-cli testmd run --help
 |---|---|
 | `0` | All non-optional steps passed |
 | `1` | At least one non-optional step failed |
-| `2` | Parse error / auth / Chrome launch failure / `--on-lock-conflict fail` hit |
+| `2` | Parse error / auth / Chrome launch failure / a missing explicit value or environment *(0.11.0)* / `--on-lock-conflict fail` hit |
 | `3` | Ctrl+C confirmed, timeout, or `--on-lock-conflict wait` timed out |
 
 ---
@@ -161,6 +163,8 @@ Every key is optional. Unrecognised keys are rejected at parse time.
 | `timeout` | root + per-step | Not enforced. Limit a run with the `--timeout` flag. |
 | `headless` | **root only** | Launch Chrome without a window. |
 | `variables` | root + per-step | `{{name}}` parameters, same shape as `kane-cli run`, with `secret: true` for credentials. |
+| `parameters` | **root only** | *(0.11.0)* `name: value` defaults for `${name}`; never secret. |
+| `var_env` | **root only** | *(0.11.0)* The environment for `{{environment.x}}` and `{{secrets.env.x}}`. `--var-env` wins. |
 | `global_context` / `local_context` | root + per-step | Inline Markdown or a path to a file. |
 | `code_export` / `code_language` | root + per-step | Generate Playwright after the run; language `python` (default) or `javascript`. |
 | `on_lock_conflict` | **root only** | Policy when another user holds the TMS lock for this test. |
@@ -609,7 +613,8 @@ This stream is **not** the one-shot `run` stream. Every line is typed, and the f
 | `stream_start` *(0.8.17+)* | `cli_version`, `surface: "testmd"` | First line (see the stream contract in the `kane-cli-run` steering file) |
 | `test_md_step_start` | `step_index` (1-based), `heading`, `ref` | A `## ` step began. `heading` is its title |
 | inner step events | `bifurcation`, `run_start`, `step_start {index}`, `step_event {index, event, detail}`, `step_end {index, status, summary, kind}`, `describe_trigger`, `run_end` | What happened inside the step. A `step_event` with `event: "replay_started"` means the step is replaying its recording. A `bifurcation` instead means it is being authored. The inner `run_end` closes the step, not the file |
-| `test_md_step_end` | `step_index`, `status`, `duration_s`, `failed_sub_step_index` | The step finished. `status` is `passed`, `failed` or `skipped` |
+| `test_md_heal_try` *(0.11.0)* | `try`, `failed_at`, `author_from`, `complete_reauthor` | A replay failed and healing starts again from `author_from` |
+| `test_md_step_end` | `step_index`, `status`, `duration_s`, `failed_sub_step_index`, *(0.11.0)* `how` (`written` or `replayed`), `credits` | The step finished. `status` is `passed`, `failed` or `skipped` |
 | `test_md_evidence_ingest`, `test_md_bundle_sync` | `status` | Informational, before the summary |
 | `test_md_summary` | `overall_status`, `duration_s`, `steps: {total, passed, failed, skipped, replay_decisions, author_decisions}` | The numbers for the card. `replay_decisions` is how many steps replayed, `author_decisions` how many were authored |
 | `test_md_done` | `overall_status`, `duration_s`, `session_id`, `share_url?` | Completion. Always the last line. `share_url` is absent on a pure replay |

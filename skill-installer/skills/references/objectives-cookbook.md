@@ -413,8 +413,8 @@ Requires kane-cli 0.9.0 or later (check `kane-cli --version`); on an older relea
 | `{{secrets.<…>}}`, `{{totp.<…>}}` | A secret / a one-time code at type time — never shown to the agent |
 
 - `global`, `environment` and `smart` resolve **when each objective starts**, so the agent sees the real value. The saved test keeps the reference, so every replay rolls a fresh value.
-- **`{{…}}` only** — `${…}` is a dataset column, never a namespace. `{{a}}{{b}}` is two references.
-- An unresolvable `global` / `environment` reference fails the run **before step 1**; tell the user the variable is missing in Test Manager rather than retrying. A misspelled `smart` name silently becomes an empty string — double-check spelling against the table.
+- **`{{…}}` only** — `${…}` is a test parameter or a dataset column (`references/test-data.md`), never a namespace. `{{a}}{{b}}` is two references.
+- An unresolvable `global` / `environment` reference fails the run **before step 1**; tell the user which one is missing and where to add it rather than retrying. From 0.11.0, `testmd run` and `testrun run` find every missing one before a browser opens (`references/test-data.md`). A misspelled `smart` name silently becomes an empty string — double-check spelling against the table.
 - Don't declare a namespaced name in a variables file; files hold bare names only.
 
 ### Smart variables: fresh test data on every run

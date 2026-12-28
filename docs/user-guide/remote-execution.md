@@ -29,6 +29,8 @@ kane-cli testrun run --match '^tests/devices/' --remote --parallel 2            
 | A project directory that **contains the tests** | The current directory is zipped and shipped as the job payload | Run from the repo root (or any parent of the tests) |
 | Recordings **not gitignored** | The payload respects `.gitignore`; an ignored `output-<stem>/` never reaches the grid. Builds are not payload — see [The app under test](#the-app-under-test-on-the-grid) | `--dry-run` reports `gitignored_inputs`; un-ignore with e.g. `!output-*/` |
 
+From 0.11.0, kane-cli also refuses to upload secrets. Add `.testmuai/variables/` and `.testmuai/environments/` to `.gitignore`: the grid gets the secrets a test needs separately.
+
 The project and folder the run uploads to are the ones configured on your profile (`kane-cli config project` / `folder`); they are passed to the grid's login.
 
 ## How a remote run works
@@ -79,8 +81,6 @@ A web selection cannot share a job with device members (`mobile_remote_mixed`) �
 
 ### Web tests through a tunnel
 
-<!-- release: needs remote web tunnel -->
-
 If the app is on `localhost` or your private network, start LT on your machine with `--env ht-prod` and pass the same
 name:
 
@@ -93,6 +93,27 @@ Every web member's browser goes through the tunnel. With a name, HyperExecute ch
 if it isn't running, nothing is dispatched and agents get a `remote_error` with code `tunnel_refused`. Keep LT and your
 machine up until the job ends. Which tunnel every kind of run needs is in one table:
 [Reaching localhost or a private app](./tunnel.md).
+
+## Running from another country
+
+*(0.11.0)* `--geolocation <code>` sends the tests' traffic through a country or a city, so the site or app sees a visitor from there. Use it to check prices, languages or consent banners.
+
+```bash
+kane-cli testrun run --match '^tests/web/' --remote --geolocation US
+kane-cli testrun run --match '^tests/web/' --remote --geolocation US/AL      # a place inside a country
+```
+
+| Tests | `--geolocation` |
+|---|---|
+| Web, with `--remote` | Yes |
+| Real devices, from your machine or with `--remote` | Yes, also on `kane-cli testmd run` |
+| Web on your own Chrome, emulators, simulators | No: the run is refused |
+
+- Codes can be in any case. The full list is at <https://api.lambdatest.com/api/v1/geolocation>.
+- A code LambdaTest doesn't have, or a test that can't be given the location, stops the run before anything starts (exit `2`). It never runs from the wrong place without telling you.
+- It can't be combined with a [tunnel](./tunnel.md). If your tunnel is saved, add `--no-tunnel`.
+- `kane-cli run` doesn't take it. Save the objective as a test first.
+- It doesn't change a phone's GPS position. Each site decides the country from its own IP database, so some may still place the visitor elsewhere.
 
 ## Choosing a grid device (emulator and simulator)
 
@@ -194,6 +215,12 @@ One remote run is one HyperExecute job, which allocates **one kind of runtime**.
 | `member_outside_payload` | A test lives outside the dispatched directory | Run from a directory that contains it |
 | `gitignored_inputs` | Required recordings are gitignored | Un-ignore them (e.g. `!output-*/`) or commit them |
 | `on_grid` | Already running on a HyperExecute grid | `--remote` cannot re-dispatch from inside a job |
+| `geolocation_unknown` | *(0.11.0)* LambdaTest has no such location | Pick a code from the list the message gives |
+| `geolocation_unsupported` | *(0.11.0)* An emulator or simulator test can't be given a location | Leave those tests out, or drop `--geolocation` |
+| `private_device_required` | *(0.11.0)* A test's `app:` is a bundle id and no private device fits it | Check the device, or use a build or an `APP…` id |
+| `test_data_missing` | *(0.11.0)* A test needs a value or an environment that doesn't exist | Add it where the message says: [Test data](./test-data.md#the-check-before-a-run) |
+| `secret_files_in_upload` | *(0.11.0)* A file that holds secret values would be uploaded with the project | Add `.testmuai/variables/` and `.testmuai/environments/` to `.gitignore` |
+| `secret_in_repository_diff` | *(0.11.0)* Your repository's uncommitted or unpushed changes contain a secret's value | Follow the message: take the value out, or commit and push the recording it names |
 | `executor_include_absolute` | An [`@executor`](./testmd/executor.md#remote-runs) step's `include:` path is absolute | Use a path inside the project |
 | `executor_include_escapes_root` | An `include:` path points outside the project | Move the file into the project |
 | `executor_include_missing` | An `include:` path does not exist | Fix the path, or add the file |

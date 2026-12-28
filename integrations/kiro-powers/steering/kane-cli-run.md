@@ -148,6 +148,10 @@ Assertions support these comparisons. Phrase naturally — the agent maps to the
 
 Default when uncertain: **Visual** — that's what the agent does too.
 
+## A first run checks itself (0.11.0+)
+
+When Kane CLI writes a step for the first time, on web or mobile, the step also fails if the run didn't do what it says: an extra action got there, a different number was typed, quoted text isn't on the page exactly, a check never ran or read nothing, the check or click was on another item than the one the step made, an asked-for action never happened, or the run ended on a server error page, an address that didn't load or another site. Read the reason, then fix the **wording**: name the missing action as its own step, quote text exactly as the page shows it, give values in full. Don't rerun unchanged. A passing summary marks what the run had to add with `(added by the agent: …)`: offer to put those actions in the test. Replays, healed steps and explorations aren't checked this way.
+
 ## Do / Don't
 
 | ✅ Do | ❌ Don't |
@@ -199,7 +203,7 @@ Every run needs a start URL for the first navigation, resolved as `--url` flag �
 | `2` | ⚠️ Error (auth, setup, infra) |
 | `3` | ⏱️ Timeout or cancelled |
 
-Exit `2` means nothing ran and no credits were used: present the `🟡 Didn't start` card, not a failure. Exit `3` gets the stopped early card. Both are under Presenting results.
+A signed-out `run` exits `1` on 0.10.23 and earlier, `2` on newer releases. Exit `2` means nothing ran and no credits were used: present the `🟡 Didn't start` card, not a failure. Exit `3` gets the stopped early card. Both are under Presenting results.
 
 ## Variables and secrets
 
@@ -235,7 +239,7 @@ Requires kane-cli 0.9.0 or later (check `kane-cli --version`); on an older relea
 | `{{secrets.<…>}}`, `{{totp.<…>}}` | A secret / a one-time code at type time — never shown to the agent |
 
 - `global`, `environment` and `smart` resolve **when each objective starts**, so the agent sees the real value. The saved test keeps the reference, so every replay rolls a fresh value.
-- **`{{…}}` only** — `${…}` is a dataset column, never a namespace. `{{a}}{{b}}` is two references.
+- **`{{…}}` only** — `${…}` is a test parameter or a dataset column (`steering/kane-cli-test-data.md`), never a namespace. `{{a}}{{b}}` is two references.
 - An unresolvable `global` / `environment` reference fails the run **before step 1**; tell the user the variable is missing in Test Manager rather than retrying. A misspelled `smart` name silently becomes an empty string — double-check spelling against the table.
 - Don't declare a namespaced name in a variables file; files hold bare names only.
 
@@ -270,7 +274,7 @@ Objective patterns:
 When to suggest one: the user's objective has a placeholder-ish literal that would collide or go stale on replay (`test@example.com` on a sign-up form, `"My Project"` on a create form with unique names, a hard-coded date). Offer the smart variable in one line; keep the literal if the user wants a fixed value.
 
 
-**Unresolved variables (0.8.15+).** kane-cli checks every `{{name}}` in the objective before the run starts. A name with no value is a warning: the run goes ahead and types the name as written, unless a step sets it first. With `--agent` the warning is one `{"type":"warning","code":"unresolved_variables", ...}` event before the first progress frame, carrying `suggested_file` and `variables[]` (`name`; `reason`: `value_missing` = the key exists in `file` with no value · `not_declared` = the key is in no file, add it to `suggested_file`; `used_by[]`). Never checked: an explicit `{{global.*}}` (it resolves from Test Manager at run time), `{{smart.*}}`, `{{environment.*}}`, `{{secrets.*}}`, `{{totp.*}}`, and names an earlier step stores (`store … as 'x'`). Numbers in a variable file count as values (loaded as strings); booleans do not.
+**Unresolved variables (0.8.15+).** kane-cli checks every `{{name}}` in the objective before the run starts. A name with no value is a warning: the run goes ahead and types the name as written, unless a step sets it first. With `--agent` the warning is one `{"type":"warning","code":"unresolved_variables", ...}` event before the first progress frame, carrying `suggested_file` and `variables[]` (`name`; `reason`: `value_missing` = the key exists in `file` with no value · `not_declared` = the key is in no file, add it to `suggested_file`; `used_by[]`). Never checked: an explicit `{{global.*}}` (it resolves from Test Manager at run time), `{{smart.*}}`, `{{environment.*}}`, `{{secrets.*}}`, `{{totp.*}}`, and names an earlier step stores (`store … as 'x'`). *(0.11.0)* On `testmd run` and `testrun run` those explicit forms and `${name}` are checked too, and a missing one **stops** the run with exit `2` and `code: "TEST_DATA_MISSING"`: `steering/kane-cli-test-data.md`. Numbers in a variable file count as values (loaded as strings); booleans do not.
 
 **Fill the variables before any run.** Do this before `run`, `testmd run` and `testrun run`, and always before `--remote`, which books a grid job. A missing value is asked for before the run; the first-session rule that nothing is asked before the first result does not cover it.
 
@@ -423,6 +427,7 @@ Read these fields:
 | `final_state`  | Extracted values from "store as" objectives |
 | `test_url`     | KaneAI dashboard link (when upload succeeded) |
 | `session_dir`  | Path to the session directory (session log + the sealed evidence pack under `evidence/`) |
+| `test_id`, `testcase_id`, `project_id`, `session_id`, `evidence_id`, `evidence_path`, `test_file`, `code_export_dir`, `upload` | *(0.11.0)* The run's ids; the sealed pack's path (use it instead of the stderr hint); the test file it wrote; `upload: "failed"` when the result didn't reach Test Manager (the verdict still stands) |
 | `run_dir`      | **Legacy** — this directory is no longer created; run logs and screenshots live inside the evidence pack |
 | `result_code`  | Optional string classification. Under `--bug-detection`, a **confirmed product bug** arrives as `result_code: "740"` plus a `verdict` object (`confirmed`, `family`, `category`, `severity`, `one_liner`, `confidence`). Report it as a product bug found — distinct from a test failure. |
 
@@ -624,6 +629,7 @@ Offer the visual route: `kane-cli evidence serve <pack>` starts a local-only ser
 | 🔄 Agent repeats the same action | Stuck in a loop / page didn't change | Rephrase the objective, add an explicit wait or assertion |
 | 🎯 Agent clicks the wrong element | Ambiguous UI, multiple similar elements | Be more specific ("click the **blue** Submit button in the **checkout form**") |
 | 👁️ Agent says "done" but nothing happened | Objective too vague | Add a concrete assertion ("assert the confirmation page shows an order number") |
+| 📦 Exit `2`, `TEST_DATA_MISSING` *(0.11.0)* | A value or environment the test names exists nowhere | `steering/kane-cli-test-data.md` |
 | 💀 Exit `2`, no steps | Auth, TMS credential exchange, or Chrome failure | Check `kane-cli whoami`; ensure Chrome is installed |
 | ❓ Exit `2` with "did you mean …" | Missing `run` subcommand — agent invoked `kane-cli "<objective>"` instead of `kane-cli run "<objective>"` | Re-invoke with `run` (same rule for `testmd run`) |
 | 📤 Upload silently fails after setting a project/folder by hand | Saved ID is invalid (typo, deleted, no access) | No action needed — the next run detects the 4xx and auto-defaults a working project/folder. To rebind: `kane-cli config project` or `kane-cli projects list` → `kane-cli config project <id>` |
@@ -710,6 +716,9 @@ kane-cli config show
 kane-cli config set-window 1920x1080
 kane-cli config set-url <url>             # default start URL (used when --url is absent)
 kane-cli config set-bug-detection <mode>  # off | stop | continue (default off); per-run --bug-detection overrides
+kane-cli config set-assertion-failure-mode <stop|continue>  # what a failed assertion does while authoring (default stop)
+kane-cli config set-var-env <name|none>   # 0.11.0+: default environment for saved tests
+kane-cli config set-code-export <on|off>  # 0.11.0+; also set-code-export-language, set-code-export-validate
 kane-cli config chrome-profile <path>     # or the interactive picker in TTY
 kane-cli config project <project-id>      # or the interactive picker in TTY (OAuth + basic both work)
 kane-cli config folder  <folder-id>       # or the interactive picker in TTY

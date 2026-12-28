@@ -71,9 +71,9 @@ kane-cli evidence merge <targets...> --run-id <id>
 
 Combines packs (execution ids or paths, order-significant) into one, sealed by default at `.testmuai/evidence/<run-id>.evidence`. `--run-id` is required. Exit `0` merged · `1` merge-rules abort (e.g. packs from different projects or organisations, or a pack that isn't sealed and valid; a pack whose run id repeats is skipped, not an abort) · `2` usage. Full merge-rules detail is in the user guide — for anything beyond a simple merge, point the user there rather than improvising flags.
 
-After 0.10.0-rc.3, `--policy <file>` / `--policy-id <id>` (repeatable) judge the sealed merged pack: exit `1` then also means a failing verdict (pack and verdict files written), `3` an errored verdict; `--json` adds `verdict {…}` to the report; `--no-finalize` with a policy is exit 2. See `references/policy.md`.
+On 0.10.0+, `--policy <file>` / `--policy-id <id>` (repeatable) judge the sealed merged pack: exit `1` then also means a failing verdict (pack and verdict files written), `3` an errored verdict; `--json` adds `verdict {…}` to the report; `--no-finalize` with a policy is exit 2. See `references/policy.md`.
 
-## Verdict — judge a pack against a policy (after 0.10.0-rc.3)
+## Verdict — judge a pack against a policy (0.10.0+)
 
 ```bash
 kane-cli evidence lint-policy <policy.yaml> --json

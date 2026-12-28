@@ -2,7 +2,7 @@
 
 Load this file when a saved `_test.md` test failed and you are diagnosing it, when the user asks about known bugs (a ref like `BUG-12`), or when a failure's diagnosis is wrong and needs correcting.
 
-**Version.** Needs the Kane CLI release that ships `kane-cli bugs`. If `bugs` is an unknown command, the installed build predates it: say so and go on without it.
+**Version.** Needs Kane CLI 0.10.7 or later. If `bugs` is an unknown command, the installed build predates it: say so and go on without it.
 
 # What bug memory is
 
