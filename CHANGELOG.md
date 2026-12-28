@@ -7,6 +7,52 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-28
+
+### A multi-agent testing system in your terminal
+- **One conversation, a team of agents** — type `kane-cli` and describe the goal. A conversation agent plans the work and hands it to browser and mobile agents that run it for you.
+- **Ask about your project** — your tests, past runs and results, settings, test data and the files in your repo, answered in plain language.
+- **Generate tests by asking** — describe a flow and get a ready `test.md` to review, or have an agent record the test by running it in a real browser.
+- **Run them side by side** — up to 3 local browsers at once by default, and you can raise it to 9. Keep typing while they work.
+- **Everything in a single view** — chat, live runs, charts, setup and a page for each run, `test.md` and testrun, without leaving the terminal.
+- **You stay in charge** — file changes wait for your Write, Edit or No, and cloud runs always wait for your yes. **Enter** or **Esc** aimed at the input box never answers a decision for you.
+- **Asks before it fails** — missing test data is requested up front instead of failing mid-run.
+- **At home in any terminal** — light-terminal colours, narrow windows, correct redraw on resize, a two-pane `/config` screen, and a session that keeps its state after a restart.
+- **Prefer the old prompt?** — this view is now what `kane-cli` opens. Set `KANE_CLI_UI=classic` to bring the old prompt back; `kane-cli --tui` still opens the classic terminal UI.
+
+### New: `kane-cli ask`
+- **The same conversation agent, from a script or a coding agent** — `kane-cli ask "Check that the login page loads"` sends one message and prints the answer as JSON.
+- **You decide what runs** — `ask` hands you the exact commands for tests and file changes, and never starts a test or saves a change by itself.
+- **Carry on where you left off** — add `--conversation <id>` to follow up or to answer a question.
+- **Proposals say what they need** — a proposed test lists the values it requires before it runs.
+- **Clear output for scripts** — bad input comes back as JSON too, and resume commands are kept exact.
+- **The chat manages more for you** — saved tests, policies and settings.
+
+### Test data, variables and datasets
+- **New `variables`, `var-env` and `params` commands** — list, set, unset, push and check the values your tests need.
+- **`--var-env` picks the variable environment for a run** — test data is checked before the run starts, and parameters now reach `--remote` jobs too.
+- **Values live in `.testmuai/variables`** — and a saved test can be re-run with its variables.
+- **Datasets** — `datasets list` and `datasets show`, with a test's declared `${x}` defaults sent on commit.
+- **Everything says "set" or "not set"** — one consistent way to see whether a variable has a value.
+
+### Secrets never leave by accident
+- **Secrets are masked everywhere** — step recordings, file reads, standalone sync and the whole `--remote` payload, including nested folders and environment secrets, on the grid and locally.
+- **`--remote` refuses to upload secret values** — it scans the repository diff, blocks a committed recording that contains a secret, refuses secret files, and tells you per file what to do (including committing a removal you already made).
+- **Tokens stay hidden in the chat** — they are masked wherever they appear in a file it reads.
+- **Tests never store a secret's value.**
+
+### Mobile, geolocation and private devices
+- **Run tests from another country** — `--geolocation` works on `testmd run` and `testrun run`, and you can ask for it in the chat.
+- **Launch an installed app by bundle id** — `--app` works on private devices and hub devices; if the app isn't there, the run fails at start instead of hanging.
+- **Clearer session failures** — an agent run that can't start a session now says why.
+
+### New defaults and other changes
+- **Stricter checks while a test is recorded** — a run fails when a step's action was never done, a quoted text isn't on the page, or a check read nothing. On by default.
+- **Signed-out runs exit with code 2** — the auth error, not a generic `1`.
+- **Projects are easier to set** — `config project <name>` takes a name and stores the id Test Manager returns; a missing project tells you what to do.
+- **Runs started by another program** — they get their own Chrome, their questions reach you, and the run is recorded in Test Manager with its test case, links, failures and bugs. A run killed early still finishes its report, and a stopped run reads as cancelled.
+- **Only an `application_issue` verdict is reported as a bug.**
+
 ## [0.10.23] - 2026-12-24
 
 ### JavaScript steps (web)
