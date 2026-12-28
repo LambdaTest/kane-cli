@@ -137,6 +137,10 @@ kane-cli cover                                     # the project's coverage
 
 To see what's in the project at any point, run `kane-cli context list`.
 
+**Finishing a session applies held changes** *(0.10.21)*. When a session holds a change to a use-case the project already has, finishing it in the chat applies the change as that use-case's next version, approved. A session saved from agent mode keeps such changes saved but not applied. See [Building the context graph](./context.md#in-a-shared-project).
+
+**Gaps are the project's** *(0.10.21)*. The [gaps](./design.md#gaps) a design couldn't settle are kept in the project, so every folder linked to it sees the same ones. The save of a design or an update ends with their count. List them with `kane-cli gap list` and settle one from any linked folder with `kane-cli gap resolve <gap>`: that writes to the project at once, with no session to save. An answer reaches the tests with the next `kane-cli maintain evolve <use-case>`, saved like any session.
+
 ## Where everything lives
 
 <!-- release: needs context pull -->
@@ -231,7 +235,8 @@ Some commands work only on a local store. In a linked folder they stop with `isn
 | Refused in a linked folder | Use instead |
 |---|---|
 | `kane-cli context review`, `kane-cli context explain`, `kane-cli context view` | `kane-cli context list` |
-| `kane-cli cover gaps` | `kane-cli cover` |
+| `kane-cli cover gaps` | `kane-cli cover`; for the questions a design couldn't settle, `kane-cli gap list` *(0.10.21)* |
+| `kane-cli context list --type gap` | `kane-cli gap list` *(0.10.21)* |
 | `kane-cli context sessions show`, `kane-cli context sessions clean` | `kane-cli context sessions` |
 | `kane-cli context sync`, `push`, `clone`, and `pull` with a location name | a shared project is already shared: your teammates join it |
 | `kane-cli context fsck`, `rebuild`, `retire`, `revert`, `name`, `kane-cli design explain` | none: these work on a local store only |
@@ -273,7 +278,7 @@ kane-cli testrun run .testmuai/tests/<file>_test.md --agent
 kane-cli cover --mode agent
 ```
 
-- `projects`, `run`, `testmd` and `testrun` take `--agent`. `context`, `design`, `maintain` and `cover` take `--mode agent`.
+- `projects`, `run`, `testmd` and `testrun` take `--agent`. `context`, `design`, `maintain`, `cover` and `gap` take `--mode agent`.
 - An agent-mode extract leaves its use-cases **proposed**, and a linked folder has no review command. So `design tests` refuses them with `isn't approved yet`, and its `next` adds `--allow-unreviewed`. Show the person the proposed use-cases (`kane-cli context list --mode agent`) and get their go-ahead before you design with it.
 - Every code these commands can stop with, and what to do about it, is in [Troubleshooting: shared projects](../troubleshooting.md#shared-projects).
 

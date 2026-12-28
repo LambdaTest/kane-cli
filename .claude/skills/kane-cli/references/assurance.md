@@ -118,10 +118,53 @@ kane-cli design tests --use-case <uc-ref> --mode agent --max 8
 - **Gates return commands, not dead ends (0.7.1+).** Designing against an *unreviewed* use-case exits 2 with the runnable review command in the event's `next` (bypass only on explicit user instruction: `--allow-unreviewed`). An *already-designed* use-case exits 2 with the `--force` redesign and evolve alternatives in `next`. Offer the `next` commands to the user; never auto-run a `--force`.
 - There is **no `--because` flag on `design tests`** — interactively the session collects the redesign reason itself; headless `--force` proceeds with an auto-stamped reason.
 - `--phase <grounding|acs|scenarios|wiring|tests>` (0.7.1+) re-enters a design at a phase, re-seeded from the committed earlier phases; missing predecessors exit 2 with the commands to run first in `next`.
-- Output: acceptance criteria, scenarios, exactly one test per scenario — written as runnable files under `.testmuai/tests/*_test.md`, each assert step tagged with the criteria it verifies. Plus **gaps** (recorded, ranked missing pieces) and **warnings** (e.g. a test claiming more criteria than its check asserts). Citations are verified against the pinned source text before commit (0.7.1+) — a `CITE_UNVERIFIED` error means a citation could not be verified even after repair.
+- Output: acceptance criteria, scenarios, exactly one test per scenario — written as runnable files under `.testmuai/tests/*_test.md`, each assert step tagged with the criteria it verifies. Plus **gaps** (recorded, ranked missing pieces; on 0.10.21+ the run ends with their count, and `kane-cli gap list` lists them: §5.1) and **warnings** (e.g. a test claiming more criteria than its check asserts). Citations are verified against the pinned source text before commit (0.7.1+) — a `CITE_UNVERIFIED` error means a citation could not be verified even after repair.
 - **Variables (0.8.12+).** Design reads every `*.json` in the user's variable directories (names + has-value only, never values) and reuses a name that exists before inventing one. Each name it invents is declared: an empty stub lands in `.testmuai/variables/assurance.json`, never a value, never over an existing key. The stream tells you which: `variables_declared` in the tests phase, just before its `commit` event, and `variables_summary` after `session_complete` on a clean completion (a paused run sends only the first; schema in `references/assurance-parsing.md`). **Surface these as a to-do** — "2 variables need values: login_email, login_password — in .testmuai/variables/assurance.json" — because a designed test authored before they are filled types the placeholders as written (SKILL.md §3, Unresolved variables). Before any run of these tests, fill them: SKILL.md §3 **Fill the variables before any run**, asking with each row's `description`.
 - **Present tests, gaps, warnings, AND variables needing values** — first-class output, not noise. Then go to the review checkpoint (§4) before any authoring.
 - `kane-cli design explain <t-ref>` replays *why* a test exists (technique, boundary values, criteria) with zero AI cost — use it when the user asks "why this test?".
+
+### 5.1 Settle a gap *(0.10.21+)*
+
+A gap is what a design couldn't settle by itself, recorded with what the tests assume instead: a **decision** between options, a **value** the source never states, a **source** a check needs, or a **limit** (a test cut by the scenario limit). Each design is handed the gaps already known and reports what it did with each; a gap settled for the whole project is never raised again by a later design (only an explicit reopen opens it). In a linked folder the gaps are the project's, the same in every linked folder, and `gap resolve` writes to the project at once (no session). Otherwise they are the folder's own, in `.context/`, which records what was done to each. Neither: `NO_STORE`.
+
+A design, the save of a design or update session and `cover` end with the count, and so does `context list` at a terminal (left out when nothing is open or waiting). In agent mode the design's and the update's `done`, the save and the `coverage` event carry it as `open_gaps{total, high_risk, pending}` (`assurance-parsing.md`); `context list --json` and `--mode agent` print the rows only:
+
+```text
+gaps: 2 open (1 high risk), 1 waiting for an update
+next: kane-cli gap list
+```
+
+```bash
+kane-cli gap list --mode agent                     # open gaps; --use-case, --type decision|value|source|limit, --risk, --status, --pending, --sort, --legacy, --limit
+kane-cli gap show <gap> --mode agent               # what it asks, what was assumed, the ways to settle it
+kane-cli gap resolve <gap> --<way> --mode agent    # settle, answer or reopen it
+```
+
+`--pending` lists the answered gaps whose tests still need an update; `--legacy` adds old gaps, raised before gaps had a type. Show the person the gap (its question, what was assumed, its ways) and settle it **on their word**, with exactly one way:
+
+| Way | Outcome |
+|---|---|
+| `--accept` (keep what the tests assume; for a decision, its assumed option), `--choose <n>` of the assumed option, `--manual` (a source gap checked by hand) | accepted; nothing to update |
+| `--not-relevant` | dismissed; nothing to update |
+| `--text "<answer>"`, `--value <value>`, `--source <id>`, `--choose <n>` of another option | answered: the use-case's tests **don't match it yet** |
+| `--reopen` | open again; only while the row's `canReopen` is true |
+
+`--answer <id>` takes a `choose`, `accept`, `dismiss` or `manual` way by its `actions[].id` (for example `opt-2`), with that way's outcome; an `answer`, `value` or `source` way is given only with `--text`, `--value` or `--source` (`--answer` with its id refuses `GAP_USAGE`); `--because "<note>"` keeps why. An answer reaches the tests only through an update, `kane-cli maintain evolve <uc>` (§11), which designs again and spends credits; in a linked folder, save its session. At a terminal, with one use-case waiting, `gap resolve` asks `update <uc>'s tests now?`, and a yes runs that update (the command then exits with the update's code). `--update` runs it without asking; `--no-update` saves the answer only:
+
+```text
+$ kane-cli gap resolve gap-3 --value 10 --no-update
+answered gap-3: <title>
+  uc-1's tests don't match it yet
+next: kane-cli maintain evolve uc-1
+```
+
+A gap raised in several use-cases never asks: it names one `next:` per use-case. In agent mode `gap resolve` prints `gap_resolved`, then `done` whose `next` is `kane-cli maintain evolve <uc> --mode agent` for each; `--update` is refused there (`GAP_USAGE`), so ask the person, then run that `next`. With no way given, it refuses `GAP_USAGE` and `next` holds one command per way this gap takes.
+
+- **Reopen.** Refused while the gap is open (`GAP_NOT_SETTLED`), once an update has followed its answer (`GAP_APPLIED`), or while an update may be using it (`GAP_ANSWER_IN_USE`). An answered gap can still be answered again: the refusal names the flags.
+- **Answers are checked** against the gap's own ways (`GAP_ACTION_UNKNOWN`, `GAP_INPUT_INVALID`). Free text given next to an option keeps the option. `gap show` gives an answer's date before the answer, and a duration or amount always states its unit.
+- **Nothing gets lost mid-flight.** An answer given in a design that didn't finish is kept, waiting for an update; a save or a discard names the answers it couldn't record (`gaps_unanswered`, `gaps_settled_before`, each with a `kane-cli gap show <gap> --mode agent`).
+- **Ids.** A table shows `GAP-3`, JSON `gap-3`, and `--type value` rows carry `type: "product_number"`. A gap id keeps finding its gap after updates. Row fields: `assurance-parsing.md`, Gap events; codes: `agent-contract.md` §6, Gaps.
+- `cover gaps` is a different command: the coverage worklist (§7).
 
 ## 6. The authoring bridge — from designed files to batch runs
 
@@ -234,7 +277,7 @@ Never `context ingest` the new version first — reconcile does its own re-inges
 - **`--from` takes URLs.** The same remote URLs ingest takes (§3): Jira/Confluence (0.7.2+), web pages (0.8.3+), Linear issues and documents (0.8.6+), self-hosted Confluence pages by their `…/pages/<id>` link (0.10.17+; a `/display/…` link refuses and names that link). `--source-id` is then optional — the URL carries its own id, and a contradicting `--source-id` refuses. Kind continuity holds both ways: a URL can't version a file-backed source and a file can't version a remote one — each refusal names the correct `--from`. A source ingested under a custom id (`--as`) is maintained by re-running that ingest with the same `--as`. The first reconcile of a Jira issue last ingested pre-0.7.2 may report the one-time upgrade re-version (§3) — not a content edit.
 - **One stream.** The re-extract child's events ride the reconcile stream itself, stamped `verb: "reconcile"` — parse per `references/assurance-parsing.md`.
 
-For staleness that arrived outside a reconcile, `kane-cli maintain evolve <ref>` re-designs the parent use-case of the entity you name (`--from-stale` takes every use-case with stale designs). Give a `<ref>` or `--from-stale`, never both. A fresh target exits `2` unless you pass `--because "<reason>"`, and a use-case that was never designed exits `2` too (run `design tests` first). A use-case out of date only because its source changed is not evolved: as a target it exits `2` (unless `--because` is passed) and a `--from-stale` batch leaves it out, each with `evolve_skipped` `reason: "source_changed"` (and a `next`, when kane-cli knows the source's file, that reviews its change with `kane-cli maintain reconcile …`): offer the reconcile instead. In a terminal evolve states the blast radius and asks.
+For staleness that arrived outside a reconcile, `kane-cli maintain evolve <ref>` re-designs the parent use-case of the entity you name (`--from-stale` takes every use-case with stale designs and, on 0.10.21+, every use-case an answered gap waits for). Give a `<ref>` or `--from-stale`, never both. A fresh target exits `2` unless you pass `--because "<reason>"` or an answered gap waits for it (0.10.21+; then it runs even on a use-case that is still proposed, §5.1), and a use-case that was never designed exits `2` too (run `design tests` first). A use-case out of date only because its source changed is not evolved: as a target it exits `2` (unless `--because` is passed, or an answer waits) and a `--from-stale` batch leaves it out, each with `evolve_skipped` `reason: "source_changed"` (and a `next`, when kane-cli knows the source's file, that reviews its change with `kane-cli maintain reconcile …`): offer the reconcile instead. In a terminal evolve states the blast radius and asks.
 
 *(0.8.21+)* `kane-cli maintain evolve <ref> --mode agent` puts that question on the stream. A call on a stale target with no answer ends paused, exit `3`: `evolve_target` carries the blast radius (`use_case`, the `pairs` it affects, `because?`), then `evolve_paused` carries `pending_questions` (one per use-case, `id: "evolve:<use-case>"`, options `proceed` / `decline`), `resume` and `next[]` (two ready commands: proceed all, decline all), then `done{paused}`. Present the blast radius with the question, as with any pause (the pause loop above). Answer on the next call with `--answer evolve:<use-case>=1` (or `=proceed`) or `--answer evolve:<use-case>=2` (or `=decline`), repeatable; `--answer` needs `--mode agent`, and the resume command keeps `--because`. Nothing runs until every question is answered. A partial set pauses again on the rest, and the `next` commands then carry the answers already given, so a "decline the rest" command still re-designs what was answered proceed: read a `next` command before running it. On proceed, the design run's own events arrive between `child_start` and `child_end` stamped `verb: "design"`. After a clean design run comes `evolve_diff` (superseded, minted, retained, criteria whose tests moved). A design session that pauses arrives as its own `session_paused`: resume that session, then run evolve again for the diff. `done.next[]` carries every paused session's resume, all of them, whatever the exit code. In a `--from-stale` batch every use-case runs whatever the earlier ones did, and a declined, never-designed or source-changed one is reported as `evolve_skipped`. Schema: `references/assurance-parsing.md`. On a CLI before 0.8.21 evolve has no `--mode`: suggest the user run it in a terminal rather than scripting around it.
 

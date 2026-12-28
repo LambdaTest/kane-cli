@@ -174,6 +174,8 @@ next: to add more, run:
 
 **Finish and save.** In the chat, `looks good — finish the session` approves the use-cases this session proposed, then asks `save this session to "<project>"?`. Choose `save now`, and the use-cases reach the project. In agent mode the session ends with `session_complete` and saves nothing: run its `next`, `kane-cli context sessions save <sid> --yes --mode agent`.
 
+**Changes to use-cases the project already has** *(0.10.21)*. An extract can propose a change to a use-case the project already has; the session holds it rather than changing the use-case at once. Finishing the session in the chat applies each held change as that use-case's next version, approved, and says `updated uc-1 with the change from this session`. A change whose use-case or source changed since stays held with the session, and the chat says so. A session saved from agent mode keeps its held changes unapplied: the save reports `N changes to existing use-cases, saved but not applied`.
+
 **Approving use-cases.** `context review` isn't available in a linked folder, so finishing the chat is how use-cases are approved. An extract in agent mode leaves its use-cases **proposed**, and designing one then needs `--allow-unreviewed`: see [Designing tests](./design.md#in-a-shared-project).
 
 **Pausing.** Press `Ctrl+C`, close the lid, or lose the connection, and the session pauses: `your work is safe — resume it from any machine`. Go on with `kane-cli context extract --resume <sid>`. An extract that read two or more documents and then paused can't be resumed or saved. It says so, and prints the commands that discard it and start again with the same documents. To keep every extract resumable, add one document at a time.
