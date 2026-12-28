@@ -1,7 +1,5 @@
 # Reaching localhost or a private app (LT tunnel)
 
-<!-- release: needs remote web tunnel -->
-
 A browser or device in the LambdaTest cloud can't reach `localhost` or an app on your private network by itself. kane-cli
 sends its traffic through a **LambdaTest tunnel (LT)** that you run on a machine that can reach the app:
 

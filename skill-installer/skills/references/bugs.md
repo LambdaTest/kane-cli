@@ -2,7 +2,7 @@
 
 # Bugs — Agent Surface
 
-**Version.** Needs the kane-cli release that ships `kane-cli bugs`. If `bugs` is an unknown command, the installed build predates it: say so and go on without it.
+**Version.** Requires kane-cli 0.10.7 or later. If `bugs` is an unknown command, the installed build predates it: say so and go on without it.
 
 When a saved test fails, kane-cli's failure diagnosis (the RCA) works out why, and the diagnosis is uploaded with the run's evidence. kane-cli remembers each distinct **application bug** it finds, folds repeat sightings of the same bug together, and gives each one a ref that is unique within the project: `BUG-12`. A bug has a card (title, root cause, page, error signature), a status, and the runs it was seen in.
 

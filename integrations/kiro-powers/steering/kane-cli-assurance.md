@@ -19,7 +19,7 @@ kane-cli cover gaps                                          # 7. the coverage r
 - On 0.7.1+, `context ingest --mode agent` lands the files and extracts them in one flow. On 0.7.2+ the stream is strict — every stdout line parses as JSON, nothing precedes it, and landing failures (bad path, unsupported file, refused URL) ride the stream as `error` + `done`. On 0.7.1 the landing receipts print as a few prose lines BEFORE the NDJSON (skip to the first `{` line — harmless on 0.7.2+), and a landing failure ends with prose + exit 1/2 and no stream at all — a refusal to fix, not a crash. `kane-cli context extract --mode agent` remains the re-run/resume entry; on older releases run it after every ingest.
 - Ingest accepts text/markdown/structured text (2MB), images (5MB), PDF (25MB, 0.6.7+), DOCX (25MB, 0.6.10+), Jira issue URLs (0.6.11+ — Jira must be connected in the user's LambdaTest Integrations screen; the refusal says so if not; 0.7.2+ also ingests all comments, and an issue last ingested pre-0.7.2 versions once on its next re-ingest — the upgrade catching up, not a content change), Confluence page URLs (0.7.2+ — full URL, same Atlassian connection with Confluence access; default id `page-<id>`), Linear issue URLs (0.8.6+ — needs a Linear connection; all comments identity-bearing; a recycled key refuses with retire/`--as` recovery; id = lowercased key) and Linear document URLs (0.8.6+ — slug must end in the 12-hex id; workspace pages refuse; id `doc-<id>`), and any public web page URL (0.8.3+ — the catch-all; server-side fetch; id = URL slug + short hash; paywalled/blocked/non-HTML/private-address pages refuse in plain language). Remote ids share one space (0.8.6+): an id already backed by a different kind of source refuses — retire it or use `--as`, never retry blindly.
 - The two checkpoints are the **user's** decisions: everything the agents emit is unreviewed (`derived`) until a human promotes it. Do not auto-approve unless the user explicitly said to — and then enumerate what you promoted. 0.7.1+ adds structured verdict flags (`context review --approve/--skip/--defer <refs...>`); `--skip`/`--defer` leave items queued. Rejections land as non-destructive holds — actually archiving needs the user's explicit `--allow-archive --because "<reason>"` (refused under `--mode ci`).
-- Extract, design, and reconcile consume credits (reported per turn on the stream — surface the total). `--max` caps deliverable size (scenario+test pairs), **not** spend.
+- Extract, design, and reconcile consume credits (reported per turn on the stream — surface the total). `--max` caps deliverable size (scenario+test pairs), **not** spend. *(0.11.0)* When the document itself limits the tests ("Exactly 2 tests"), design follows it and its summary says what was left out; `--max` and the user's own words win. Pass that on.
 - Never run two store-mutating assurance commands at once — the `.context/` store is single-writer, and extraction holds a store lock (`EXTRACT_LOCKED` = another run is live; wait, never delete locks). Never hand-edit the store.
 
 # The pause loop — exit 3 is a pause, NOT a failure
@@ -35,6 +35,21 @@ This exit-3 meaning applies to these assurance commands only — `run`/`testmd`/
 # Design rules
 
 Gates return commands, not dead ends (0.7.1+): designing an unreviewed or already-designed use-case exits 2 with the runnable follow-ups in the event's `next[]` — offer those to the user; never auto-run `--force` or `--allow-unreviewed`. There is no `--because` flag on `design tests`. Present the designed tests plus **gaps and warnings** — first-class output, not noise — then stop at the review checkpoint.
+
+# Gaps (0.10.21+)
+
+A gap is what a design couldn't settle by itself: a decision between options, a value the source never states, a source a check needs, or a test cut by the scenario limit. A design ends with their count (`open_gaps` on the stream).
+
+```bash
+kane-cli gap list --mode agent                   # the open gaps; --use-case, --type decision|value|source|limit, --pending, --status, --legacy
+kane-cli gap show <gap> --mode agent             # what it asks, what was assumed, the ways to settle it
+kane-cli gap resolve <gap> --accept --mode agent # exactly one way: --accept, --not-relevant, --manual, --choose <n>, --text "<answer>", --value <v>, --source <id>, --answer <id>, --reopen
+```
+
+- Settle a gap on the user's word, never on your own. `--accept`, `--manual`, `--not-relevant` and the assumed option need no update. `--text`, `--value`, `--source` or another option answers it, and the tests don't match the answer until `kane-cli maintain evolve <use-case>` runs (credits): `done.next` names it.
+- `gap list --mode agent` prints one JSON row per gap and **no `done`** (read the exit code); a last `{hidden_old, next}` line is not a gap. `gap show` ends `gap` + `done`, `gap resolve` ends `gap_resolved` + `done`.
+- `--type value` rows carry `type: "product_number"`; ids are `gap-3` in JSON, `GAP-3` in tables. Reopen only while `canReopen` is true; otherwise answer again.
+- In a folder linked to a shared project the gaps are the project's, and `gap resolve` writes there at once. `cover gaps` is the coverage worklist, a different command.
 
 # The authoring bridge
 
