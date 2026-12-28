@@ -95,6 +95,20 @@ A Test Manager dataset row's `${col}` values also win over a pool entry of the s
 
 **`assurance.json`:** `kane-cli design tests` writes empty stubs (`{"name":{"value":"","secret":false,"description":"…"}}`) into `{cwd}/.testmuai/variables/assurance.json` for every variable it declares, never a value, and never over a key that already exists in any pool file. Fill those before authoring the designed tests.
 
+**Environments, parameters and the preflight (next kane-cli release):**
+- `{{environment.x}}` / `{{secrets.env.x}}` read a Test Manager variable environment. Keep its values in `.testmuai/environments/<env>/*.json` (the variables format). Choose it with `--var-env <env>` on `testmd run` / `testrun run`, or `var_env: <env>` in the test file. `--var-env` is not `--env`, which picks prod or stage. Only an organization admin can add or change an environment secret. In CI, give one as `KANE_ENV_<environment id>__<name>` or `KANE_ENV_<ENVIRONMENT NAME>__<name>`.
+- `${x}` is a parameter. Its default comes from the test file's `parameters:` (that test only), else `.testmuai/parameters/*.json`, else Test Manager. A parameter is never secret. A commit records the declared defaults as the test's default dataset, and its id is stored in `output-<stem>/.internal/meta.json` as `default_dataset_id`.
+- Before anything is pushed or a browser opens, the preflight stops the run (exit 2, `TEST_DATA_MISSING`) for any missing name written in an explicit form: `{{global.x}}`, `{{secrets.user.x}}`, `{{environment.x}}`, `{{secrets.env.x}}`, `${x}`. A bare `{{x}}` is still only a warning. A secret's value is never read back from Test Manager, so it must be in a local file or the process environment.
+- A run pushes only the variables its tests write, and local values win. A `--remote` testrun refuses to upload a file under `.testmuai/variables/` or `.testmuai/environments/` that holds a secret: add those folders to `.gitignore`.
+
+**Managing test data without a run:** `kane-cli variables <cmd>`, `kane-cli params <cmd>`, `kane-cli var-env <cmd> <env>`:
+- `list`: every name, local, in Test Manager, or both; secrets by name only. `var-env list` with no name lists the environments.
+- `set name=value [--local]` writes the local file, then pushes it. `set name --secret` reads the value from a hidden prompt or stdin; a value on the command line is refused (`SECRET_IN_ARGV`). `params` refuses `--secret`.
+- `unset name` removes it from the local files only; Test Manager keeps its value.
+- `push` pushes every local value; `check [tests…]` runs only the preflight and creates nothing; `var-env create <env>` creates the environment.
+- With `--json` / `--agent` (or no TTY) each prints one JSON line, `{ok, type, …}`, where `type` is `test_data_list`, `test_data_set`, `test_data_unset`, `test_data_push`, `test_data_check` or `test_data_environment`. A refusal is `{ok:false, error, message}`. Exit 0 done, 1 refused, a push failed or `check` found a problem, 2 usage.
+- An agent pipes a secret in: `printf '%s' "$KEY" | kane-cli var-env set staging api_key --secret --json`.
+
 **Always parameterize:** credentials, API keys, tokens, environment-specific URLs.
 **OK to hardcode:** one-off URLs, static UI text, navigation paths.
 
