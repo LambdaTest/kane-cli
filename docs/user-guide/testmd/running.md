@@ -52,6 +52,8 @@ Every flag accepted by `kane-cli testmd run`:
 | `--variables <json>` | JSON string | none | Inline variables JSON for this run. |
 | `--variables-file <path>` | path | none | Load variables from a JSON file. |
 | `--dataset-id <id>` / `--dataset-row <_id>` | string | the file's `dataset:` | The Test Manager dataset row that fills the test's `${column}` parameters. See [Dataset rows](../variables-and-context.md#dataset-rows-column). |
+| `--var-env <name>` | string | the file's `var_env:`, then the saved default | *(0.11.0)* The environment that fills `{{environment.name}}` and `{{secrets.env.name}}`, such as `staging`. See [Environments](../test-data.md#environments). |
+| `--geolocation <code>` | string | none | *(0.11.0)* Real devices: send the test's traffic through a country or city (`US`, `US/AL`). For web tests use `testrun run --remote`. See [Running from another country](../remote-execution.md#running-from-another-country). |
 | `--assertion-failure-mode <mode>` | `stop` \| `continue` | config value (`stop`) | What a failed assertion does while authoring. `continue` marks it failed and runs the later steps; the test still ends failed. Replay always stops. |
 | `--override-start-url <url>` | string | none | Open this address instead of the start URL the test recorded, for example a preview build. Later navigations and URL checks aren't rewritten. |
 | `--private-device` / `--udid <udid>` | flag / string | saved config | Real devices: run on your organisation's [private devices](../mobile/real-device.md#private-devices). |
@@ -77,6 +79,8 @@ Most flags have a frontmatter counterpart with the same name (with underscores).
 
 Before any step runs, every `{{name}}` the authored steps reference is checked against the file's own `variables:` frontmatter, the variable files, `--variables-file` and `--variables`. A name with no value is a warning: the receipt names the variable, the file waiting for its value, and the step, and the run goes ahead, typing the name as written unless a step sets it first. Replayed steps are not checked. See [Before a run](../variables-and-context.md#before-a-run-unresolved-variables).
 
+From 0.11.0, an explicit reference (`{{environment.name}}`, `{{global.name}}`, `{{secrets.user.name}}`, `{{secrets.env.name}}` or `${name}`) that exists nowhere stops the run with exit `2`, before anything is sent and before a browser opens. See [The check before a run](../test-data.md#the-check-before-a-run).
+
 ## How a run works
 
 A run proceeds in four phases:
@@ -90,7 +94,7 @@ Each step launches its own runner subprocess. The browser is shared across steps
 
 ## Replay vs author
 
-The first time you run a `_test.md`, every step is **authored**: the agent works out how to satisfy the objective and a recording is saved next to the test. On every subsequent run, kane-cli tries to **replay** the saved recording for each step — no agent involved, no LLM cost, much faster.
+The first time you run a `_test.md`, every step is **authored**: the agent works out how to satisfy the objective and a recording is saved next to the test. From 0.11.0, an authored step also fails when the run didn't do what the step says: see [What a first run checks about itself](../running-tests.md#what-a-first-run-checks-about-itself). On every subsequent run, kane-cli tries to **replay** the saved recording for each step — no agent involved, no LLM cost, much faster.
 
 For authorable steps, replay requires all of the following (replay-only marked steps are exempt from this authoring decision):
 
@@ -203,7 +207,7 @@ When an `@import` step fails, the badge points at the failing leaf inside the he
 |---|---|
 | `0` | Run passed (or the file had no steps). |
 | `1` | At least one non-optional step failed. |
-| `2` | Error before or during the run: parse error, auth error, organisation mismatch, Chrome launch failure, invalid flag, lock conflict with `--on-lock-conflict fail`. |
+| `2` | Error before or during the run: parse error, auth error, organisation mismatch, Chrome launch failure, invalid flag, a missing explicit value or environment *(0.11.0)*, lock conflict with `--on-lock-conflict fail`. |
 | `3` | Cancelled (Ctrl+C confirmed) or timed out (including `--on-lock-conflict wait` timing out). |
 
 Use these to gate downstream CI steps.
@@ -353,4 +357,4 @@ Headings marked `@db`, `@api`, `@js`, `@smartui`, `@network_query`, or `@network
 
 Structured control flow uses balanced heading markers: `@if`, `@elif`, `@else`, `@end-if`, `@while`, `@end-while`. An `@else` must be last in its conditional; end markers must match the opened block type. These are distinct from natural-language conditionals. Markers are excluded from the step body hash. Only one replay-only kind is allowed per step, and an import cannot also be marked replay-only.
 
-Under `--agent`, wait for `test_md_done` (file-level `overall_status`, `duration_s`, `session_id`, optional `share_url`) and process exit. Individual `run_end` events do not complete the file.
+Under `--agent`, wait for `test_md_done` (file-level `overall_status`, `duration_s`, `session_id`, optional `share_url`; from 0.11.0 also `test_id`, `testcase_id`, `evidence_path` and `code_export_dir`) and process exit. Individual `run_end` events do not complete the file.

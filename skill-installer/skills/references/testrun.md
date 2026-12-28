@@ -36,6 +36,8 @@ kane-cli testrun run [paths...] [flags] < /dev/null   # NDJSON when stdin is not
 | `--device-name <name>` | Device for the mobile members: as `kane-cli devices list --target <kind>` prints it locally, or a grid catalog device (`devices list … --remote`) with `--remote`; for real-device members a name or pattern from `devices list --target android\|ios --remote`. Validated before dispatch | members' `device_name:` (real devices: else the hub picks) |
 | `--os-version <version>` | OS version for the mobile members (`14`, `17.5`); alone = any device on that version | members' `os_version:` |
 | `--tunnel` / `--tunnel-name <name>` | *(0.10.3+)* Real-device members route through the person's running LT tunnel, to reach a private or local backend; *(0.10.18+)* with `--remote`, web members do too. The name implies `--tunnel`. Emulator and simulator members, and web members run locally, ignore it. With `--remote`, LT must be started with `--env ht-prod`. Which tunnel each run needs: `references/tunnel.md` | off |
+| `--var-env <name>` | *(0.11.0)* The environment for every member, such as `staging`; beats each file's `var_env:`. `references/test-data.md` | each file's `var_env:`, then the saved default |
+| `--geolocation <code>` | *(0.11.0)* Every member's traffic comes from a country or city. §From another country | off |
 | `--username` / `--access-key` | Basic auth | active profile |
 | `--policy <file>` | (0.10.0+) Judge the suite's sealed pack against this policy YAML (repeatable; never comma-join). Linted after the plan, dry run too: an error is exit 2 before anything runs. With `--remote` the laptop judges the consolidated pack. `references/policy.md` | — |
 | `--policy-id <id>` | (0.10.0+) The same with a Test Manager policy, latest version (repeatable; id from `kane-cli policy list --agent`) | — |
@@ -55,7 +57,7 @@ same `testrun_done`; a folder with no tests gives `error` `NO_TESTS` ("no tests 
 `kane-cli context pull --mode agent`; and a `--match` or `--tags` that selects none of the folder's tests gives `NO_TESTS`
 ("no *_test.md files selected") with no `next`: fix the filter. Everywhere else, and on 0.10.0, an invalid plan ends
 after `testrun_plan` (and, for a mix of projects, its `PROJECT_MISMATCH` `error` above) with no `testrun_done`: read the
-exit code and each member's `failure`. Suggest `--dry-run` to preview the plan cheaply before a big run. *(0.8.15+)* Preflight also checks variables. A `{{name}}` with no value is a warning: the member stays in the plan (`valid` does not look at variables), and the run types the name as written unless a step sets it first. The check covers every step of the member, replayed ones included. `testrun run` has no `--variables` flag, so fill the pool file (`.testmuai/variables/*.json`) or the member's own `variables:` frontmatter first.
+exit code and each member's `failure`. Suggest `--dry-run` to preview the plan cheaply before a big run. *(0.8.15+)* Preflight also checks variables. A `{{name}}` with no value is a warning: the member stays in the plan (`valid` does not look at variables), and the run types the name as written unless a step sets it first. The check covers every step of the member, replayed ones included. `testrun run` has no `--variables` flag, so fill the pool file (`.testmuai/variables/*.json`) or the member's own `variables:` frontmatter first. *(0.11.0)* An explicit `{{environment.x}}`, `{{global.x}}`, `{{secrets.user.x}}`, `{{secrets.env.x}}` or `${x}` that exists nowhere stops the whole suite, exit `2`, `code: "TEST_DATA_MISSING"` (`references/test-data.md`).
 
 ## Designed tests in a shared project (kane-cli 0.10.0+)
 
@@ -138,7 +140,22 @@ Remote preflight refusals arrive as one `remote_error` per reason (then `testrun
 | `member_outside_payload` | a member outside the dispatched cwd | run from a directory that contains it |
 | `gitignored_inputs` | recordings gitignored | un-ignore (`!output-*/`) or commit |
 | `on_grid` | already on a HyperExecute grid | drop `--remote` |
+| `test_data_missing` | *(0.11.0)* a value or environment a member needs doesn't exist (`missing[]`) | `references/test-data.md` |
+| `secret_files_in_upload` | *(0.11.0)* a file with secret values would be uploaded | add `.testmuai/variables/` and `.testmuai/environments/` to `.gitignore`, after asking |
+| `secret_in_repository_diff` | *(0.11.0)* uncommitted or unpushed changes hold a secret's value | `detail` names each file and what to do. A value already in the history means the person should change that secret |
+| `geolocation_unknown` / `geolocation_unsupported` | *(0.11.0)* no such location / a member that can't be given one | another code, or leave those members out |
+| `private_device_required` | *(0.11.0)* `app:` is a bundle id and no private device fits it | `references/mobile.md` §Real devices |
 | `invalid_plan` / `project_authority_conflict` | normal preflight failed / project mismatch with the configured one | fix the plan / `kane-cli config project` |
+
+## From another country (`--geolocation`, 0.11.0+)
+
+`--geolocation <code>` sends the tests' traffic through a country (`US`, `DE`) or a place in one (`US/AL`); any case. Codes: `https://api.lambdatest.com/api/v1/geolocation`. Use it when the person asks how something looks or behaves from a country, and ask which one if they didn't say.
+
+- Works on real devices (`testmd run`, `testrun run`, with or without `--remote`) and on web tests **only with `--remote`**. Not on `kane-cli run`, a local Chrome, an emulator or a simulator: those are refused, never run from the wrong place.
+- Not with a tunnel. With a saved tunnel add `--no-tunnel`.
+- It isn't saved anywhere: no config setting, no `_test.md` key. Pass it on every run.
+- It doesn't move a phone's GPS, and a site decides the country from its own IP database, so one may still disagree. Say so instead of calling it a bug.
+- Refusals: `GEOLOCATION_UNSUPPORTED` locally; `geolocation_unknown` / `geolocation_unsupported` as `remote_error`. Exit `2`.
 
 ## NDJSON events (agent mode)
 

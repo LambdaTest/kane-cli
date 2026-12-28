@@ -60,7 +60,9 @@ Every mobile run needs an app. Provide it one of two ways:
 
 kane-cli installs that app on the device and runs the objective against it. `kane-cli apps list --target emulator|simulator|android|ios --agent` lists the account's uploads (NDJSON; the `app_id` field is what `--app`/`app:` take). There is no upload subcommand: any run with a local build — local or `--remote` — uploads it to the account (once per build; a per-machine cache skips a build the account already has) and prints the `APP…` id. Uploads belong to an organisation — `apps list` for the active profile is the authority.
 
-**Not accepted:** a package/bundle id (e.g. `com.example.app`), a `.ipa` on a simulator (it is a device build — use `--target ios`), or a `.app` bundle. A mobile run without a valid build or `APP…` id (from `--app`, the file's `app:`, or one saved with `config set-app`) cannot start.
+**Bundle id or package name** (e.g. `com.example.app`): only on 0.11.0 or later, and only for an app already installed on one of the organization's private real devices (§Real devices). Everywhere else it is not accepted.
+
+**Not accepted:** a `.ipa` on a simulator (it is a device build — use `--target ios`), or a `.app` bundle. A mobile run without a valid build or `APP…` id (from `--app`, the file's `app:`, or one saved with `config set-app`) cannot start.
 
 ## Setup path
 
@@ -101,7 +103,7 @@ The `target:` frontmatter key is **one scalar**, sharing the `--target` vocabula
   ```yaml
   ---
   target: emulator              # emulator | simulator (virtual) · android | ios (real device, §Real devices)
-  app: ./builds/app-debug.apk   # a build (.apk / .zip) or an APP… id, never a package id
+  app: ./builds/app-debug.apk   # a build (.apk / .zip) or an APP… id; a package id only for an app installed on a private real device (0.11.0+)
   device_name: Pixel 7          # optional per-test default (local list or grid catalog vocabulary)
   os_version: "14"              # optional; --device-name / --os-version override both
   no_reset: false               # optional
@@ -179,6 +181,8 @@ kane-cli testmd run tests/login_test.md --agent --target android   # override th
 
 - **Device choice:** `--device-name` and `--os-version` each stand alone; with neither the hub picks any free device. A name the list carries exactly is that device; otherwise it is a case-insensitive regex (`Pixel.*`). Versions match by major (`17.5` → any 17). Precedence per half: flag > saved config / file > the hub picks. kane-cli checks the pair against the device list first; if the list can't be read it warns and runs anyway.
 - **Private devices:** `--private-device` uses the organisation's own devices and `--udid <udid>` picks one (`--no-private-device` turns a saved choice off). Use them only when the person says the organisation has some. Saved with `config set-private-device on` and `config set-device-udid <udid>` for the saved real-device target; `testrun run --remote` never reads the saved values, so pass the flag.
+- **An app already on a private device (0.11.0+):** `--app com.example.shop` (or `app:` in the file) opens an installed app by its bundle id or package name. Nothing is uploaded, private devices are implied, and `--udid` picks one. Use it only when the person says the app is installed there. kane-cli doesn't reinstall the app, so write the first step to reach a known screen. The device needs dedicated cleanup (a full cleanup uninstalls apps), the run isn't saved to Test Manager, and `config set-app` doesn't take these ids. `could not open <app> … Is it installed?`: it isn't on that device, or the device restricts it.
+- **From another country (0.11.0+):** `--geolocation <code>` on `testmd run` / `testrun run`: `references/testrun.md` §From another country.
 - **App:** required. `android` takes `.apk` / `.aab`, `ios` takes `.ipa`, or an `APP…` id. A local build is uploaded once (per-machine cache). In `--agent`/non-TTY mode a missing app exits 2 with the fix. Every session is a fresh install.
 - **Confirm the device from the output**, since agent runs get no live view: stderr prints `Connecting to a real Android device…` then `Running on: Real device · <name> · Android <ver> · App <APP id>`, and the evidence pack's environment records the allocated `device`. Report that name to the user, not the pattern you asked for.
 - **Live view:** at a terminal (TUI, or `run`/`testmd run` in a TTY) a view-only Chrome window shows the device. Never for `--agent`/non-TTY runs, and its address is never printed — don't promise the user a link. `--no-stream` or `config set-device-stream off` turns it off.

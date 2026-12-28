@@ -79,6 +79,8 @@ Click submit and verify the confirmation banner.
 | `timeout` | root + step | Hard kill per step in seconds. |
 | `headless` | root | No browser window. |
 | `variables` | root + step | `{{name}}` params, same shape as §3, with `secret: true` for credentials. Counts as a value for the pre-run check (0.8.12+), even when `value` is empty. A `{{name}}` that is declared nowhere and has no pool value gets a warning before the run starts, and the run types it as written (SKILL.md §3) |
+| `parameters` | root | *(0.11.0)* `name: value` defaults for `${name}`; never secret (`references/test-data.md`) |
+| `var_env` | root | *(0.11.0)* The environment, such as `staging`, for `{{environment.x}}` / `{{secrets.env.x}}`. `--var-env` wins |
 | `global_context` / `local_context` | root + step | Inline Markdown or path |
 | `code_export` / `code_language` | root + step | Generate Playwright after the run; language `python` or `javascript` |
 
@@ -197,6 +199,8 @@ Rules (each break is a parse error, exit `2`):
 | `--name <name>` | none | Persist the run under this name. Regex `[a-zA-Z0-9_-]+`. |
 | `--on-lock-conflict <readonly\|fail\|wait>` | `readonly` | Behavior when another user holds the test's edit lock. `readonly` = runs, but saves no new version of the test (any re-authoring stays local), `fail` = exit 2, `wait` = retry every 30 s until released, with no time limit |
 | `--no-adaptive-heal` | healing enabled | Disable adaptive healing after replay failure |
+| `--var-env <name>` | the file's `var_env:`, then the saved default | *(0.11.0)* The environment for this run (`references/test-data.md`) |
+| `--geolocation <code>` | none | *(0.11.0)* Real devices: traffic from a country or city (`US`, `US/AL`). Web tests need `testrun run --remote` (`references/testrun.md` §From another country) |
 | `--author` | off | Force authorable steps to re-author; replay-only steps still replay |
 | `--bug-detection <off\|stop\|continue>` | config (`off`) | Flag suspected product bugs while **authoring** (`stop` halts on a confirmed bug; `continue` records it). Replay failures always investigate regardless. |
 | `--policy <file>` / `--policy-id <id>` | none | (0.10.0+) Judge the test's sealed pack against a policy YAML / a Test Manager policy (repeatable). Linted before the run (error = exit 2). A passing run exits `1` on a failing verdict, `3` on an errored one; a `verdict` event precedes `test_md_done`. `references/policy.md` |
@@ -264,7 +268,7 @@ Exit codes:
 |------|---------|
 | 0 | ✅ Passed |
 | 1 | ❌ Failed |
-| 2 | ⚠️ Error (auth, setup, infra) — for `testmd`, also includes parse errors, `--on-lock-conflict fail`, and `wait` when the test's saved version moved on meanwhile |
+| 2 | ⚠️ Error (auth, setup, infra) — for `testmd`, also includes parse errors, a missing explicit value or environment (0.11.0+), `--on-lock-conflict fail`, and `wait` when the test's saved version moved on meanwhile |
 | 3 | ⏱️ Timeout or cancelled (`run`). A `testmd run` that times out or is cancelled ends `failed`, exit 1 |
 
 In a folder linked to a shared project, a designed test's run can also stop before it starts, or exit 1 after passing: `agent-contract.md` §3.7.
@@ -310,10 +314,12 @@ This stream is **not** the one-shot `run` stream. Every line is typed, and the f
 | `stream_start` *(0.8.17+)* | `cli_version`, `surface: "testmd"` | First line (`references/parsing.md`) |
 | `test_md_step_start` | `step_index` (1-based), `heading`, `ref` | A `## ` step began. `heading` is its title |
 | inner step events | `bifurcation`, `run_start`, `step_start {index}`, `step_event {index, event, detail}`, `step_end {index, status, summary, kind}`, `describe_trigger`, `run_end` | What happened inside the step. A `step_event` with `event: "replay_started"` means the step is replaying its recording. A `bifurcation` instead means it is being authored. The inner `run_end` closes the step, not the file |
-| `test_md_step_end` | `step_index`, `status`, `duration_s`, `failed_sub_step_index` | The step finished. `status` is `passed`, `failed` or `skipped` |
+| `test_md_step_end` | `step_index`, `status`, `duration_s`, `failed_sub_step_index`, *(0.11.0)* `how`, `credits` | The step finished. `status` is `passed`, `failed` or `skipped`. `how` is `written` or `replayed` |
+| `test_md_heal_try` *(0.11.0)* | `try`, `failed_at`, `author_from`, `complete_reauthor` | A replay failed and healing starts again from `author_from`. Say it once, in plain words |
+| `test_md_default_dataset` *(0.11.0)* | `status` (`recorded`, `pending`), `testcase_id`, `dataset_id?` | The test's `parameters:` became its default dataset. Informational |
 | `test_md_evidence_ingest`, `test_md_bundle_sync` | `status` | Informational, before the summary |
 | `test_md_summary` | `overall_status`, `duration_s`, `steps: {total, passed, failed, skipped, replay_decisions, author_decisions}` | The numbers for the card. `replay_decisions` is how many steps replayed, `author_decisions` how many were authored |
 | `coverage` | `status` (`written`, `none`, `skipped`, `failed`), `pct?`, `pack` | One per sealed pack, just before `test_md_done` (which repeats it as `coverage`). `skipped`: say nothing (`references/parsing.md`) |
-| `test_md_done` | `overall_status`, `duration_s`, `session_id`, `share_url?`, `coverage?` | Completion. The last line of a run that started (a linked folder's stop before the start: `agent-contract.md` §3.7). `share_url` is absent on a pure replay |
+| `test_md_done` | `overall_status`, `duration_s`, `session_id`, `share_url?`, `coverage?` | Completion. The last line of a run that started (a linked folder's stop before the start: `agent-contract.md` §3.7). `share_url` is absent on a pure replay. *(0.11.0)* Also `test_id`, `testcase_id`, `project_id`, `evidence_id`, `evidence_path`, `test_file`, `code_export_dir`, and `upload: "failed"` when the result didn't reach Test Manager |
 
 Most lines are inner `step_event`s (screenshots, reasoning, actions). Skip them unless you are diagnosing a failure: for the card you need only the step starts and ends, the summary and the completion event. On a failure, the failing step is the `test_md_step_end` with `status: "failed"`, its title comes from the matching `test_md_step_start`, and the last inner `step_end` or `step_event` before it says what went wrong.

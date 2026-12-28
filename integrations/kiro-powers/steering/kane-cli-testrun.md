@@ -34,6 +34,8 @@ kane-cli testrun run [paths...] [flags] < /dev/null   # NDJSON when stdin is not
 | `--remote [backend]` | Dispatch the suite to the HyperExecute grid (default backend `hyper`); needs `kane-cli plugin install remote-execution` — see "Remote" below | off |
 | `--device-name <name>` | Device for the mobile members: as `kane-cli devices list --target <kind>` prints it locally, or a grid catalog device (`devices list … --remote`) with `--remote` | members' `device_name:` |
 | `--os-version <version>` | OS version for the mobile members (`14`, `17.5`); alone = any device on that version | members' `os_version:` |
+| `--var-env <name>` | *(0.11.0)* The environment for every member; beats each file's `var_env:`. `steering/kane-cli-test-data.md` | each file's `var_env:`, then the saved default |
+| `--geolocation <code>` | *(0.11.0)* Every member's traffic comes from a country or city. See "From another country" below | off |
 | `--username` / `--access-key` | Basic auth | active profile |
 
 # Preflight (why members get rejected)
@@ -64,9 +66,13 @@ kane-cli testrun run --match '^tests/ios/' --remote --device-name "iPhone 15" --
 - Grid member flags include `--author` and `--no-adaptive-heal`. `--name` labels suite metadata.
 - **An app on `localhost` or a private network**: web and real-device members reach it through the user's LT tunnel, started with `--env ht-prod` (`--tunnel-name <name>`; `steering/kane-cli-mobile.md` → A private or local backend has the per-surface table). With a name, HyperExecute checks the tunnel before the job starts; a refusal is `remote_error` `tunnel_refused`. With a tunnel, a `localhost` `--override-start-url` is expected.
 
-Remote preflight refusals arrive as one `remote_error` per reason (then `testrun_done` failed, exit 2): `mobile_remote_mixed`, `mobile_remote_mixed_platform`, `mobile_os_version_split`, `mobile_pool_split`, `mobile_remote_unsupported`, `mobile_app_missing`, `mobile_app_not_uploadable`, `mobile_app_upload_failed`, `member_outside_payload`, `gitignored_inputs`, `on_grid`, `invalid_plan`, `project_authority_conflict` — each `detail` names the paths and the fix; relay it in plain language.
+Remote preflight refusals arrive as one `remote_error` per reason (then `testrun_done` failed, exit 2): `mobile_remote_mixed`, `mobile_remote_mixed_platform`, `mobile_os_version_split`, `mobile_pool_split`, `mobile_remote_unsupported`, `mobile_app_missing`, `mobile_app_not_uploadable`, `mobile_app_upload_failed`, `member_outside_payload`, `gitignored_inputs`, `on_grid`, `invalid_plan`, `project_authority_conflict`, and *(0.11.0)* `test_data_missing`, `secret_files_in_upload` (add `.testmuai/variables/` and `.testmuai/environments/` to `.gitignore`, after asking), `secret_in_repository_diff`, `geolocation_unknown`, `geolocation_unsupported`, `private_device_required` — each `detail` names the paths and the fix; relay it in plain language.
 
 Extra events with `--remote` (stdout, typed): `remote_start {backend, env}` → `remote_device {platform, slug, name, os_version, avd_id?, pool?}` (present as the device line) → `remote_device_hint {reason, detail}` (informational; `device_name_ignored` is emulator-only) → `remote_app {path, app_id, source: uploaded|cache|dry-run}` (one per distinct local build uploaded from the laptop) → `remote_dispatched {job_id, job_url}` (give the user the link) → the normal `testrun_*` stream → `remote_done {status, exit, job_id, sessions_path}`. `testrun_summary` carries `remote: {backend, jobId, jobUrl, sessionsPath}`. A member `broken` with `execution: null` means the grid-side run refused before launching — send the user to `job_url` for the scenario log.
+
+## From another country (`--geolocation`, 0.11.0+)
+
+`--geolocation <code>` sends the tests' traffic through a country (`US`, `DE`) or a place in one (`US/AL`); any case. Codes: `https://api.lambdatest.com/api/v1/geolocation`. It works on real devices (`testmd run`, `testrun run`, with or without `--remote`) and on web tests **only with `--remote`**; `kane-cli run`, a local Chrome, an emulator and a simulator are refused. Not with a tunnel (saved tunnel: add `--no-tunnel`). It isn't saved anywhere, so pass it on every run. It doesn't move a phone's GPS, and a site decides the country from its own IP database, so one may still disagree.
 
 # NDJSON events
 

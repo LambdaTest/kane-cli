@@ -40,6 +40,8 @@ You see a short boot animation: a small VR-helmet sprite renders on the left and
 
 The exact glyphs are decorative; what matters is that you reach the chat prompt at the bottom. From there, anything you type is treated as a test objective. Lines that begin with `/` are slash commands such as `/help`, `/config`, `/cancel`, and `/exit`.
 
+From 0.11.0 you can also type plain `kane-cli`. It opens [fullscreen](./fullscreen.md), one conversation that writes, runs and explains your tests, several at once.
+
 ## 4. Run your first test
 
 At the chat prompt, type a natural-language objective and press Enter. For example:

@@ -47,6 +47,8 @@ Every page below is standalone — start wherever your job starts.
 ### Web and every target
 
 - [Running tests](./running-tests.md) — objectives, the TUI, run flags, slash commands.
+- [Fullscreen](./fullscreen.md) *(0.11.0)*: one conversation that writes, runs and explains tests.
+- [kane-cli ask](./ask.md) *(0.11.0)*: the same conversation from a script or an agent, as JSON.
 - test.md files: [overview](./testmd/overview.md) (the file format) · [running](./testmd/running.md) (replay, caching, CI) · [composition](./testmd/composition.md) (`@import` and shared helpers) · [script steps](./testmd/executor.md) (`@executor`: run a command or script as a step).
 - [Batch runs (testrun)](./testrun.md) — many tests, one execution, one evidence pack.
 - [Remote runs (`--remote`)](./remote-execution.md) — the same suite as one HyperExecute job: grid browsers, grid emulators/simulators, and real devices from any machine.
@@ -76,6 +78,7 @@ Every page below is standalone — start wherever your job starts.
 
 - [Configuration](./configuration.md) — settings, modes, Chrome profiles, environment variables.
 - [Variables & context](./variables-and-context.md) — `{{variables}}`, secrets, agent context files.
+- [Test data](./test-data.md) *(0.11.0)*: environments such as staging, parameters, datasets, and the commands that manage and check values.
 - [Test Manager integration](./test-manager-integration.md) — projects, folders, uploads.
 - [CI/CD recipes](./cicd.md) — GitHub Actions, GitLab, Jenkins, Docker.
 <!-- release: needs kane-cli-pr 1.1.0 -->

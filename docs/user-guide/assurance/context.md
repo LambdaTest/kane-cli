@@ -40,6 +40,7 @@ Ingest is deterministic about identity:
 | same id, new bytes | `versioned` — the source's head moves; everything extracted from the old snapshot goes **stale** |
 | a new id | `created` |
 | identical bytes already ingested under a different id | interactive relocate offer (default yes); non-TTY mints the new id and prints a hint |
+| an earlier version of a source you already have *(0.11.0)* | not added, exit `2` (`EARLIER_VERSION`): this folder already has a newer one. `--force` adds it anyway |
 
 Two lineage helpers:
 

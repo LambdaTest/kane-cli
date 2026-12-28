@@ -82,6 +82,8 @@ warning: 2 variables have no value
 
 `testrun run` has no `--variables` flag: fill the pool file or the member's own `variables:` frontmatter. In agent mode (stdin not a TTY, or `--agent` on 0.8.21+) the same content arrives as one `warning` event with `code: "unresolved_variables"` right after `testrun_plan`, whose members carry their rows — see [Running tests](./running-tests.md#unresolved-variables) for the shape.
 
+From 0.11.0, explicit references are different: when any member writes an `{{environment.name}}`, `{{global.name}}`, `{{secrets.user.name}}`, `{{secrets.env.name}}` or `${name}` that exists nowhere, the whole suite stops with exit `2` before anything runs. The message lists every missing value, the tests that use it, and where to add it. See [The check before a run](./test-data.md#the-check-before-a-run).
+
 ## Mobile members
 
 A `_test.md` with a mobile [`target:`](./testmd/overview.md#mobile-target) (`emulator` / `simulator`, or `android` / `ios` for real devices) is a normal member *(0.8.7)*:
@@ -115,6 +117,8 @@ kane-cli testrun run --match '^tests/devices/' --parallel 2                     
 | `--os-version <version>` | OS version for the mobile members (`14`, `17.5`); alone = any device on that version | member's `os_version:` |
 | `--tunnel` / `--tunnel-name <name>` | *(0.10.3)* Real-device members route through your running LT tunnel, to reach a private or local backend; with `--remote`, web members do too (0.10.18+). `--tunnel-name` turns it on. Emulator and simulator members, and web members run locally, ignore it. With `--remote`, start LT with `--env ht-prod`. See [Reaching localhost or a private app](./tunnel.md) | off |
 | `--dataset-id <id>` / `--dataset-row <_id>` | The dataset row that fills every member's `${column}` parameters. Overrides each file's `dataset:`. See [Dataset rows](./variables-and-context.md#dataset-rows-column) | each file's `dataset:` |
+| `--var-env <name>` | *(0.11.0)* The environment for every member, such as `staging`. Overrides each file's `var_env:`. See [Environments](./test-data.md#environments) | each file's `var_env:`, then the saved default |
+| `--geolocation <code>` | *(0.11.0)* Send every member's traffic through a country or city (`US`, `US/AL`): real devices anywhere, web members with `--remote`. See [Running from another country](./remote-execution.md#running-from-another-country) | off |
 | `--private-device` / `--udid <udid>` | Real-device members run on your organisation's [private devices](./mobile/real-device.md#private-devices) | public devices |
 | `--override-start-url <url>` | Every member opens this address instead of the start URL it recorded. With `--remote`, `localhost` means the grid machine unless you use a [tunnel](./tunnel.md) | off |
 | `--author` | Write every member's steps again, on its existing test case | off |

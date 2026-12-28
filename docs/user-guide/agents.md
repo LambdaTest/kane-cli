@@ -132,6 +132,10 @@ Both print JSON lines on stdout. `run` and `testmd` also take `--mode agent`. Ev
 
 The assurance commands' events and codes are in [Automation](./assurance/automation.md). The codes a shared project adds, and what to do about each, are in [Troubleshooting: shared projects](./troubleshooting.md#shared-projects).
 
+## Ask instead of choosing the command
+
+*(0.11.0)* An agent that doesn't know which command to use can send the request in plain words with `kane-cli ask "<message>"`. The answer is JSON with the commands to run. See [kane-cli ask](./ask.md).
+
 ## Next steps
 
 - [Getting started](./getting-started.md): the same first run, typed by hand.

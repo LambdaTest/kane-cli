@@ -41,6 +41,14 @@ Between phases the session parks on a **check-in panel** — the same panel surf
 
 Headless phases report their progress; every question pauses an `agent`-mode run (resumable); a high-risk question fails a `ci`-mode run closed. Each phase still commits and reports as it completes on the event stream. See [Automation](./automation.md).
 
+### When the document says what to test
+
+*(0.11.0)* A requirement document can limit its own tests, for example "Exactly 2 tests", "At most 5 tests" or "No separate test for the footer". Design now follows that, and its summary names the document and what was left out because of it.
+
+- What you say in the session, or `--max`, wins over the document.
+- A document can't weaken a check or skip your approval.
+- When two instructions disagree, design asks you. In a run with nobody to ask, it ignores the disputed one and says so.
+
 ## What you get
 
 A design run commits to the graph **and writes files**. Each kept test lands as a normal, runnable `*_test.md` under `<cwd>/.testmuai/tests/`:

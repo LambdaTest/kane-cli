@@ -158,7 +158,8 @@ array; `owner` says whose).
 Two rules follow:
 - **Keep designed test files directly in `.testmuai/tests/`.** A designed test moved into a subfolder runs as an ordinary
   test, not on its Test Manager case, and doesn't count for coverage.
-- **Variable values reach the whole organisation.** Every run sends the non-secret values it loads to Test Manager: the
+- **Variable values reach the whole organisation.** Every run sends non-secret values to Test Manager (from 0.11.0 only
+  the ones the test writes, plus the chosen environment's and the folder's parameters; before, every value it loads): the
   global and folder variable files, `--variables` and `--variables-file`, and the test's own `variables:`. Test Manager
   keeps one value per name for the organisation, so a teammate's run with a different value replaces it. Never fill a
   value just to silence a warning. Any `*.json` in `.testmuai/variables/` counts; prefer the file `variables_needed` names.
