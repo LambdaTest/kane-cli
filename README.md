@@ -382,6 +382,8 @@ kane-cli config set-auto-accept-alerts <on|off>       # iOS: accept alerts autom
 kane-cli config set-device-stream <on|off>            # Real devices: open the live view while a test runs (default on).
 kane-cli config set-bug-detection <off|stop|continue>
                                        # Flag suspected product bugs while authoring (default off).
+kane-cli config set-assertion-failure-mode <stop|continue>
+                                       # What a failed assertion does while authoring (default stop).
 kane-cli config project [<id>]         # Default project for uploads (interactive picker if no id).
 kane-cli config folder [<id>]          # Default folder for uploads (interactive picker if no id).
 kane-cli config chrome-profile [<path>]
@@ -417,6 +419,9 @@ TUI slash commands (`/run`, `/mobile`, `/desktop`, `/doctor`, `/login`, `/logout
 | `--ws-endpoint <url>`       | none                                  | Connect to a Playwright WebSocket endpoint (e.g. TestmuAI `wss://`) — a remote browser for a run that still executes here. To move a whole suite to the grid, use `testrun run --remote`. |
 | `--variables '<json>'`      | none                                  | Inline variables for `{{key}}` substitution in objectives.              |
 | `--variables-file <path>`   | none                                  | Load variables from a JSON file.                                        |
+| `--dataset-id <id>`         | none                                  | Test Manager dataset whose row fills the objective's `${column}` parameters. Needs `--dataset-row`. |
+| `--dataset-row <_id>`       | none                                  | The dataset row, by its `_id` as Test Manager shows it. |
+| `--private-device`          | saved config, otherwise off           | Real devices: run on your organisation's private devices. `--udid <udid>` picks one. |
 | `--session-context <json>`  | none                                  | Prior runs context JSON.                                                |
 | `--global-context <file>`   | `~/.testmuai/kaneai/global-memory.md` | Override global agent context.                                          |
 | `--local-context <file>`    | `.testmuai/context.md` (cwd)          | Override project-local agent context.                                   |
@@ -476,7 +481,7 @@ These are **untyped** — they have no `type` field. Identify them by the presen
   "one_liner": "Searched for laptop on Amazon and added to cart",
   "reason": "Objective completed",
   "duration": 45.2,
-  "credits": 12,
+  "credits_consumed": 11.9,
   "final_state": { "price": "$29.99", "product_name": "Wireless Headphones" },
   "context": { "memory": {}, "variables": {}, "pointer": "(passed) …" },
   "session_dir": "~/.testmuai/kaneai/sessions/<session-id>",
@@ -491,7 +496,7 @@ These are **untyped** — they have no `type` field. Identify them by the presen
 | `summary`     | What the agent did, in one or two sentences                           |
 | `one_liner`   | Short headline for display                                            |
 | `reason`      | Why the run terminated                                                |
-| `credits`     | Credits consumed by the run (when reported)                           |
+| `credits_consumed` | Credits the run used, a decimal number (when reported)           |
 | `final_state` | Map of every value extracted via `"store as"` objectives              |
 | `test_url`    | Deep link to the run in the KaneAI test manager (if upload succeeded) |
 | `session_dir` | Directory containing the session log and the sealed evidence pack    |

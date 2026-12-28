@@ -79,8 +79,6 @@ A web selection cannot share a job with device members (`mobile_remote_mixed`) â
 
 ### Web tests through a tunnel
 
-<!-- release: needs remote web tunnel -->
-
 If the app is on `localhost` or your private network, start LT on your machine with `--env ht-prod` and pass the same
 name:
 

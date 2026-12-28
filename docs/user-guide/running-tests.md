@@ -118,17 +118,9 @@ The same prompt also offers ghost-text completion: if your current input is a pr
 
 ### Status bar
 
-A two-row status bar sits at the bottom of the TUI. It shows:
+One line at the bottom of the TUI shows the run mode, where the run happens, who is signed in, and the keys that work: `ctrl+o session details · ctrl+c exit`.
 
-| Indicator | Meaning |
-|-----------|---------|
-| Model | The model in use (default `v16-alpha`). |
-| Session | Last six characters of the current session ID. |
-| Auth dot | Green when authenticated, red when not logged in. |
-| Profile | Active profile name (or `no profile`). |
-| Environment | `prod` (green) or a yellow `stage` warning. |
-| Runs | Number of runs completed in this session. |
-| Hint line | Context-aware shortcuts (chat: `ctrl+c cancel/exit`; menu: `↑↓ navigate ↵ select esc back`). |
+Press **Ctrl+O** for the **Session details** page: the session id, run counts, tests folder, project, tunnel, private device and run settings. Press `c` there to copy the session id.
 
 ### Cancelling and exiting
 
@@ -188,6 +180,7 @@ The customer-facing flags accepted by `kane-cli run`:
 | `--variables <json>` | Inline variables JSON. | None |
 | `--variables-file <path>` | Load variables from a JSON file. | None |
 | `--session-context <json>` | Prior runs context JSON. | None |
+| `--dataset-id <id>` / `--dataset-row <_id>` | The Test Manager dataset row that fills the objective's `${column}` parameters. See [Dataset rows](./variables-and-context.md#dataset-rows-column). | None |
 | `--username <user>` | Basic auth username (skip OAuth). | None |
 | `--access-key <key>` | Basic auth access key (skip OAuth). | None |
 | `--mode <name>` | Run mode: `action` (strict) or `testing` (lenient). | Config value, otherwise `testing` |
@@ -269,8 +262,7 @@ When stdin is not a TTY, kane-cli automatically switches to plain NDJSON mode (t
 
 Use these codes to gate downstream CI steps.
 
-<!-- release: needs evidence policies -->
-To judge a run's evidence pack against quality gates *(next release after 0.10.0-rc.3)*, see [Policies and verdicts](./policies.md).
+To judge a run's evidence pack against quality gates *(0.10.0)*, see [Policies and verdicts](./policies.md).
 
 ## What you see at the end of a run
 

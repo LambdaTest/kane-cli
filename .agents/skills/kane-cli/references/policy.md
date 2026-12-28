@@ -2,7 +2,7 @@
 
 # Policies and Verdicts — Agent Surface
 
-**Version.** Needs the kane-cli release after 0.10.0-rc.3. If `kane-cli policy metrics-list` is an unknown command, or `--policy` is an unknown option, the installed build predates policies: say so and stop; do not fake a verdict by reading the pack yourself.
+**Version.** Needs kane-cli 0.10.0 or later. If `kane-cli policy metrics-list` is an unknown command, or `--policy` is an unknown option, the installed build predates policies: say so and stop; do not fake a verdict by reading the pack yourself.
 
 A **policy** is a YAML file of **gates** over a sealed evidence pack's metrics. A **verdict** is one policy judged against one pack: `pass`, `fail` or `errored`. The pack is never modified; each verdict is a JSON file beside it at `<pack>.verdicts/<policy-id>.verdict.json`.
 

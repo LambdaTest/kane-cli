@@ -68,6 +68,31 @@ kane-cli config set-os-version 15
 
 kane-cli checks your choice against the device list before it asks for a session. If the list can't be read, it warns and runs anyway; the hub has the final say.
 
+## Private devices
+
+If your organisation has its own devices in the TestMu AI cloud, a run can use those instead of the public ones:
+
+```bash
+kane-cli run "<objective>" --target android --app ./app.apk --private-device          # any of your private devices
+kane-cli testmd run tests/devices/login_test.md --udid <udid>                          # one device, by its UDID
+```
+
+| Flag | What it does |
+|---|---|
+| `--private-device` | Use your organisation's private devices |
+| `--udid <udid>` | Use this private device. Turns `--private-device` on |
+| `--no-private-device` | Use the public devices for this run, even when private is saved |
+
+`run`, `testmd run` and `testrun run` take all three. To save the choice for your saved real-device target:
+
+```bash
+kane-cli config set-target android
+kane-cli config set-private-device on
+kane-cli config set-device-udid <udid>     # "" means any of your private devices
+```
+
+In the TUI, it is under **Config → Mobile → Android** or **iOS**. A private run isn't checked against the public device list. `testrun run --remote` never reads the saved values, so pass the flag there.
+
 ## The app under test
 
 Every real-device run needs an app:

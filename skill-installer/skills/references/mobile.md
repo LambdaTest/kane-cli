@@ -178,6 +178,7 @@ kane-cli testmd run tests/login_test.md --agent --target android   # override th
 ```
 
 - **Device choice:** `--device-name` and `--os-version` each stand alone; with neither the hub picks any free device. A name the list carries exactly is that device; otherwise it is a case-insensitive regex (`Pixel.*`). Versions match by major (`17.5` → any 17). Precedence per half: flag > saved config / file > the hub picks. kane-cli checks the pair against the device list first; if the list can't be read it warns and runs anyway.
+- **Private devices:** `--private-device` uses the organisation's own devices and `--udid <udid>` picks one (`--no-private-device` turns a saved choice off). Use them only when the person says the organisation has some. Saved with `config set-private-device on` and `config set-device-udid <udid>` for the saved real-device target; `testrun run --remote` never reads the saved values, so pass the flag.
 - **App:** required. `android` takes `.apk` / `.aab`, `ios` takes `.ipa`, or an `APP…` id. A local build is uploaded once (per-machine cache). In `--agent`/non-TTY mode a missing app exits 2 with the fix. Every session is a fresh install.
 - **Confirm the device from the output**, since agent runs get no live view: stderr prints `Connecting to a real Android device…` then `Running on: Real device · <name> · Android <ver> · App <APP id>`, and the evidence pack's environment records the allocated `device`. Report that name to the user, not the pattern you asked for.
 - **Live view:** at a terminal (TUI, or `run`/`testmd run` in a TTY) a view-only Chrome window shows the device. Never for `--agent`/non-TTY runs, and its address is never printed — don't promise the user a link. `--no-stream` or `config set-device-stream off` turns it off.
@@ -219,7 +220,7 @@ When the app under test talks to a backend on `localhost`, a staging host behind
 - **testrun:** the flags pass through to every real-device member, locally and on the grid. With `--remote` and a name, HyperExecute checks the tunnel before the job starts. A refused tunnel on `--remote` arrives as `remote_error` with `code: "tunnel_refused"` and the steps in `detail`.
 - **Real devices only:** on `desktop`, `emulator` and `simulator` the flags are ignored (Chrome and local virtual devices already reach this machine). Don't add them there.
 - The tunnel **and the person's machine** must stay up until the run ends; if it drops, the app loses its backend mid-run.
-- Pass the flags on every run: they aren't saved in config or in the `_test.md`.
+- `testrun run --remote` never reads a saved tunnel, so pass the flags there. For runs from this machine, `config set-tunnel on` and `config set-tunnel-name <name>` save it, and `--no-tunnel` skips it for one run. It never goes in the `_test.md`.
 
 ### Limits
 

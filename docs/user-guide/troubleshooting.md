@@ -21,7 +21,6 @@ This page lists common problems you may hit while using kane-cli, what causes th
 - [Real devices: the hub refused the tunnel](./mobile/real-device.md#troubleshooting) — the LT tunnel, its name, and `--env`
 - [A tunnel was refused, on any kind of run](./tunnel.md#troubleshooting) — which `--env` LT needs for where the run happens
 - [Exploration: a run refused or designed no tests](./exploration.md#troubleshooting) — the URL, a login, secrets, the tunnel, design jobs
-<!-- release: needs kane-cli bugs -->
 - [Bug memory: `kane-cli bugs` refused](./bugs.md#troubleshooting) — no test case, no project, an unknown ref, or bug memory not enabled
 - [Context sync: Git not found or too old](#context-sync-git-not-found-or-too-old)
 - [Context sync: a location cannot be reached or refuses you](#context-sync-a-location-cannot-be-reached-or-refuses-you)

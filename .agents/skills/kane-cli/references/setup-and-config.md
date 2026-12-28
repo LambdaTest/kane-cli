@@ -87,7 +87,7 @@ Variables parameterize objectives with reusable values and secrets. Use `{{key}}
 5. a saved test's own `variables:` frontmatter (`testmd run`, `testrun run`)
 6. a step's own `variables:` (that step only)
 
-A Test Manager dataset row's `${col}` values also win over a pool entry of the same name. When a value you changed in a pool file doesn't reach the test, look for a higher layer that sets the same name.
+A Test Manager dataset row's `${col}` values also win over a pool entry of the same name (pick the row with `--dataset-id <id> --dataset-row <_id>` on `run`, `testmd run` or `testrun run`, or `dataset:` in the test file; a row is named by its `_id`, never by position). When a value you changed in a pool file doesn't reach the test, look for a higher layer that sets the same name.
 
 **Values (0.8.12+):** a string is a value when non-empty; a number is accepted and loaded as its string; a boolean, object or array is not a value. An empty `value` is a declared-but-unfilled key.
 
@@ -155,6 +155,7 @@ kane-cli config show                          # Show all current settings (inclu
 kane-cli config set-window <W>x<H>           # Browser window size (e.g. 1920x1080)
 kane-cli config set-url <url>                 # Default start URL (bare domains get https://; used when --url / test.md url: is absent)
 kane-cli config set-bug-detection <mode>      # off | stop | continue (default off) — flag product bugs while authoring; per-run --bug-detection overrides
+kane-cli config set-assertion-failure-mode <stop|continue>   # what a failed assertion does while authoring (default stop); replay always stops
 kane-cli config chrome-profile <path>         # Chrome profile path (or interactive picker in TTY)
 kane-cli config project <project-id>          # TMS project ID (or interactive picker in TTY)
 kane-cli config folder <folder-id>            # TMS folder ID (or interactive picker in TTY)
