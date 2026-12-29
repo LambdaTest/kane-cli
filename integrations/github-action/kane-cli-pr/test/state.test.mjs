@@ -21,7 +21,10 @@ test("a written state block reads back the same", () => {
   const comment = { id: 7, user: BOT, body: `hello\n${MARKER}\n${block}` };
   const got = readState([comment]);
   assert.equal(got.comment, comment);
-  assert.deepEqual(got.state, sample);
+  // a v1 block (written before the conversation) reads as v2 with no conversation yet
+  assert.deepEqual(got.state, { ...sample, v: 2, conversation_id: null, project_id: null });
+  const v2 = { ...got.state, conversation_id: "c_1", project_id: "proj-1" };
+  assert.deepEqual(readState([{ ...comment, body: `${MARKER}\n${writeState(v2)}` }]).state, v2);
 });
 
 test("a marker in a comment by anyone else is never read as state", () => {

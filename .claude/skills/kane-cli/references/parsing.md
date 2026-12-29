@@ -59,7 +59,7 @@ These are **untyped** — they have no `type` field. Do **not** key on `event.ty
 | `project_folder_auto_defaulted` | resolved project + folder (id, name) | Run-startup gate auto-resolved a project/folder when none was configured (or the cached one was stale/invalid). Fires before any progress event on `run` / `testmd run`. Translate to plain language (see `references/test-manager.md`). |
 | `bifurcation` | `flows[]`, `count` | Agent split objective into sub-flows |
 | `ask_user` | `question`, `step_index`, `options?` | Agent needs user input |
-| `error` | `message` | Error occurred. On `testmd run` / `testrun run` in a folder linked to a shared project it also carries a `code`, and `remedy`, `next` or `support_id` when kane-cli has one (`agent-contract.md` §3.7) |
+| `error` | `message` | Error occurred. *(0.11.0)* A `run` whose session never opened ends on this event with exit `2` and no `run_end`, with the reason on stderr too; `code: "TEST_DATA_MISSING"`, `VAR_ENV_*` and `GEOLOCATION_UNSUPPORTED` stop a saved test before it starts (`test-data.md`, `testrun.md`). On `testmd run` / `testrun run` in a folder linked to a shared project it also carries a `code`, and `remedy`, `next` or `support_id` when kane-cli has one (`agent-contract.md` §3.7) |
 | `warning` | `code`, `message`, … | *(0.8.15+)* Before any progress event: `code: "unresolved_variables"` — a `{{name}}` had no value; the run continues. Schema below. |
 | `test_md_evidence_ingest` | `status: "ok"\|"failed"`, `evidence_id`, `stage?` (failure only) | `testmd run` only: a replay's evidence pack published to the dashboard. Informational. |
 | `test_md_bundle_sync` | `status: "ok"\|"failed"`, `commit_id`, `bytes?` (success) / `stage?` (failure) | `testmd run` / `testmd sync`: test bundle pushed to the cloud after an authored commit. Informational. |
@@ -146,7 +146,9 @@ Key `run_end` fields:
 - `run_dir` — **legacy**: this directory is no longer created; run logs and screenshots live inside the evidence pack (`references/debug.md` has the layout)
 - `result_code` (string, optional) — machine result classification. Under `--bug-detection`, a **confirmed product bug** arrives as `result_code: "740"` plus a `verdict` object (`confirmed`, `family`, `category`, `severity`, `one_liner`, `confidence`). Report it to the user as a product bug found, distinct from a test failure.
 
-**The evidence hint is not an event.** After a run, kane-cli prints `` evidence: view locally with `kane-cli evidence serve <path>` `` on **stderr**. Never look for it on stdout; see `references/evidence.md` for how to act on it. `run_end` itself carries no evidence-pack field.
+From 0.11.0, `run_end` also carries, when they exist: `test_id`, `testcase_id`, `project_id`, `session_id` (always), `evidence_id`, `evidence_path` (the sealed pack: use it instead of the stderr hint), `test_file` (the saved test a `--name` run wrote: `path`, `output_dir`), `code_export_dir`, and `upload: "failed"` when the result didn't reach Test Manager (the verdict still stands).
+
+**The evidence hint is not an event.** After a run, kane-cli prints `` evidence: view locally with `kane-cli evidence serve <path>` `` on **stderr**. Never look for it on stdout; see `references/evidence.md` for how to act on it. Up to 0.10.23 `run_end` carries no evidence-pack field; after it, `evidence_path` names the pack.
 
 ## Responding to `ask_user` (if stdin is a TTY)
 
@@ -162,6 +164,6 @@ To cancel a run:
 
 ## Command-specific completion
 
-The `run_end` parsing strategy applies to one-shot `run` only. For `testmd run`, collect `test_md_done.overall_status`, `duration_s`, `session_id`, and optional `share_url`; embedded `run_end` events can finish individual steps. Local suites emit `testrun_done`; dispatched remote suites then emit `remote_done` (retain `status`, `exit`, `sessions_path`). Assurance conversational agent streams end in `done`; review/read verbs have their own contracts. Always check process exit too: early refusal, invalid plan or dry-run can exit without the normal completion event.
+The `run_end` parsing strategy applies to one-shot `run` only. For `testmd run`, collect `test_md_done.overall_status`, `duration_s`, `session_id`, and optional `share_url` (from 0.11.0 also `test_id`, `testcase_id`, `evidence_path`, `code_export_dir`); embedded `run_end` events can finish individual steps. Local suites emit `testrun_done`; dispatched remote suites then emit `remote_done` (retain `status`, `exit`, `sessions_path`). Assurance conversational agent streams end in `done`; review/read verbs have their own contracts. Always check process exit too: early refusal, invalid plan or dry-run can exit without the normal completion event.
 
 Progress is for live display: count only `done`/`failed` completions, retaining child and execution context when step indices repeat.

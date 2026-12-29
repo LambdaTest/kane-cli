@@ -15,6 +15,8 @@ Before first use, verify installation and auth.
 npm install -g @testmuai/kane-cli
 ```
 
+Node 18+ runs the install. The package brings its own Node, so the `EBADENGINE` warnings npm may print on Node 18 or 20 (0.11.0+) are harmless; `kane-cli requires Node >= 22` means that bundled Node is missing or can't start: reinstall, or install Node 22+.
+
 ### Check Auth Status
 
 The preflight script covers this along with credits and settings in one call (`references/ready-check.md`). On its own:
@@ -87,11 +89,13 @@ Variables parameterize objectives with reusable values and secrets. Use `{{key}}
 5. a saved test's own `variables:` frontmatter (`testmd run`, `testrun run`)
 6. a step's own `variables:` (that step only)
 
-A Test Manager dataset row's `${col}` values also win over a pool entry of the same name. When a value you changed in a pool file doesn't reach the test, look for a higher layer that sets the same name.
+A Test Manager dataset row's `${col}` values also win over a pool entry of the same name (pick the row with `--dataset-id <id> --dataset-row <_id>` on `run`, `testmd run` or `testrun run`, or `dataset:` in the test file; a row is named by its `_id`, never by position). When a value you changed in a pool file doesn't reach the test, look for a higher layer that sets the same name.
 
 **Values (0.8.12+):** a string is a value when non-empty; a number is accepted and loaded as its string; a boolean, object or array is not a value. An empty `value` is a declared-but-unfilled key.
 
 **Before a run (0.8.15+):** `run`, `testmd run` and `testrun run` check every `{{name}}` an authored step references before launching anything. A name with no value is a warning (with `--agent`, one `warning` event with `code: "unresolved_variables"`; SKILL.md §3): the run goes ahead and types the name as written unless a step sets it first.
+
+**Environments, parameters and the commands that manage values (0.11.0+):** `references/test-data.md`.
 
 **`assurance.json`:** `kane-cli design tests` writes empty stubs (`{"name":{"value":"","secret":false,"description":"…"}}`) into `{cwd}/.testmuai/variables/assurance.json` for every variable it declares, never a value, and never over a key that already exists in any pool file. Fill those before authoring the designed tests.
 
@@ -156,10 +160,18 @@ kane-cli config set-window <W>x<H>           # Browser window size (e.g. 1920x10
 kane-cli config set-url <url>                 # Default start URL (bare domains get https://; used when --url / test.md url: is absent)
 kane-cli config set-bug-detection <mode>      # off | stop | continue (default off) — flag product bugs while authoring; per-run --bug-detection overrides
 kane-cli config set-test-inbox on|off         # default off (0.10.20+): real email addresses ({{inbox.<name>}}) and email reads; see references/test-inbox.md
+kane-cli config set-assertion-failure-mode <stop|continue>   # what a failed assertion does while authoring (default stop); replay always stops
+kane-cli config set-var-env <name|none>       # 0.11.0+: the default environment for testmd run / testrun run (references/test-data.md)
+kane-cli config set-code-export <on|off>      # 0.11.0+; also set-code-export-language python|javascript, set-code-export-validate on|off
+kane-cli config set-max-local-browsers <1-9>  # 0.11.0+: browsers fullscreen opens at once (default 3)
+kane-cli config set-device "<name>" <os>      # 0.11.0+: device name and OS version in one command (set-target first)
 kane-cli config chrome-profile <path>         # Chrome profile path (or interactive picker in TTY)
-kane-cli config project <project-id>          # TMS project ID (or interactive picker in TTY)
+kane-cli config project <project-id>          # TMS project ID, or its exact name from 0.11.0 (interactive picker in TTY)
 kane-cli config folder <folder-id>            # TMS folder ID (or interactive picker in TTY)
+kane-cli config set-fast-agent <on|off>       # (0.10.23+) Faster agent for local web runs (default off)
 ```
+
+**Fast agent (0.10.23+), also called faster mode:** an opt-in agent that plans several steps at once. It applies to web runs on this machine; mobile, `explore` and `testrun run --remote` keep the standard agent. Pages with several fields gain the most. When the person says web runs are slow, offer it once; it is a saved setting, so change it only after a yes. For a single run, put `V16_FAST_AGENT=1` (or `0`) in front of the command: it wins over the setting.
 
 **Start URL resolution** (first match wins): `--url <url>` flag → (test.md only) `url:` frontmatter → config `default_url`. The built-in playground default counts as "unset". With none of these set, the agent uses a site named in the objective; if nothing supplies a URL, a TTY run asks and a non-TTY run fails — pass `--allow-missing-url` to a non-TTY run to start from the current page instead.
 
@@ -197,8 +209,10 @@ kane-cli feedback --test-id <id> --feedback-type <positive|negative> --details "
 ├── context.md                   # Project-specific agent context
 ├── evidence/                    # Sealed evidence packs for saved runs — do NOT commit
 │   └── *.evidence
-└── variables/
-    └── *.json                   # Project-specific variables
+├── variables/
+│   └── *.json                   # Project-specific variables
+├── environments/<env>/*.json    # (0.11.0+) one environment's values — can hold secrets, gitignore
+└── parameters/*.json            # (0.11.0+) ${name} values shared by tests, never secret
 ```
 
 Debugging env var: `KANE_TESTRUN_MEMBER_DEBUG=1` routes `testrun` members' otherwise-silent output to stderr (`[member]` prefix).
@@ -219,13 +233,13 @@ Requirements: a LambdaTest plan with HyperExecute (macOS runners for mobile memb
 
 ## Chrome management
 
-kane-cli auto-launches Chrome with CDP (DevTools Protocol) on ports 9222–9230. Chrome runs as a detached process and outlives the CLI.
+kane-cli auto-launches Chrome with CDP (DevTools Protocol): on a free port that Chrome picks from 0.11.0, on ports 9222–9230 in earlier releases. Chrome runs as a detached process and outlives the CLI.
 
 - `--headless` — runs Chrome in headless mode (no visible window)
 - `--cdp-endpoint <url>` — connect to an already-running Chrome instance
 - `--ws-endpoint <url>` — connect to a remote browser (LambdaTest grid)
 
-If Chrome fails to launch, ensure Google Chrome is installed and no other process is using CDP ports 9222–9230.
+If Chrome fails to launch, ensure Google Chrome is installed. On 0.10.23 or earlier, also check that ports 9222–9230 aren't all taken. `The Chrome profile <folder> is already open in another Chrome` (0.11.0+): the person closes that Chrome, or the run uses another profile.
 
 ### Chrome environment variables
 

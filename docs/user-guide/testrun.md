@@ -82,6 +82,8 @@ warning: 2 variables have no value
 
 `testrun run` has no `--variables` flag: fill the pool file or the member's own `variables:` frontmatter. In agent mode (stdin not a TTY, or `--agent` on 0.8.21+) the same content arrives as one `warning` event with `code: "unresolved_variables"` right after `testrun_plan`, whose members carry their rows — see [Running tests](./running-tests.md#unresolved-variables) for the shape.
 
+From 0.11.0, explicit references are different: when any member writes an `{{environment.name}}`, `{{global.name}}`, `{{secrets.user.name}}`, `{{secrets.env.name}}` or `${name}` that exists nowhere, the whole suite stops with exit `2` before anything runs. The message lists every missing value, the tests that use it, and where to add it. See [The check before a run](./test-data.md#the-check-before-a-run).
+
 ## Mobile members
 
 A `_test.md` with a mobile [`target:`](./testmd/overview.md#mobile-target) (`emulator` / `simulator`, or `android` / `ios` for real devices) is a normal member *(0.8.7)*:
@@ -113,10 +115,16 @@ kane-cli testrun run --match '^tests/devices/' --parallel 2                     
 | `--remote [backend]` | Dispatch the suite to the cloud grid instead of local Chrome / local devices (default backend: `hyper`). Needs `kane-cli plugin install remote-execution`. See [Remote runs](./remote-execution.md) | off |
 | `--device-name <name>` | Device for the suite's mobile members: as `kane-cli devices list` prints it locally, or a grid catalog device with `--remote` | member's `device_name:` |
 | `--os-version <version>` | OS version for the mobile members (`14`, `17.5`); alone = any device on that version | member's `os_version:` |
-| `--tunnel` / `--tunnel-name <name>` | *(0.10.3)* Real-device members route through your running LT tunnel, to reach a private or local backend; with `--remote`, web members do too (after 0.10.17). `--tunnel-name` turns it on. Emulator and simulator members, and web members run locally, ignore it. With `--remote`, start LT with `--env ht-prod`. See [Reaching localhost or a private app](./tunnel.md) | off |
+| `--tunnel` / `--tunnel-name <name>` | *(0.10.3)* Real-device members route through your running LT tunnel, to reach a private or local backend; with `--remote`, web members do too (0.10.18+). `--tunnel-name` turns it on. Emulator and simulator members, and web members run locally, ignore it. With `--remote`, start LT with `--env ht-prod`. See [Reaching localhost or a private app](./tunnel.md) | off |
+| `--dataset-id <id>` / `--dataset-row <_id>` | The dataset row that fills every member's `${column}` parameters. Overrides each file's `dataset:`. See [Dataset rows](./variables-and-context.md#dataset-rows-column) | each file's `dataset:` |
+| `--var-env <name>` | *(0.11.0)* The environment for every member, such as `staging`. Overrides each file's `var_env:`. See [Environments](./test-data.md#environments) | each file's `var_env:`, then the saved default |
+| `--geolocation <code>` | *(0.11.0)* Send every member's traffic through a country or city (`US`, `US/AL`): real devices anywhere, web members with `--remote`. See [Running from another country](./remote-execution.md#running-from-another-country) | off |
+| `--private-device` / `--udid <udid>` | Real-device members run on your organisation's [private devices](./mobile/real-device.md#private-devices) | public devices |
+| `--override-start-url <url>` | Every member opens this address instead of the start URL it recorded. With `--remote`, `localhost` means the grid machine unless you use a [tunnel](./tunnel.md) | off |
+| `--author` | Write every member's steps again, on its existing test case | off |
 | `--username <user>` / `--access-key <key>` | Basic auth (skips OAuth) | — |
-| `--policy <file>` | *(next release after 0.10.0-rc.3)* Judge the suite's sealed pack against this policy YAML (repeatable). Linted before the run. See [Policies and verdicts](./policies.md) | — |
-| `--policy-id <id>` | *(next release after 0.10.0-rc.3)* Judge it against a policy stored in Test Manager, latest version (repeatable; `kane-cli policy list`) | — |
+| `--policy <file>` | *(0.10.0)* Judge the suite's sealed pack against this policy YAML (repeatable). Linted before the run. See [Policies and verdicts](./policies.md) | — |
+| `--policy-id <id>` | *(0.10.0)* Judge it against a policy stored in Test Manager, latest version (repeatable; `kane-cli policy list`) | — |
 
 Each desktop worker gets its **own isolated Chrome** with a fresh temporary profile, so parallel members never share cookies, logins, or tabs — and never fight over your real browser profile.
 
@@ -154,8 +162,7 @@ In a terminal, kane-cli offers to open the pack in the [evidence viewer](./evide
 | `2` | Usage error, invalid plan (preflight failures), or auth error. Nothing ran. |
 | `3` | Cancelled (Ctrl-C). |
 
-<!-- release: needs evidence policies -->
-With `--policy` or `--policy-id` *(next release after 0.10.0-rc.3)*, a bad policy is exit `2` before anything runs, and after the run a failing verdict turns `0` into `1` and an errored verdict turns it into `3`. A run that already failed keeps its code. With `--remote`, your machine judges the suite's pack once it is back. See [Policies and verdicts](./policies.md#judging-at-run-time).
+With `--policy` or `--policy-id` *(0.10.0)*, a bad policy is exit `2` before anything runs, and after the run a failing verdict turns `0` into `1` and an errored verdict turns it into `3`. A run that already failed keeps its code. With `--remote`, your machine judges the suite's pack once it is back. See [Policies and verdicts](./policies.md#judging-at-run-time).
 
 ## Designed tests in a shared project
 
@@ -239,7 +246,6 @@ In agent / non-TTY mode, `testrun run` emits its own typed NDJSON events on stdo
 - [Remote runs on the cloud grid](./remote-execution.md) — `--remote`, mobile suites from any machine.
 - [Evidence packs](./evidence.md) — what's in the pack and how to view it.
 - [Policies and verdicts](./policies.md) — gate the suite's pack on quality rules.
-<!-- release: needs kane-cli bugs -->
 - [Bug memory and feedback](./bugs.md) — the bugs failed members hit, and feedback that shapes the next diagnosis.
 - [Writing test.md files](./testmd/overview.md) — the file format, including `tags:`.
 - [Running test.md files](./testmd/running.md) — single-test runs, replay, and flags.

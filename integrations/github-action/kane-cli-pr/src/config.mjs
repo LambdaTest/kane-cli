@@ -1,6 +1,9 @@
 // Reads `.github/kane-cli.yml`: who may ask and run, the named policies, auto-continue, and how
-// tests run (policy, heal, impact.judge, app).
+// tests run (policy, heal, app).
 import { parse } from "yaml";
+
+/** Where the repo keeps kane's settings (read from the default branch). */
+export const CONFIG_PATH = ".github/kane-cli.yml";
 
 export class ConfigError extends Error {
   constructor(message) {
@@ -64,12 +67,12 @@ export function parseConfig(yamlText) {
   const heal = doc.heal ?? true;
   if (typeof heal !== "boolean") throw new ConfigError("heal must be true or false.");
 
-  const impact = doc.impact ?? {};
-  if (!isMap(impact)) throw new ConfigError("impact must be a map, like impact: { judge: false }.");
-  const judge = impact.judge ?? true;
-  if (typeof judge !== "boolean") throw new ConfigError("impact.judge must be true or false.");
+  // default true: kane leaves a note on each new PR saying what it can do
+  const intro = doc.intro ?? true;
+  if (typeof intro !== "boolean") throw new ConfigError("intro must be true or false.");
 
   return {
+    intro,
     access: { ask: accessList(access, "ask"), run: accessList(access, "run") },
     policies: Object.keys(policyPaths),
     policyPaths,
@@ -77,7 +80,6 @@ export function parseConfig(yamlText) {
     policy,
     heal,
     parallel,
-    impact: { judge },
     app: appOf(doc.app),
   };
 }

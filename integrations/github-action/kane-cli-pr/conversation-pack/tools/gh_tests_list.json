@@ -1,0 +1,16 @@
+{
+  "name": "gh_tests_list",
+  "version": 1,
+  "summary": "List the tests this PR's checkout can run, with where each comes from.",
+  "description": "List the designed tests in the PR's checkout (.testmuai/tests): each test's id (its assurance id when it has one, else its file name), title, file, and whether the PR adds it or it is on the base branch. query keeps those whose id, title or file contains it (case ignored). A project test that is not in the checkout can still be run by its assurance id: gh_run pulls it from the project first.",
+  "label": "Listing the PR's tests",
+  "deferred": false,
+  "schema": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["query"],
+    "properties": {
+      "query": { "type": ["string", "null"], "description": "Text to look for in a test's id, title or file; null lists every test." }
+    }
+  }
+}

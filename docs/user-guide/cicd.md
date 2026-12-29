@@ -2,6 +2,8 @@
 
 kane-cli works in any CI that can run a Node binary and reach Chrome. To make a run non-interactive, you authenticate with basic auth from CI secrets, force the browser into headless mode, set a wall-clock timeout, and check the exit code.
 
+To test pull requests from a comment instead of on every push, see [kane-cli on GitHub pull requests](./github-app.md): a reviewer comments `@kane-cli` and kane-cli runs the tests the change affects.
+
 ## Common patterns
 
 These patterns apply to every CI system; the recipes below differ only in how they wire up the secrets.
@@ -11,6 +13,7 @@ These patterns apply to every CI system; the recipes below differ only in how th
 - Authenticate with `--username` and `--access-key` from CI secrets. Do not call `kane-cli login` in CI — that flow opens a browser for OAuth and will not work on a runner.
 - Provide a start URL. A CI run has no interactive prompt, so if neither the objective names a site, the `--url` flag is passed, nor a `default_url` is configured, the run fails fast instead of waiting for input. The simplest options are to start the objective with the site ("Go to https://… and …") or pass `--url <url>`. To deliberately start from the browser's current page instead, add `--allow-missing-url`. See [Default start URL](./configuration.md#default-start-url).
 - Load test data with `--variables-file <path>`. Check the file into your repo (without secret values), or generate it before the step. A `{{name}}` with no value does not change the exit code by itself: kane-cli warns before the browser starts and types the name as written, and a step that then fails on the literal text fails the job as usual. Fill values from CI secrets in that step. The warning is a `warning` line on stdout with `code: "unresolved_variables"`; fail the step on it if a missing value should block the pipeline.
+- *(0.11.0)* For values that differ per environment, run saved tests with `--var-env staging` and pass each secret as `KANE_ENV_STAGING__<name>` from your CI's secrets. A test that writes `{{environment.name}}` or `{{secrets.env.name}}` then stops with exit `2` when a value is missing, instead of typing the name. Run `kane-cli var-env check staging` first to check them all without a browser. See [Test data](./test-data.md).
 - **Project and folder are optional.** If you want uploads filed under a specific Test Manager project/folder, pre-configure with `kane-cli config project <id>` / `kane-cli config folder <id>` (use `kane-cli projects list` / `kane-cli folders list` to find the IDs). If you skip this, kane-cli auto-defaults a project/folder on first run and reports which one it picked — see [test-manager-integration.md](./test-manager-integration.md).
 - Check the exit code. The mapping is documented in [running tests](./running-tests.md#exit-codes); the short form is `0` passed, `1` failed, `2` error, `3` timeout or cancellation.
 - Run whole suites with one command. If your repo has committed `_test.md` tests, prefer one `testrun` invocation over a shell loop:
@@ -21,8 +24,7 @@ These patterns apply to every CI system; the recipes below differ only in how th
 
   The suite becomes one execution with one exit code (`0` all passed, `1` any failure, `2` invalid plan, `3` cancelled) and one sealed [evidence pack](./evidence.md) — archive `.testmuai/evidence/*.evidence` as a CI artifact and anyone can drop it into the viewer. See [Batch runs with testrun](./testrun.md).
 
-<!-- release: needs evidence policies -->
-- Gate on quality rules, not only on pass/fail *(next release after 0.10.0-rc.3)*. Add `--policy <file>` to `testrun run` or `testmd run` and the job fails when the run's pack breaks a gate (a broken test, a pass rate under a floor, a test with no checks). See [Policies and verdicts](./policies.md#in-ci).
+- Gate on quality rules, not only on pass/fail *(0.10.0)*. Add `--policy <file>` to `testrun run` or `testmd run` and the job fails when the run's pack breaks a gate (a broken test, a pass rate under a floor, a test with no checks). See [Policies and verdicts](./policies.md#in-ci).
 
 - Run the suite on the cloud grid when the runner can't run it. `kane-cli testrun run … --remote` turns the suite into one HyperExecute job: the grid supplies Chrome on a macOS runner — or, for mobile `_test.md` members, a virtual Android emulator or iOS simulator — so the runner needs no Chrome, Xcode, or Android Studio, and `--parallel N` spreads the members across N grid runners. The recordings and the evidence pack come back to the checkout as if the suite had run locally.
 

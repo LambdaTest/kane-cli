@@ -1,0 +1,66 @@
+name: kane-cli-pr release
+
+# Releases integrations/github-action/kane-cli-pr as git tags. It makes no GitHub release: the
+# Releases page is kane-cli's own, and the action's notes are in its CHANGELOG.md.
+#
+#   release 1.2.0   tests main, then tags it kane-cli-pr-v1.2.0. Nobody on v1 is moved.
+#   promote 1.2.0   points kane-cli-pr-v1 at that version, for everyone on v1. Promote an
+#                   older version to roll back.
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: "release: tag main as this version. promote: move v1 (or v2, …) to it"
+        required: true
+        type: choice
+        options: [release, promote]
+      version:
+        description: "Version, e.g. 1.2.0, or 1.2.0-beta.1 for a beta"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: kane-cli-pr-release
+  cancel-in-progress: false
+
+jobs:
+  test:
+    if: github.ref == 'refs/heads/main' && inputs.action == 'release'
+    uses: ./.github/workflows/kane-cli-pr-check.yml
+
+  release:
+    if: github.ref == 'refs/heads/main' && inputs.action == 'release'
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Tag this version
+        env:
+          VERSION: ${{ inputs.version }}
+        run: node integrations/github-action/kane-cli-pr/scripts/release.mjs release "$VERSION"
+
+  promote:
+    if: github.ref == 'refs/heads/main' && inputs.action == 'promote'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Move the major tag
+        env:
+          VERSION: ${{ inputs.version }}
+        run: node integrations/github-action/kane-cli-pr/scripts/release.mjs promote "$VERSION"

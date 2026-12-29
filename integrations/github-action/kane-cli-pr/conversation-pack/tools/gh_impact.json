@@ -1,0 +1,20 @@
+{
+  "name": "gh_impact",
+  "version": 1,
+  "summary": "Start an impact check: which of the project's tests this PR's changes affect.",
+  "description": "Start an impact check of the PR's changes against its base. It runs after this turn ends, as a task: this call only says whether it was accepted. When it finishes, a new turn reports what it found. then_run=true (the usual choice) runs the impacted tests straight after, when the repository's settings allow it and the person may run tests; set it false only when the person asks for the check alone.",
+  "label": "Starting an impact check",
+  "deferred": false,
+  "schema": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "then_run"
+    ],
+    "properties": {
+      "then_run": {
+        "type": "boolean"
+      }
+    }
+  }
+}

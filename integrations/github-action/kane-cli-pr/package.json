@@ -4,9 +4,12 @@
   "private": true,
   "description": "kane-cli's PR conversation layer: answers @kane-cli comments on a pull request.",
   "type": "module",
-  "engines": { "node": ">=20" },
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
-    "test": "node --test test/*.test.mjs"
+    "test": "node scripts/pack-register.mjs --check && node --test test/*.test.mjs",
+    "pack:register": "node scripts/pack-register.mjs"
   },
   "dependencies": {
     "yaml": "^2.5.1"

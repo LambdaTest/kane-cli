@@ -3,10 +3,12 @@ import { KANE_LOGIN } from "../src/state.mjs";
 
 export const BOT = { login: KANE_LOGIN, type: "Bot" };
 
-const READS = new Set(["listComments", "listReviewComments", "listReactions", "getPull", "getDiff", "getDefaultBranchFile", "getPermission"]);
+const READS = new Set(["listComments", "listReviewComments", "listReactions", "getPull", "getDiff", "getDefaultBranchFile", "getPermission", "listPullFiles"]);
 
 export class FakeGitHub {
-  constructor({ comments = [], pull = null, diff = "", config = null, reviewComments = [], permissions = {}, bot = BOT } = {}) {
+  constructor({ comments = [], pull = null, diff = "", config = null, reviewComments = [], permissions = {}, bot = BOT, files = {}, pullFiles = [] } = {}) {
+    this.files = files; // other default-branch files by path (the config is `config`)
+    this.pullFiles = pullFiles;
     this.bot = bot;
     this.permissions = permissions; // login → "admin" | "maintain" | "write" | "read" | ...; missing → 404
     this.comments = comments.map((c) => ({ ...c }));
@@ -134,6 +136,11 @@ export class FakeGitHub {
 
   async getDefaultBranchFile(path) {
     this.record("getDefaultBranchFile", path);
-    return this.config;
+    return path === ".github/kane-cli.yml" ? this.config : this.files[path] ?? null;
+  }
+
+  async listPullFiles(n) {
+    this.record("listPullFiles", n);
+    return this.pullFiles;
   }
 }

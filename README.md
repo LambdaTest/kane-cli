@@ -49,7 +49,7 @@ kane-cli explore context status <exploration-id>                         # what 
 kane-cli context pull --project <project-id>                             # bring the designed tests into this folder
 ```
 
-On every screen it reaches, the explorer runs five checks: console errors, failed network requests, broken links, slow requests, and accessibility violations found by axe-core. Each finding carries its evidence: screenshots, the steps that led there, and the network and console logs. Every run stops at built-in limits (an hour, 400 actions or 800 model calls) or at `--max-leases`, and `--policy read_only` blocks write requests; the default policy is `mutating`.
+On every screen it reaches, the explorer runs five checks: console errors, failed network requests, broken links, slow requests, and accessibility violations found by axe-core. Each finding carries its evidence: screenshots, the steps that led there, and the network and console logs. Every run stops after 90 minutes (the HyperExecute job's timeout, less time for the run to end cleanly) or at `--max-leases`, and `--policy read_only` blocks write requests; the default policy is `mutating`.
 
 ([Exploration →](docs/user-guide/exploration.md) · [Kane Exploration overview](https://www.testmuai.com/kane-exploration/))
 
@@ -96,6 +96,8 @@ kane-cli maintain reconcile    # update the suite after a requirement changes
 - [Commit tests as Markdown (`testmd`)](#commit-tests-as-markdown-testmd)
 - [Every run produces evidence](#every-run-produces-evidence)
 - [Kane Exploration](docs/user-guide/exploration.md)
+<!-- release: needs kane-cli-pr 1.1.0 -->
+- [kane-cli on GitHub pull requests](docs/user-guide/github-app.md)
 - [Commands](#commands)
 - [Troubleshooting](#troubleshooting)
 - [Updating](#updating)
@@ -194,6 +196,8 @@ kane-cli run "<objective>" --agent
 `--agent` switches stdout to NDJSON (one JSON event per line). UI rendering goes to stderr and stays out of your way.
 
 > Running `kane-cli --tui` opens an interactive TUI for authoring and exploring objectives. See [docs/user-guide/getting-started.md](docs/user-guide/getting-started.md) and [docs/user-guide/running-tests.md](docs/user-guide/running-tests.md) for the full TUI walk-through and slash commands.
+
+*(0.11.0)* **Fullscreen** is one conversation that writes, runs and explains your tests, several at once. Plain `kane-cli` opens it, and `kane-cli --tui` still opens the classic TUI. Scripts and agents get the same conversation as JSON with `kane-cli ask "<message>"`. See [Fullscreen](docs/user-guide/fullscreen.md) and [kane-cli ask](docs/user-guide/ask.md).
 
 ---
 
@@ -300,7 +304,9 @@ Keep the `kane-cli:start` and `kane-cli:end` markers. With the skill installed, 
 ## Commands
 
 ```bash
-kane-cli --tui                         # Open the interactive TUI.
+kane-cli                               # Open fullscreen: one conversation for all your tests (0.11.0+).
+kane-cli --tui                         # Open the classic interactive TUI.
+kane-cli ask "<message>"               # The same conversation from a script or agent, as JSON (0.11.0+).
 kane-cli run "<objective>" [flags]     # Run an objective on the browser (default) or a mobile device.
 
 # Mobile testing (web stays the default target)
@@ -326,6 +332,15 @@ kane-cli testrun run [paths...] --remote --device-name <name> --os-version <v>
                                        # Same suite as one HyperExecute job: grid browsers, grid emulators/simulators, or real devices from any machine.
 kane-cli plugin install remote-execution                 # One-time setup for --remote.
 
+# Test data (0.11.0+)
+kane-cli variables list|set|unset|push|check             # Values for {{name}}: on this machine and in Test Manager.
+kane-cli var-env list|create|set|unset|push|check <env>  # One set of values per environment (staging, production).
+kane-cli params list|set|unset|push|check                # Defaults for ${name} parameters.
+kane-cli datasets list                                   # Test Manager datasets; `datasets show <id>` prints rows and their ids.
+kane-cli testmd run <path> --var-env <env>               # Run a saved test with one environment's values.
+kane-cli testrun run [paths...] --remote --geolocation <code>
+                                       # Send the tests' traffic through a country or city (US, US/AL).
+
 # Evidence packs
 kane-cli evidence validate <target>    # Validate a pack (execution id or path). Exit 0 valid / 1 invalid / 2 not found.
 kane-cli evidence serve <paths...>     # Serve sealed packs to the hosted viewer (local-only server).
@@ -341,6 +356,9 @@ kane-cli design tests --use-case <ref> # Design ACs, scenarios, and one test per
 kane-cli design explain <ref>          # Replay why a designed item exists (no AI call).
 kane-cli cover                         # Two-axis coverage: proven by a pack vs owed by the graph.
 kane-cli cover gaps                    # Ranked list of what to design next.
+kane-cli gap list                      # What a design couldn't settle by itself: open gaps by default (--json, --mode agent).
+kane-cli gap show <gap>                # One gap: what it asks, what was assumed, the ways to settle it.
+kane-cli gap resolve <gap> --accept    # Settle a gap (--choose <n>, --text, --value, --not-relevant, …; --reopen).
 kane-cli maintain reconcile            # Triage a changed source document into suite updates.
 
 # Kane Exploration (map your app, design tests from it)
@@ -380,6 +398,12 @@ kane-cli config set-auto-accept-alerts <on|off>       # iOS: accept alerts autom
 kane-cli config set-device-stream <on|off>            # Real devices: open the live view while a test runs (default on).
 kane-cli config set-bug-detection <off|stop|continue>
                                        # Flag suspected product bugs while authoring (default off).
+kane-cli config set-assertion-failure-mode <stop|continue>
+                                       # What a failed assertion does while authoring (default stop).
+kane-cli config set-fast-agent <on|off>               # Faster agent for local web runs (default off).
+kane-cli config set-var-env <name|none>               # Default environment for saved tests (0.11.0+).
+kane-cli config set-max-local-browsers <1-9>          # Browsers fullscreen opens at once (0.11.0+; default 3).
+kane-cli config set-code-export <on|off>              # Generate code after each upload (0.11.0+; default on).
 kane-cli config project [<id>]         # Default project for uploads (interactive picker if no id).
 kane-cli config folder [<id>]          # Default folder for uploads (interactive picker if no id).
 kane-cli config chrome-profile [<path>]
@@ -406,7 +430,7 @@ TUI slash commands (`/run`, `/mobile`, `/desktop`, `/doctor`, `/login`, `/logout
 | `--target <name>`           | saved session target, else `desktop`  | Where to run: `desktop` (browser), `emulator` (Android), `simulator` (iOS), or `android` / `ios` (a real device, from any machine). Local emulator/simulator require macOS Apple Silicon; see `testrun run --remote` for the grid. |
 | `--device-name <name>`      | none                                  | Which mobile device to use, as `kane-cli devices list --target <kind>` prints it. Needs `--os-version` on an emulator/simulator; on a real device it can stand alone and can be a pattern. |
 | `--os-version <version>`    | none                                  | The device's OS version (`15`, `17.5`); alone = any device on that version. |
-| `--app <path\|APPid>`       | none                                  | App under test for a mobile run: a build (`.apk` for emulator, `.zip` for simulator, `.apk`/`.aab` for android, `.ipa` for ios) or an uploaded `APP…` id. |
+| `--app <path\|APPid>`       | none                                  | App under test for a mobile run: a build (`.apk` for emulator, `.zip` for simulator, `.apk`/`.aab` for android, `.ipa` for ios) or an uploaded `APP…` id. On a private real device, also the bundle id or package name of an installed app *(0.11.0)*. |
 | `--no-stream`               | off                                   | Real devices: don't open the device's live view for this run. |
 | `--tunnel`                  | off                                   | Real devices (`--target android\|ios`), and web tests on `testrun run --remote`: route the traffic through your running LT tunnel, to reach a private or local backend. Ignored on a local `desktop`, `emulator` and `simulator`. Which tunnel each run needs: [docs/user-guide/tunnel.md](docs/user-guide/tunnel.md). |
 | `--tunnel-name <name>`      | your one running tunnel               | The LT tunnel to use, by its `--tunnelName`. Turns `--tunnel` on. |
@@ -415,6 +439,9 @@ TUI slash commands (`/run`, `/mobile`, `/desktop`, `/doctor`, `/login`, `/logout
 | `--ws-endpoint <url>`       | none                                  | Connect to a Playwright WebSocket endpoint (e.g. TestmuAI `wss://`) — a remote browser for a run that still executes here. To move a whole suite to the grid, use `testrun run --remote`. |
 | `--variables '<json>'`      | none                                  | Inline variables for `{{key}}` substitution in objectives.              |
 | `--variables-file <path>`   | none                                  | Load variables from a JSON file.                                        |
+| `--dataset-id <id>`         | none                                  | Test Manager dataset whose row fills the objective's `${column}` parameters. Needs `--dataset-row`. |
+| `--dataset-row <_id>`       | none                                  | The dataset row, by its `_id` as Test Manager shows it. |
+| `--private-device`          | saved config, otherwise off           | Real devices: run on your organisation's private devices. `--udid <udid>` picks one. |
 | `--session-context <json>`  | none                                  | Prior runs context JSON.                                                |
 | `--global-context <file>`   | `~/.testmuai/kaneai/global-memory.md` | Override global agent context.                                          |
 | `--local-context <file>`    | `.testmuai/context.md` (cwd)          | Override project-local agent context.                                   |
@@ -435,6 +462,8 @@ kane-cli run "Go to https://app.example.com, login as {{username}} with password
 ```
 
 Variable load order (later wins): global files in `~/.testmuai/kaneai/variables/*.json` → project files in `./.testmuai/variables/*.json` → `--variables-file` → inline `--variables`.
+
+*(0.11.0)* A saved test can also take its values from an environment (`{{environment.base_url}}` with `--var-env staging`) or from parameters (`${email}`), and kane-cli checks that they all exist before it opens a browser. See [Test data](docs/user-guide/test-data.md).
 
 > Full variables, secrets, and agent-context reference: [docs/user-guide/variables-and-context.md](docs/user-guide/variables-and-context.md).
 
@@ -474,7 +503,7 @@ These are **untyped** — they have no `type` field. Identify them by the presen
   "one_liner": "Searched for laptop on Amazon and added to cart",
   "reason": "Objective completed",
   "duration": 45.2,
-  "credits": 12,
+  "credits_consumed": 11.9,
   "final_state": { "price": "$29.99", "product_name": "Wireless Headphones" },
   "context": { "memory": {}, "variables": {}, "pointer": "(passed) …" },
   "session_dir": "~/.testmuai/kaneai/sessions/<session-id>",
@@ -489,10 +518,11 @@ These are **untyped** — they have no `type` field. Identify them by the presen
 | `summary`     | What the agent did, in one or two sentences                           |
 | `one_liner`   | Short headline for display                                            |
 | `reason`      | Why the run terminated                                                |
-| `credits`     | Credits consumed by the run (when reported)                           |
+| `credits_consumed` | Credits the run used, a decimal number (when reported)           |
 | `final_state` | Map of every value extracted via `"store as"` objectives              |
 | `test_url`    | Deep link to the run in the KaneAI test manager (if upload succeeded) |
 | `session_dir` | Directory containing the session log and the sealed evidence pack    |
+| `evidence_path`, `test_id`, `testcase_id` | *(0.11.0)* The sealed evidence pack, and the run's ids in Test Manager |
 | `run_dir`     | Legacy per-run path — step logs and screenshots now live inside the [evidence pack](docs/user-guide/evidence.md#inside-the-pack) |
 
 ### Parsing pattern
@@ -539,7 +569,9 @@ Use these in CI: `kane-cli run … --agent --headless` exits non-zero on any fai
 .testmuai/
 ├── context.md                   # Project-specific agent context
 ├── evidence/*.evidence          # Sealed evidence packs (saved runs) — don't commit
-└── variables/*.json             # Project-specific variable files
+├── variables/*.json             # Project-specific variable files
+├── environments/<env>/*.json    # One environment's values (0.11.0+) — can hold secrets, don't commit
+└── parameters/*.json            # ${name} values your tests share (0.11.0+)
 ```
 
 ### Non-interactive setup (CI)
@@ -568,10 +600,11 @@ The three issues we see most from new users:
 Error: CDP endpoint not reachable on port 9222
 ```
 
-`kane-cli` auto-launches Chrome with the DevTools Protocol on ports 9222–9230. If you see this error:
+`kane-cli` starts Chrome itself and connects to it over the DevTools Protocol. If you see this error:
 
 - Confirm Google Chrome is installed (`google-chrome --version` or check `/Applications/Google Chrome.app` on macOS).
-- Make sure no other process is occupying ports 9222–9230. Kill any stray Chrome processes (`pkill -f "remote-debugging-port"`).
+- On 0.10.23 or earlier, make sure ports 9222–9230 aren't all taken by other processes. Later releases use any free port.
+- If the message says the Chrome profile is already open, close that Chrome or choose another profile with `kane-cli config chrome-profile`.
 - If you're running on a CI machine without a display, use `--headless`. Without it, Chrome will fail to start on a headless server.
 - If you're using `--cdp-endpoint`, confirm the URL points to a Chrome instance you actually started with `--remote-debugging-port`.
 
@@ -640,6 +673,7 @@ curl -fsSL https://raw.githubusercontent.com/LambdaTest/kane-cli/main/install.sh
   - [Installation](docs/user-guide/installation.md) · [Getting started](docs/user-guide/getting-started.md) · [Authentication](docs/user-guide/authentication.md)
   - [Running tests](docs/user-guide/running-tests.md) · [Configuration](docs/user-guide/configuration.md) · [Variables & context](docs/user-guide/variables-and-context.md)
   - test.md files: [overview](docs/user-guide/testmd/overview.md) · [running](docs/user-guide/testmd/running.md) · [composition](docs/user-guide/testmd/composition.md)
+  - [JavaScript steps](docs/user-guide/features/javascript.md) · [API calls](docs/user-guide/features/api-calls.md)
   - [Evidence packs](docs/user-guide/evidence.md) · [Batch runs (testrun)](docs/user-guide/testrun.md)
   - [Kane Exploration](docs/user-guide/exploration.md): map your app and design tests from it, no requirements document needed
   - Assurance: [overview](docs/user-guide/assurance/overview.md) · [context graph](docs/user-guide/assurance/context.md) · [test design](docs/user-guide/assurance/design.md) · [coverage](docs/user-guide/assurance/coverage.md) · [maintain](docs/user-guide/assurance/maintain.md) · [automation](docs/user-guide/assurance/automation.md)

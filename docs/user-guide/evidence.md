@@ -174,8 +174,8 @@ Targets are execution ids or pack paths, and **order matters** (earlier targets 
 | `--title <title>` | Title for the merged run | first eligible pack's |
 | `--no-finalize` | Keep the merged pack live instead of sealing it | seals by default |
 | `--json` | Machine-readable merge report | off |
-| `--policy <file>` | *(next release after 0.10.0-rc.3)* Judge the sealed merged pack against this policy (repeatable). See [Policies and verdicts](./policies.md) | — |
-| `--policy-id <id>` | *(next release after 0.10.0-rc.3)* Judge it against a policy stored in Test Manager, latest version (repeatable) | — |
+| `--policy <file>` | *(0.10.0)* Judge the sealed merged pack against this policy (repeatable). See [Policies and verdicts](./policies.md) | — |
+| `--policy-id <id>` | *(0.10.0)* Judge it against a policy stored in Test Manager, latest version (repeatable) | — |
 
 `--rules` and `--on-collision` are mutually exclusive. The default rules require inputs to be sealed and valid, skips duplicate run ids, and refuses to merge packs from different projects or organisations.
 
@@ -192,11 +192,9 @@ The pack is the fastest way to understand a failure, because everything is in on
 
 If a pack won't open in the viewer, run `kane-cli evidence validate <pack>` — an unsealed or truncated pack (for example from a run that was killed hard) reports as invalid, and the run's session directory still holds the raw logs.
 
-<!-- release: needs kane-cli bugs -->
-A failed saved test's diagnosis is also matched against the bugs kane-cli already knows in your project *(the release that ships `kane-cli bugs`)*. To see them, or to correct a diagnosis that got the root cause wrong, see [Bug memory and feedback](./bugs.md).
+A failed saved test's diagnosis is also matched against the bugs kane-cli already knows in your project *(0.10.7)*. To see them, or to correct a diagnosis that got the root cause wrong, see [Bug memory and feedback](./bugs.md).
 
-<!-- release: needs evidence policies -->
-## Judging a pack against a policy *(next release after 0.10.0-rc.3)*
+## Judging a pack against a policy *(0.10.0)*
 
 A policy is a YAML file of gates over a pack's metrics. `kane-cli evidence verdict` judges a sealed pack against one or more policies and writes each verdict next to the pack, in `<pack>.verdicts/<policy-id>.verdict.json`. The pack itself is never changed.
 
@@ -215,7 +213,6 @@ Runs that upload to Test Manager attach their sealed pack automatically. Replaye
 
 - [Batch runs with testrun](./testrun.md) — many tests, one execution, one pack.
 - [Policies and verdicts](./policies.md) — judge a pack against quality gates.
-<!-- release: needs kane-cli bugs -->
 - [Bug memory and feedback](./bugs.md) — the bugs failed tests hit, and feedback that shapes the next diagnosis.
 - [Running test.md files](./testmd/running.md) — the testmd command family.
 - [Troubleshooting](./troubleshooting.md) — debugging flows and escape hatches.

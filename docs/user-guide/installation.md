@@ -26,6 +26,8 @@ npm install -g @testmuai/kane-cli
 
 npm installs work on every platform in the table above, including Linux arm64 (aarch64) — the matching platform binary is selected automatically.
 
+The npm package brings its own Node runtime for kane-cli, so the Node on your machine only has to run npm. From 0.11.0, npm on Node 18 or 20 may print `EBADENGINE` warnings, which you can ignore. If kane-cli says `kane-cli requires Node >= 22`, its own runtime is missing or can't start on this machine: reinstall the package, or install Node 22 or later.
+
 If your global `npm` prefix is not on `PATH`, add it before running `kane-cli`. You can find the prefix with `npm config get prefix`; the `kane-cli` binary lives in `<prefix>/bin` on macOS and Linux, and `<prefix>` on Windows.
 
 ## Install with pnpm or yarn

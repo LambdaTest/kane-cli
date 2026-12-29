@@ -20,8 +20,9 @@ test("the first checkout is the default branch, even on pull_request_review_comm
   for (const c of checkouts()) assert.equal(c.with["persist-credentials"], false);
 });
 
-test("the workflow answers comments only, skips bots and comments without the mention, and runs one job per PR", () => {
-  assert.deepEqual(Object.keys(wf.on).sort(), ["issue_comment", "pull_request_review_comment"]);
+test("the workflow answers comments, skips bots and comments without the mention, and runs one job per PR", () => {
+  assert.deepEqual(Object.keys(wf.on).sort(), ["issue_comment", "pull_request", "pull_request_review_comment"]);
+  assert.deepEqual(wf.on.pull_request.types, ["opened", "reopened", "ready_for_review"]);
   const job = wf.jobs.kane;
   assert.match(job.if, /github\.event\.comment\.user\.type != 'Bot'/);
   assert.match(job.if, /contains\(github\.event\.comment\.body, '@kane-cli'\)/);
@@ -31,10 +32,21 @@ test("the workflow answers comments only, skips bots and comments without the me
   assert.deepEqual(wf.permissions, { contents: "read", issues: "write", "pull-requests": "write", checks: "write" });
 });
 
+test("a new PR gets kane's note from its own job: the intro phase, no checkout and no secrets", () => {
+  const job = wf.jobs.intro;
+  assert.equal(job.if, "github.event_name == 'pull_request'");
+  assert.equal(job.steps.length, 1);
+  assert.match(job.steps[0].uses, /^LambdaTest\/kane-cli\/integrations\/github-action\/kane-cli-pr@(main|kane-cli-pr-v\d+)$/);
+  assert.deepEqual(job.steps[0].with, { phase: "intro" });
+  assert.doesNotMatch(JSON.stringify(job), /secrets\./);
+});
+
 test("the workflow uses the published action for both phases, uploading the pack between them", () => {
   const steps = wf.jobs.kane.steps;
   const uses = steps.filter((s) => String(s.uses ?? "").includes("kane-cli-pr"));
-  assert.deepEqual(uses.map((s) => s.uses), Array(2).fill("LambdaTest/kane-cli/integrations/github-action/kane-cli-pr@main"));
+  assert.equal(uses.length, 2);
+  assert.match(uses[0].uses, /^LambdaTest\/kane-cli\/integrations\/github-action\/kane-cli-pr@(main|kane-cli-pr-v\d+)$/);
+  assert.equal(uses[1].uses, uses[0].uses);
   assert.deepEqual(uses.map((s) => s.with.phase), ["run", "report"]);
   const run = steps.indexOf(uses[0]);
   const upload = steps.findIndex((s) => s.id === "evidence");
@@ -49,13 +61,23 @@ test("the example config parses, and its policy path is one of the named policie
   assert.equal(config.heal, true);
 });
 
-test("an empty converse-url defaults to the kane controller for kane-env", () => {
+test("an empty conversation-url defaults to the kane controller for kane-env", () => {
   const step = action.runs.steps.find((s) => s.id === "kane");
-  const expr = step.env.KANE_CONVERSE_URL;
-  assert.ok(expr.includes("inputs.converse-url != '' && inputs.converse-url"));
-  assert.ok(expr.includes("'https://kaneai-api.lambdatest.com/v16-controller/v1/integration/github/converse'"));
-  assert.ok(expr.includes("inputs.kane-env == 'stage' && 'https://auteur-stage-automind.lambdatestinternal.com/v16-controller/v1/integration/github/converse'"));
-  assert.equal(action.inputs["converse-url"].default, "");
+  const expr = step.env.KANE_CONVERSATION_URL;
+  assert.ok(expr.includes("inputs.conversation-url != '' && inputs.conversation-url"));
+  assert.ok(expr.includes("'https://kaneai-api.lambdatest.com/v16-controller/v1'"));
+  assert.ok(expr.includes("inputs.kane-env == 'stage' && 'https://auteur-stage-automind.lambdatestinternal.com/v16-controller/v1'"));
+  assert.equal(action.inputs["conversation-url"].default, "");
+  assert.equal(action.inputs["converse-url"], undefined, "the old one-shot endpoint is gone");
+});
+
+test("an empty exchange-url defaults to the Kane exchange for kane-env", () => {
+  const step = action.runs.steps.find((s) => s.id === "kane");
+  const expr = step.env.KANE_EXCHANGE_URL;
+  assert.ok(expr.includes("inputs.exchange-url != '' && inputs.exchange-url"));
+  assert.ok(expr.includes("'https://api.lambdatest.com/lis/api/v1/githubci/oidc/exchange'"));
+  assert.ok(expr.includes("inputs.kane-env == 'stage' && 'https://stage-integrations.lambdatestinternal.com/api/githubci/oidc/exchange'"));
+  assert.equal(action.inputs["exchange-url"].default, "");
 });
 
 test("kane-cli is installed from npm unless the kane-cli input names a command", () => {

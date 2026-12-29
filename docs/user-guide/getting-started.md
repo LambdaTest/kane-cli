@@ -26,7 +26,7 @@ Run `kane-cli --tui`:
 kane-cli --tui
 ```
 
-You see a short boot animation: a small VR-helmet sprite renders on the left and the words `KANE CLI` build up next to it in block letters. A grey footer below confirms which profile you are logged in as. After the animation, the main view drops you at a chat prompt with a status bar at the bottom showing your model, session ID, environment, and run count.
+You see a short boot animation: a small VR-helmet sprite renders on the left and the words `KANE CLI` build up next to it in block letters. A grey footer below confirms which profile you are logged in as. After the animation, the main view drops you at a chat prompt with a one-line status bar at the bottom showing the run mode, where the run happens and who is signed in.
 
 ```text
 [ VR helmet ]   ███   ███   █████   █████   ████████
@@ -39,6 +39,8 @@ You see a short boot animation: a small VR-helmet sprite renders on the left and
 ```
 
 The exact glyphs are decorative; what matters is that you reach the chat prompt at the bottom. From there, anything you type is treated as a test objective. Lines that begin with `/` are slash commands such as `/help`, `/config`, `/cancel`, and `/exit`.
+
+From 0.11.0 you can also type plain `kane-cli`. It opens [fullscreen](./fullscreen.md), one conversation that writes, runs and explains your tests, several at once.
 
 ## 4. Run your first test
 

@@ -6,11 +6,36 @@ import { tmpdir } from "node:os";
 import { isAbsolute, join, relative, resolve } from "node:path";
 import { PipelineError, errorOf } from "./kane.mjs";
 
+const PICK = "Link one for this repository on the LambdaTest integrations page (Kane GitHub App), or commit `.testmuai/assurance.json` with its `projectId` and `projectName`.";
+export const NOT_LINKED = `This repository isn't linked to a Test Manager project kane-cli can use yet. ${PICK}`;
+export const NO_ACCESS = `This repository is linked to a project your account can't open. ${PICK}`;
+export const NO_ACCESS_COMMITTED = "This repository's committed `.testmuai/assurance.json` points to a project your account can't open. Update or remove that file to use the project linked on the LambdaTest integrations page.";
+
+/** A no-access refusal says to fix the committed file when the repository commits one: a page link can't help then. */
+export function forCommittedFile(err, committed) {
+  return committed && err instanceof PipelineError && err.message === NO_ACCESS ? new PipelineError(NO_ACCESS_COMMITTED) : err;
+}
+
+const LINK_CODES = new Set(["IMPACT_LINKED_ONLY", "PROJECT_FILE_UNREADABLE"]);
+const NOT_LINKED_WORDS = /not_assurance_project|assurance\.json|folder linked to|link to its project could not be read/i;
+
+/** A PipelineError in plain words for a project-link refusal in `events`, else null. */
+function linkRefusal(events) {
+  const e = events.find((x) => x.type === "error");
+  if (!e) return null;
+  const text = JSON.stringify(e);
+  if (e.code === "PROJECT_NO_ACCESS" || /you don't have access to/i.test(String(e.message ?? ""))) return new PipelineError(NO_ACCESS);
+  if (LINK_CODES.has(e.code) || NOT_LINKED_WORDS.test(text)) return new PipelineError(NOT_LINKED);
+  return null;
+}
+
 /** The impact_result event, or a PipelineError carrying kane-cli's own error message. */
 export function parseImpact(events) {
   const result = events.find((e) => e.type === "impact_result");
   // contract v2 lists the tests to run under `run`; v1 under `tests`
   if (result) return { ...result, tests: Array.isArray(result.run) ? result.run : Array.isArray(result.tests) ? result.tests : [] };
+  const refusal = linkRefusal(events);
+  if (refusal) throw refusal;
   const err = errorOf(events);
   throw new PipelineError(err ? `kane couldn't check impact: ${err}` : "kane couldn't check impact: kane-cli gave no impact_result.");
 }
@@ -106,12 +131,11 @@ export async function splitByBase(rows, { cwd, baseSha }) {
  * `baseUrl` (optional) points only this impact call at another controller (TESTMUAI_BASE_URL),
  * e.g. one that serves the impact@1 template; runs and evidence keep the env's own controller.
  */
-export async function runImpact({ kane, cwd, baseSha, diff, judge = true, tmp, baseUrl = null }) {
+export async function runImpact({ kane, cwd, baseSha, diff, tmp, baseUrl = null }) {
   const dir = tmp ?? mkdtempSync(join(tmpdir(), "kane-impact-"));
   const input = join(dir, `pr-${Date.now()}.diff`);
   writeFileSync(input, String(diff ?? ""));
-  // v2 always judges and refuses --no-judge; it's passed only when the config turns the judge off
-  const { events } = await kane.exec(["context", "impact", "--input", input, "--mode", "agent", ...(judge === false ? ["--no-judge"] : [])], { cwd, ...(baseUrl ? { env: { TESTMUAI_BASE_URL: baseUrl } } : {}) });
+  const { events } = await kane.exec(["context", "impact", "--input", input, "--mode", "agent"], { cwd, ...(baseUrl ? { env: { TESTMUAI_BASE_URL: baseUrl } } : {}) });
   const result = parseImpact(events);
   const ucTitle = new Map((result.use_cases ?? []).map((u) => [String(u.id).toLowerCase(), u.title ?? null]));
   // the requirements each test verifies, by title (the final comment groups tests under them)
@@ -119,7 +143,7 @@ export async function runImpact({ kane, cwd, baseSha, diff, judge = true, tmp, b
     t.use_case && typeof t.use_case === "object"
       ? [{ id: String(t.use_case.id), title: t.use_case.title ?? ucTitle.get(String(t.use_case.id).toLowerCase()) ?? null }]
       : (t.use_cases ?? []).map((id) => ({ id: String(id), title: ucTitle.get(String(id).toLowerCase()) ?? null }));
-  const rows = result.tests.map((t) => ({ test: String(t.id), title: t.title ?? null, why: whyOf(t, result), reason: judgeReason(t), path: t.path ?? null, use_cases: useCasesOf(t) }));
+  const rows = result.tests.map((t) => ({ test: String(t.id), test_case: typeof t.test_case === "string" ? t.test_case : null, title: t.title ?? null, why: whyOf(t, result), reason: judgeReason(t), path: t.path ?? null, use_cases: useCasesOf(t) }));
   return splitByBase(rows, { cwd, baseSha });
 }
 

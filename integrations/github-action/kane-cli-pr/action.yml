@@ -11,14 +11,29 @@ inputs:
       "run": answer the comment (and sweep missed ones); impact and tests run here. A turn that ran
       tests leaves its result for "report", because the comment carries the evidence link and the
       pack is uploaded between the two steps. "report": post that result and complete the checks.
+      "intro": on a pull_request event, post kane's note on the new PR (what it changes, what to ask);
+      needs only github-token. `intro: false` in .github/kane-cli.yml turns it off.
     required: false
     default: "run"
+  auth:
+    description: >-
+      "secrets": sign in with the username and access-key inputs. "oidc": no secrets; the job trades its
+      GitHub OIDC token at exchange-url for a Kane App token (this repository only) and a short-lived
+      TestMu token. oidc needs `permissions: id-token: write` (plus `issues: write` to report a failed sign-in on the PR) and the Kane GitHub App on the repository.
+    required: false
+    default: "secrets"
+  exchange-url:
+    description: "The Kane exchange to call when auth is oidc. Empty uses the exchange for kane-env (prod: https://api.lambdatest.com/lis/api/v1/githubci/oidc/exchange)."
+    required: false
+    default: ""
   username:
-    description: "TestMu username (pass from secrets.LT_USERNAME)"
-    required: true
+    description: "TestMu username (pass from secrets.LT_USERNAME). Required when auth is secrets."
+    required: false
+    default: ""
   access-key:
-    description: "TestMu access key (pass from secrets.LT_ACCESS_KEY)"
-    required: true
+    description: "TestMu access key (pass from secrets.LT_ACCESS_KEY). Required when auth is secrets."
+    required: false
+    default: ""
   github-token:
     description: "Token for reading the PR and writing kane's comments, reactions and checks. The job needs contents: read, issues: write, pull-requests: write and checks: write."
     required: false
@@ -32,15 +47,19 @@ inputs:
     required: false
     default: ""
   kane-env:
-    description: "The TestMu environment kane-cli signs in to (kane-cli login --env): prod, or stage for TestMu's own staging. It also picks the default converse-url."
+    description: "The TestMu environment kane-cli signs in to (kane-cli login --env): prod, or stage for TestMu's own staging. It also picks the default conversation-url and exchange-url."
     required: false
     default: "prod"
-  converse-url:
-    description: "Full URL of the endpoint that reads what a comment asks. Empty uses the kane controller for kane-env (prod: https://kaneai-api.lambdatest.com/v16-controller/v1/integration/github/converse). When it can't be reached, kane falls back to simple word rules and says so in its reply."
+  conversation-url:
+    description: "The conversation API kane answers PR comments through, ending in /v1. Empty uses the kane controller for kane-env (prod: https://kaneai-api.lambdatest.com/v16-controller/v1). When it can't be reached, kane falls back to simple word rules and says so in its reply."
     required: false
     default: ""
   impact-base-url:
     description: "Advanced: point only the impact step at another controller (sets TESTMUAI_BASE_URL for kane-cli context impact). Leave empty."
+    required: false
+    default: ""
+  test-manager-url:
+    description: "The Test Manager web address the comment links each test's case (TC-123) to. Empty uses https://test-manager.lambdatest.com."
     required: false
     default: ""
   mention:
@@ -93,7 +112,7 @@ runs:
       env:
         KANE_PHASE: ${{ inputs.phase }}
       run: |
-        if [ "$KANE_PHASE" = "report" ] && [ -d "$GITHUB_ACTION_PATH/node_modules/yaml" ]; then exit 0; fi
+        if { [ "$KANE_PHASE" = "report" ] || [ "$KANE_PHASE" = "intro" ]; } && [ -d "$GITHUB_ACTION_PATH/node_modules/yaml" ]; then exit 0; fi
         npm ci --omit=dev --no-audit --no-fund --prefix "$GITHUB_ACTION_PATH"
 
     - name: Set up Chrome
@@ -131,11 +150,14 @@ runs:
       shell: bash
       env:
         KANE_PHASE: ${{ inputs.phase }}
+        KANE_AUTH: ${{ inputs.auth }}
+        # Empty exchange-url: the Kane exchange for kane-env.
+        KANE_EXCHANGE_URL: ${{ inputs.exchange-url != '' && inputs.exchange-url || (inputs.kane-env == 'stage' && 'https://stage-integrations.lambdatestinternal.com/api/githubci/oidc/exchange' || 'https://api.lambdatest.com/lis/api/v1/githubci/oidc/exchange') }}
         GITHUB_TOKEN: ${{ inputs.github-token }}
         LT_USERNAME: ${{ inputs.username }}
         LT_ACCESS_KEY: ${{ inputs.access-key }}
-        # Empty converse-url: the kane controller for kane-env.
-        KANE_CONVERSE_URL: ${{ inputs.converse-url != '' && inputs.converse-url || (inputs.kane-env == 'stage' && 'https://auteur-stage-automind.lambdatestinternal.com/v16-controller/v1/integration/github/converse' || 'https://kaneai-api.lambdatest.com/v16-controller/v1/integration/github/converse') }}
+        # Empty conversation-url: the kane controller for kane-env.
+        KANE_CONVERSATION_URL: ${{ inputs.conversation-url != '' && inputs.conversation-url || (inputs.kane-env == 'stage' && 'https://auteur-stage-automind.lambdatestinternal.com/v16-controller/v1' || 'https://kaneai-api.lambdatest.com/v16-controller/v1') }}
         KANE_MENTION: ${{ inputs.mention }}
         KANE_BOT_LOGIN: ${{ inputs.bot-login }}
         KANE_PIPELINE: ${{ inputs.pipeline }}
@@ -145,7 +167,10 @@ runs:
         KANE_PR_PATH: ${{ inputs.pr-path }}
         KANE_ARTIFACT_ID: ${{ inputs.artifact-id }}
         KANE_CLI_USER_AGENT: github-action
+        # the ref this action runs at: the comment's icons load from it
+        KANE_ASSETS_REF: ${{ github.action_ref }}
         KANE_STATE_DIR: ${{ runner.temp }}/kane-cli-pr
+        KANE_TEST_MANAGER_URL: ${{ inputs.test-manager-url }}
       run: node "$GITHUB_ACTION_PATH/src/main.mjs"
 
     - name: Stop the PR's app; remove kane-cli's per-job login
