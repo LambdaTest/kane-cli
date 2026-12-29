@@ -32,7 +32,7 @@ Two habits make an objective reliable enough to save and replay.
 
 The failure says which one it was. Usually the fix is in the wording: name the action the run had to add, quote text exactly as the page shows it, and give values in full. A passing run marks each action it added with `(added by the agent: …)`, so you can add it to the test.
 
-These checks don't apply to replays, to steps that heal, or to explorations. A test that has no recording yet can fail here although an earlier release passed it.
+These checks don't apply to replays or to explorations. From 0.11.1 they do apply to steps that heal: see [How authoring, replay and heal work](./how-it-works.md). A test that has no recording yet can fail here although an earlier release passed it.
 
 ### Examples
 
@@ -283,6 +283,8 @@ When stdin is not a TTY, kane-cli automatically switches to plain NDJSON mode (t
 A run that isn't signed in, or that never opened a session, exits `2` and prints no `run_end`. *(Up to 0.10.23, a signed-out `kane-cli run --agent` exits `1`.)* At a terminal, a signed-out run opens the sign-in setup instead.
 
 From 0.11.0, `run_end` also names the sealed pack in `evidence_path`, and carries the run's `test_id`, `testcase_id` and `session_id`. `"upload": "failed"` means that the result didn't reach Test Manager, and the verdict still stands.
+
+A page that doesn't load is never reported as opened *(0.11.1)*. The same goes for a reload, back, forward or new tab that failed. On an emulator or simulator, a run whose app doesn't open fails at the start. When that ends the run, it exits `1`, and `run_end` has `reason_code: "infra_error.navigation_failed"`.
 
 Use these codes to gate downstream CI steps.
 

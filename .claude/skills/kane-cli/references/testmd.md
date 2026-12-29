@@ -199,7 +199,7 @@ Rules (each break is a parse error, exit `2`):
 | `--name <name>` | none | Persist the run under this name. Regex `[a-zA-Z0-9_-]+`. |
 | `--on-lock-conflict <readonly\|fail\|wait>` | `readonly` | Behavior when another user holds the test's edit lock. `readonly` = runs, but saves no new version of the test (any re-authoring stays local), `fail` = exit 2, `wait` = retry every 30 s until released, with no time limit |
 | `--no-adaptive-heal` | healing enabled | Disable adaptive healing after replay failure |
-| `--var-env <name>` | the file's `var_env:`, then the saved default | *(0.11.0)* The environment for this run (`references/test-data.md`) |
+| `--var-env <name>` | the file's `var_env:`, then `ENVIRONMENT_ID` *(0.11.1)*, then the saved default | *(0.11.0)* The environment for this run (`references/test-data.md`) |
 | `--geolocation <code>` | none | *(0.11.0)* Real devices: traffic from a country or city (`US`, `US/AL`). Web tests need `testrun run --remote` (`references/testrun.md` §From another country) |
 | `--author` | off | Force authorable steps to re-author; replay-only steps still replay |
 | `--bug-detection <off\|stop\|continue>` | config (`off`) | Flag suspected product bugs while **authoring** (`stop` halts on a confirmed bug; `continue` records it). Replay failures always investigate regardless. |
@@ -258,7 +258,7 @@ kane-cli testmd run ./tests/checkout_test.md \
 - `--agent` — NDJSON to stdout (auto-enabled when stdin is not a TTY; pass explicitly anyway).
 - `--headless` — no window.
 - `--on-lock-conflict wait` — wait for a teammate's edit to finish instead of running without saving a new version.
-- Adaptive healing recovers replay failures by default; `--no-adaptive-heal` opts out.
+- Adaptive healing repairs a step that can't be replayed by default; `--no-adaptive-heal` opts out.
 
 In non-TTY runs, interactive `ask_user` prompts are disabled — a step that would wait for input fails cleanly instead of hanging forever. Write CI test steps that don't depend on mid-run prompts. (Likewise, supply a start URL via the objective, `url:` frontmatter, or `--url`; a non-TTY run with no resolvable start URL fails unless you pass `--allow-missing-url`.)
 
@@ -297,7 +297,7 @@ When the user reports a parse error, fix the file before retrying — don't loop
 
 ## Replay policy and completion
 
-Adaptive healing is enabled by default: after a replay failure the runner tries up to three shrinking replay windows, then full re-authoring of authorable steps. `--no-adaptive-heal` disables this recovery. Retired `--retry` and `--retry-count` are accepted only to print a notice; they do not enable healing or change the fixed budget.
+Adaptive healing is enabled by default: a step that can't be replayed any more is written again, and so are the steps after it. *(0.11.1)* A false check on a value the author wrote fails instead. `--no-adaptive-heal` turns healing off. What heals, what fails and what each message means: `references/replay-and-heal.md`. Retired `--retry` and `--retry-count` are accepted only to print a notice; they do not enable healing or change the fixed budget.
 
 Headings marked `@db`, `@api`, `@js`, `@smartui`, `@network_query`, `@network_assertion`, or (on a mobile device) `@gps`, `@accessibility`, `@media_injection`, `@network_throttle`, `@deeplink` are replay-only. They still replay under `--author`, downstream divergence and adaptive healing. Missing recordings cannot be re-authored through these markers: restore the recording or recreate it through the originating workflow. Do not delete their tapes to force authoring; adding a marker does not create an operation.
 
@@ -314,7 +314,7 @@ This stream is **not** the one-shot `run` stream. Every line is typed, and the f
 | `stream_start` *(0.8.17+)* | `cli_version`, `surface: "testmd"` | First line (`references/parsing.md`) |
 | `test_md_step_start` | `step_index` (1-based), `heading`, `ref` | A `## ` step began. `heading` is its title |
 | inner step events | `bifurcation`, `run_start`, `step_start {index}`, `step_event {index, event, detail}`, `step_end {index, status, summary, kind}`, `describe_trigger`, `run_end` | What happened inside the step. A `step_event` with `event: "replay_started"` means the step is replaying its recording. A `bifurcation` instead means it is being authored. The inner `run_end` closes the step, not the file |
-| `test_md_step_end` | `step_index`, `status`, `duration_s`, `failed_sub_step_index`, *(0.11.0)* `how`, `credits` | The step finished. `status` is `passed`, `failed` or `skipped`. `how` is `written` or `replayed` |
+| `test_md_step_end` | `step_index`, `status`, `duration_s`, `failed_sub_step_index`, *(0.11.0)* `how`, `credits`, *(0.11.1)* `reason`, `note` | The step finished. `status` is `passed`, `failed` or `skipped`. `how` is `written` or `replayed`. `reason` says why it failed, `note` what a repair changed (`references/replay-and-heal.md`) |
 | `test_md_heal_try` *(0.11.0)* | `try`, `failed_at`, `author_from`, `complete_reauthor` | A replay failed and healing starts again from `author_from`. Say it once, in plain words |
 | `test_md_default_dataset` *(0.11.0)* | `status` (`recorded`, `pending`), `testcase_id`, `dataset_id?` | The test's `parameters:` became its default dataset. Informational |
 | `test_md_evidence_ingest`, `test_md_bundle_sync` | `status` | Informational, before the summary |

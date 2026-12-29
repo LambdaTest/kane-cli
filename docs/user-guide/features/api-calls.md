@@ -45,6 +45,10 @@ assert the response status is 201,
 then open https://app.example.com/orders and verify an order for "sku_42" is visible
 ```
 
+## When a saved test replays
+
+A replay sends the call again, and the report shows this run's response *(0.11.1)*. A call that got no answer shows its error and an empty response. Earlier releases showed the recorded response in the report.
+
 ## Tokens and secrets
 
 Put any API token or credential in a variable marked `secret: true` (see [Variables and Context](../variables-and-context.md)) so it is masked in logs and never stored in plain text:

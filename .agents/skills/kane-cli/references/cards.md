@@ -131,9 +131,10 @@ Fields: the summary event's step counts (`total`, `passed`, `failed`, `skipped`,
 
 | Counts | Say |
 |---|---|
-| All replayed | `Replayed from its recording, no AI cost` |
+| All replayed | `Replayed from its recording` |
 | All authored | `Recorded for the first time. The next run replays in seconds` |
-| Both | `<r> steps replayed, <a> re-recorded because the test changed from there` |
+| Both, after an edit | `<r> steps replayed, <a> re-recorded because the test changed from there` |
+| Both, after a heal (`note` on a step, 0.11.1+) | `<r> steps replayed, <a> repaired`, then what changed, from the note (`references/replay-and-heal.md`) |
 
 The 🔗 row appears only when there is a share link (pure replays have none). After a first authoring run, a good ➡️ offer is: `Commit output-<stem>/ so teammates and CI replay the same recording`.
 

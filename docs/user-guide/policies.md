@@ -165,7 +165,7 @@ Add `--pack <execution-id|path|latest>` to list what one pack supports: the buil
 |---|---|---|
 | `metrics.tests_without_checks` | count | Tests with no assert step. Analyze steps that only read a value do not count as checks. |
 | `metrics.heal.healed_tests` | count | Tests that failed on replay and passed after adaptive heal re-authored them. |
-| `metrics.heal.exhausted_tests` | count | Tests that still failed after adaptive heal used its retries. |
+| `metrics.heal.exhausted_tests` | count | Tests that still failed after adaptive heal tried. From 0.11.1 this includes a repair that was refused. A run that `Stopped` without a repair isn't counted. |
 | `metrics.heal.reauthored_steps` | count | Steps adaptive heal re-authored, summed over the tests where a heal ran. `--author` runs are left out. |
 | `metrics.non_replay_tests` | count | Tests whose run was not a replay, so the result rests on an authoring run. |
 | `metrics.flaky_rate` | ratio | Tests whose attempts disagreed, divided by all tests. |

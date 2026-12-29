@@ -86,7 +86,7 @@ Frontmatter is YAML inside `---` fences at the top of the file. Every key is opt
 | `global_context` | string (Markdown text) or file path | root + per-step | Standing instructions inlined into the agent's context. See [variables-and-context.md](../variables-and-context.md). |
 | `local_context` | string or file path | root + per-step | Project-scoped guidance. Same shape as `global_context`. |
 | `variables` | object | root + per-step | Named values usable as `{{name}}` in objectives. See [Variables](#variables). |
-| `parameters` | object of `name: value` | root only | *(0.11.0)* Defaults for the test's `${name}` parameters: text, numbers or true/false, never secrets. Test Manager turns them into the test's default dataset. See [Parameters and datasets](../test-data.md#parameters-and-datasets). |
+| `parameters` | object of `name: value` | root only | *(0.11.0)* Defaults for the test's `${name}` parameters: text, numbers or true/false, never secrets. Test Manager turns them into the test's default dataset, and from 0.11.1 a saved test takes its values from there. See [Parameters and datasets](../test-data.md#parameters-and-datasets). |
 | `var_env` | string | root only | *(0.11.0)* The environment, such as `staging`, that fills `{{environment.name}}` and `{{secrets.env.name}}`. Overridden by `--var-env`. See [Environments](../test-data.md#environments). |
 | `dataset` | an id, or `{ id, row }` | root only | The Test Manager dataset, and the row, that fill the test's `${column}` parameters. Holds ids, never values. See [Dataset rows](../variables-and-context.md#dataset-rows-column). |
 | `session_context` | `{ prior_runs: [...] }` | root + per-step | Pre-loaded prior-run context for the agent. |
@@ -303,7 +303,7 @@ Click "Add to Cart" on the product page.
 Verify the cart icon shows a count of 1 or higher.
 ```
 
-Running this file on a fresh machine takes one author pass — the agent figures out the page and records each step. Re-running it later replays each passed step from cache, taking a fraction of the time. Edit any step's objective and that step (and the steps after it in the same file) author again on the next run; see [Replay vs author](./running.md#replay-vs-author) for the rules.
+Running this file on a fresh machine takes one author pass — the agent figures out the page and records each step. Re-running it later replays each passed step from cache, taking a fraction of the time. Edit any step's objective and that step (and the steps after it in the same file) author again on the next run; see [Replay vs author](./running.md#replay-vs-author) for the rules, and [How authoring, replay and heal work](../how-it-works.md) for what to expect from each run.
 
 ## Common parse errors
 

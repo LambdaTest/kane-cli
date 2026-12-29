@@ -116,8 +116,8 @@ kane-cli testrun run --match '^tests/devices/' --parallel 2                     
 | `--device-name <name>` | Device for the suite's mobile members: as `kane-cli devices list` prints it locally, or a grid catalog device with `--remote` | member's `device_name:` |
 | `--os-version <version>` | OS version for the mobile members (`14`, `17.5`); alone = any device on that version | member's `os_version:` |
 | `--tunnel` / `--tunnel-name <name>` | *(0.10.3)* Real-device members route through your running LT tunnel, to reach a private or local backend; with `--remote`, web members do too (0.10.18+). `--tunnel-name` turns it on. Emulator and simulator members, and web members run locally, ignore it. With `--remote`, start LT with `--env ht-prod`. See [Reaching localhost or a private app](./tunnel.md) | off |
-| `--dataset-id <id>` / `--dataset-row <_id>` | The dataset row that fills every member's `${column}` parameters. Overrides each file's `dataset:`. See [Dataset rows](./variables-and-context.md#dataset-rows-column) | each file's `dataset:` |
-| `--var-env <name>` | *(0.11.0)* The environment for every member, such as `staging`. Overrides each file's `var_env:`. See [Environments](./test-data.md#environments) | each file's `var_env:`, then the saved default |
+| `--dataset-id <id>` / `--dataset-row <_id>` | The dataset row that fills every member's `${column}` parameters. Overrides each file's `dataset:`. See [Dataset rows](./variables-and-context.md#dataset-rows-column) | each file's `dataset:`, then each test's default dataset *(0.11.1)* |
+| `--var-env <name>` | *(0.11.0)* The environment for every member, such as `staging`. Overrides each file's `var_env:`. See [Environments](./test-data.md#environments) | each file's `var_env:`, then `ENVIRONMENT_ID` *(0.11.1)*, then the saved default |
 | `--geolocation <code>` | *(0.11.0)* Send every member's traffic through a country or city (`US`, `US/AL`): real devices anywhere, web members with `--remote`. See [Running from another country](./remote-execution.md#running-from-another-country) | off |
 | `--private-device` / `--udid <udid>` | Real-device members run on your organisation's [private devices](./mobile/real-device.md#private-devices) | public devices |
 | `--override-start-url <url>` | Every member opens this address instead of the start URL it recorded. With `--remote`, `localhost` means the grid machine unless you use a [tunnel](./tunnel.md) | off |
@@ -176,7 +176,9 @@ A test runs on its case when its file sits directly in `.testmuai/tests/` and st
 |---|---|---|---|
 | **First run** | The test has no `output-<name>/` beside it in this folder: it was just saved, pulled or copied here | Adds a KaneAI test to the scenario's test case, then writes each step in a real browser | More credits, and a few minutes |
 | **Replay** | `output-<name>/` holds its recorded steps | Replays them | Far fewer credits |
-| **Heal** | A replayed step no longer matches the page | Writes that step and the ones after it again, then goes on | Like a first run, for the steps it writes |
+| **Heal** | A replayed step can't be done as recorded, for example because a button was renamed | Writes that step and the ones after it again, then goes on. A false check on a value you wrote fails instead *(0.11.1)* | Like a first run, for the steps it writes |
+
+[How authoring, replay and heal work](./how-it-works.md) says what to expect from each.
 
 A test's recorded steps stay in the folder that ran it. So a teammate's copy of the same test makes its own first run in their folder, on the same test case.
 
@@ -218,7 +220,7 @@ In agent mode the refusal is an `error` event with `code: "PROJECT_MISMATCH"`, a
 
 ## Remote runs
 
-Add `--remote` and the same selection runs as one **HyperExecute** job: Chrome on a grid macOS runner for web suites, a grid emulator or simulator for mobile suites. Each member runs as its own headless `testmd run` on the grid, `--parallel N` spreads the members across N grid runners, and the job link, the recordings, and the evidence pack come back to your project. Requires a LambdaTest plan with HyperExecute (macOS runners) and the `remote-execution` plugin — nothing else locally, not even Chrome.
+Add `--remote` and the same selection runs as one **HyperExecute** job: a grid browser for web suites, a grid emulator or simulator for mobile suites. Each member runs as its own headless `testmd run` on the grid, `--parallel N` spreads the members across N grid runners, and the job link, the recordings, and the evidence pack come back to your project. Requires a LambdaTest plan with HyperExecute (Linux runners for web and real-device suites, macOS runners for emulators and simulators) and the `remote-execution` plugin — nothing else locally, not even Chrome.
 
 ```bash
 kane-cli plugin install remote-execution
@@ -241,6 +243,8 @@ The exit code gates the pipeline, and `.testmuai/evidence/*.evidence` is a natur
 
 In agent / non-TTY mode, `testrun run` emits its own typed NDJSON events on stdout — `testrun_plan`, `testrun_start`, `testrun_member_start`, `testrun_member_end`, `testrun_investigations_wait`, `testrun_evidence_ingest`, `testrun_summary`, and finally the terminal `testrun_done`. Stop parsing at `testrun_done`. A `--remote` run wraps that stream in `remote_*` events (`remote_start`, `remote_device`, `remote_dispatched`, `remote_error`, `remote_done`) — see [Remote runs](./remote-execution.md#for-agents-ndjson-events). The full event schema ships with the [kane-cli agent skill](https://testmuai.com/kane-cli/agents.md).
 
+Secret values show as `***` in these events, in what `--stream-members` passes on, and in each test's log *(0.11.1)*. Files that an earlier release wrote stay as they are.
+
 ## Next steps
 
 - [Remote runs on the cloud grid](./remote-execution.md) — `--remote`, mobile suites from any machine.
@@ -255,6 +259,6 @@ In agent / non-TTY mode, `testrun run` emits its own typed NDJSON events on stdo
 
 Local suites containing any mobile member require `--parallel 1`; larger values are refused. Isolated Chrome workers apply to desktop members only. Remote suites support grid concurrency via `--parallel N`.
 
-Healing is enabled by default (three shrinking replay windows, then re-authoring of authorable steps). `--no-adaptive-heal` disables it. Retired `--retry`/`--retry-count` only print a notice and have no effect. Replay-only recorded steps retain their recordings even during healing.
+Healing is on by default for every member, and `--no-adaptive-heal` turns it off. What heals and what fails is in [When a replayed step fails](./how-it-works.md#when-a-replayed-step-fails). Retired `--retry`/`--retry-count` only print a notice and have no effect. Replay-only recorded steps retain their recordings even during healing.
 
-NDJSON selection uses stdin, not stdout: run `kane-cli testrun run <paths> < /dev/null` for automation launched from a terminal. Dry-run validates a plan, not runtime authentication or browser/device readiness. Always observe process exit, including paths without a normal completion event.
+For automation, add `--agent`: `testrun run` then prints NDJSON and never waits for a key, also when it is launched from a terminal. Without a terminal on stdin it does this by itself. Dry-run validates a plan, not runtime authentication or browser/device readiness. Always observe process exit, including paths without a normal completion event.
