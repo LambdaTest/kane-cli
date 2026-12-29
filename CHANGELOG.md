@@ -7,6 +7,40 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.11.1] - 2026-12-29
+
+### Stricter healing
+- **A repair fixes how a step is done, not what it has to prove** — moved and renamed buttons still heal. A check on a value you wrote that is false on the page now fails, with the expected and the actual value.
+- **Some tests that passed before can fail now** — up to 0.11.0, a false check could be repaired too. Look at the values before you change the test.
+- **A repair can't weaken a test** — one that does less, or checks less strictly, than the recording is refused, with the reason. The saved recording stays as it was.
+- **You can see what was repaired** — a step that passed only after a repair says `Passed after repair`, with what changed.
+- **Recordings made before 0.11.0 replay and heal as before** — run a test once with `--author` to record it again under the new rules.
+- **Turn healing off** with `--no-adaptive-heal`. Real devices don't heal.
+
+### Clearer failures
+- **Replays stop and name the cause** — when the app can't be reached, answers with a server error or shows an unexpected sign-in page, or when credits run out, the test stops with `Stopped:` and the reason.
+- **502, 503 and 504 get one more try** — a page that answers with one of these is loaded once more before the test stops.
+- **Pages that don't load are reported as failures** — a reload, back, forward or new tab that fails is reported with the browser's own error, instead of counting as done.
+- **An inbox that can't be read says so** — an email step no longer reports it as "no email matched".
+
+### Test data and environments
+- **Cloud jobs keep their environment** — `testrun run` no longer stops before the first test when the job supplies the environment through `ENVIRONMENT_ID`.
+- **Default datasets work without a flag** — a saved test that uses `${name}` takes its values from the first row of its default dataset in Test Manager. These win over values under `parameters:` in the file.
+
+### Fewer wrong results
+- **Text you type isn't mistaken for a check** — a step such as `Type Verify the page header is shown into the title field` no longer fails its first run.
+- **Drag, hover, file upload and long-press count as actions** — a step that only does one of these no longer fails its first run.
+- **Lost decimal points and empty lists are caught** — a field that turns 151.08 into 15108 no longer passes. On mobile, neither does a check that only compares two empty lists.
+- **Replayed API steps show this run's response** — not the one from the recording.
+
+### Explorations
+- **An exploration that couldn't try anything now fails** — with the reason and exit code 1, instead of ending as completed.
+- **Self-signed certificates work on remote browsers by default** — `--no-ignore-cert-errors` checks them again, and `--ignore-cert-errors` accepts them on a local browser.
+- **A page that can't load says why** — with the browser's own error. On a run through a tunnel, the tunnel is no longer always named as the cause.
+
+### Security
+- **Secrets are masked in more places** — they show as `***` in a test run's events and in the session summary. Files from earlier runs aren't changed.
+
 ## [0.11.0] - 2026-12-28
 
 ### A multi-agent testing system in your terminal
