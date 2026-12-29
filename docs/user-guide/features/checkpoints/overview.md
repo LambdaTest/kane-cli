@@ -101,6 +101,15 @@ Notes:
 - Because the margin scales with the size of the number, very large values (ten million and above) can't be told apart by a one-cent difference. To check a large amount to the cent, calculate the difference between the two values and check that it is greater than 0.
 - The same rule applies when you run a test with kane-cli and when you run its exported Python or JavaScript code, so a check gives the same answer in both.
 
+## Checking that something is not there
+
+```
+Assert: no error message is shown
+Assert: the "Delete" button is not present
+```
+
+*(0.10.23)* On the web, before a "not present" check can pass, kane-cli accounts for collapsed sections, open dialogs and content that is still loading. A check that used to pass too early may now fail. If it does, look at the evidence: the item may be in a collapsed section or behind a dialog. When you only mean what is on screen, say so: `the "Delete" button is not visible`.
+
 ## Learn More
 
 - [Visual Assertions](./visual.md) — screenshot-based text and visibility checks
