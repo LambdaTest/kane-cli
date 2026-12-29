@@ -159,6 +159,7 @@ kane-cli config show                          # Show all current settings (inclu
 kane-cli config set-window <W>x<H>           # Browser window size (e.g. 1920x1080)
 kane-cli config set-url <url>                 # Default start URL (bare domains get https://; used when --url / test.md url: is absent)
 kane-cli config set-bug-detection <mode>      # off | stop | continue (default off) — flag product bugs while authoring; per-run --bug-detection overrides
+kane-cli config set-test-inbox on|off         # default off (0.10.20+): real email addresses ({{inbox.<name>}}) and email reads; see references/test-inbox.md
 kane-cli config set-assertion-failure-mode <stop|continue>   # what a failed assertion does while authoring (default stop); replay always stops
 kane-cli config set-var-env <name|none>       # 0.11.0+: the default environment for testmd run / testrun run (references/test-data.md)
 kane-cli config set-code-export <on|off>      # 0.11.0+; also set-code-export-language python|javascript, set-code-export-validate on|off
