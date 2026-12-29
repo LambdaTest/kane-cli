@@ -177,33 +177,36 @@ kane-cli can also run native app tests on real Android and iOS devices, or on an
 ## First run (under 60 seconds)
 
 ```bash
-# 1. Authenticate (interactive in a terminal; flag-based in CI)
+kane-cli
+```
+
+*(0.11.0)* This opens a multi-agent testing system in your terminal. Sign in, pick a project, and say what to test:
+
+```text
+Go to https://example.com and check that the page heading says "Example Domain"
+```
+
+An agent plans the work and hands it to browser and mobile agents that run it for you, several at once. Ask about your project, write tests and run them, all from one view. ([Getting started →](docs/user-guide/getting-started.md) · [Fullscreen →](docs/user-guide/fullscreen.md))
+
+**From a script or CI**, run one objective and read the exit code:
+
+```bash
 kane-cli login
-
-# 2. Run an objective
 kane-cli run "Go to https://example.com and assert the page title contains 'Example'"
-
-# 3. Inspect the result
 echo $?    # → 0 if passed, 1 if failed
 ```
 
-For automation use (recommended whenever you want to parse output), add `--agent`:
+Add `--agent` whenever you want to parse the output. It switches stdout to NDJSON (one JSON event per line), and UI rendering goes to stderr and stays out of your way.
 
-```bash
-kane-cli run "<objective>" --agent
-```
+**From a coding agent**, `kane-cli ask "<message>"` gives the same conversation as JSON. ([kane-cli ask →](docs/user-guide/ask.md))
 
-`--agent` switches stdout to NDJSON (one JSON event per line). UI rendering goes to stderr and stays out of your way.
-
-> Running `kane-cli --tui` opens an interactive TUI for authoring and exploring objectives. See [docs/user-guide/getting-started.md](docs/user-guide/getting-started.md) and [docs/user-guide/running-tests.md](docs/user-guide/running-tests.md) for the full TUI walk-through and slash commands.
-
-*(0.11.0)* **Fullscreen** is one conversation that writes, runs and explains your tests, several at once. Plain `kane-cli` opens it, and `kane-cli --tui` still opens the classic TUI. Scripts and agents get the same conversation as JSON with `kane-cli ask "<message>"`. See [Fullscreen](docs/user-guide/fullscreen.md) and [kane-cli ask](docs/user-guide/ask.md).
+`kane-cli --tui` still opens the classic TUI, and `KANE_CLI_UI=classic` brings back the prompt that plain `kane-cli` opened before 0.11.0. ([Running tests →](docs/user-guide/running-tests.md))
 
 ---
 
 ## Commit tests as Markdown (`testmd`)
 
-`kane-cli run` is one-shot. For tests you want to keep — login flows, smoke tests, regression suites — write a `_test.md` file and commit it to your repo. Each step is a plain-English objective; on the first run the agent works it out and saves a recording, and every run after that **replays from cache in seconds** with no LLM cost.
+`kane-cli run` is one-shot. For tests you want to keep — login flows, smoke tests, regression suites — write a `_test.md` file and commit it to your repo. Each step is a plain-English objective; on the first run the agent works it out and saves a recording, and later runs **replay the recording in seconds**. ([How authoring, replay and heal work →](docs/user-guide/how-it-works.md))
 
 ```markdown
 ---
@@ -226,7 +229,7 @@ kane-cli testmd run amazon_test.md
 
 What you get:
 
-- **Replayable** — passed steps reload from cache on the next run; only edited steps re-author.
+- **Replayable** — recorded steps replay on the next run; an edited step and the steps after it are written again.
 - **Composable** — `@import ./helpers/login.md` lets many tests share a login (or any other) flow. Edit one helper, every test that uses it picks up the change.
 - **Reviewable** — every run writes a human-readable `Result.md` next to the test. Commit `output-<name>/` alongside the test so teammates and CI replay the exact same recordings.
 - **Scriptable** *(0.10.17)*: an `@executor python3` step runs a script or command on your machine as one step (seed data, call an API, read a database), checks its exit code and output, and later steps can use what it printed. ([Script steps →](docs/user-guide/testmd/executor.md))
@@ -671,6 +674,7 @@ curl -fsSL https://raw.githubusercontent.com/LambdaTest/kane-cli/main/install.sh
 - **Quickstart:** [Kane CLI Quickstart Guide](https://www.testmuai.com/docs/kane-cli-quickstart)
 - **User guide** (humans using the CLI/TUI):
   - [Installation](docs/user-guide/installation.md) · [Getting started](docs/user-guide/getting-started.md) · [Authentication](docs/user-guide/authentication.md)
+  - [Fullscreen](docs/user-guide/fullscreen.md) · [kane-cli ask](docs/user-guide/ask.md) · [How authoring, replay and heal work](docs/user-guide/how-it-works.md)
   - [Running tests](docs/user-guide/running-tests.md) · [Configuration](docs/user-guide/configuration.md) · [Variables & context](docs/user-guide/variables-and-context.md)
   - test.md files: [overview](docs/user-guide/testmd/overview.md) · [running](docs/user-guide/testmd/running.md) · [composition](docs/user-guide/testmd/composition.md)
   - [JavaScript steps](docs/user-guide/features/javascript.md) · [API calls](docs/user-guide/features/api-calls.md)

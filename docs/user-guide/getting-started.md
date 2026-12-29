@@ -1,74 +1,91 @@
 # Getting started
 
-This guide takes you from a fresh install to a passing run in under five minutes. It uses desktop web, the default target. For Android and iOS (emulator, simulator, or real device), see [Mobile testing](./mobile/overview.md). To generate a whole suite from your requirements, see [the assurance lifecycle](./assurance/overview.md).
+This guide takes you from a fresh install to a passing test in about five minutes. You type `kane-cli`, say what to test, and its agents write the test and run it in a real browser while you watch.
+
+> The conversation in steps 2 to 4 needs kane-cli 0.11.0 or later. On an older version, update first, or go to [step 5](#5-run-a-test-from-a-script-or-ci).
+
+It uses desktop web, the default target. For Android and iOS (emulator, simulator, or real device), see [Mobile testing](./mobile/overview.md). To generate a whole suite from your requirements, see [the assurance lifecycle](./assurance/overview.md).
 
 ## 1. Install
 
-If you have not installed kane-cli yet, follow the steps in [installation](./installation.md). Once `kane-cli --version` prints a version number on your terminal, return here.
+```bash
+npm install -g @testmuai/kane-cli
+kane-cli --version
+```
 
-## 2. Log in
+You also need Google Chrome. For Homebrew, the shell installer and platform notes, see [installation](./installation.md).
 
-kane-cli authenticates against your TestmuAI account. The simplest path is OAuth:
+## 2. Open kane-cli
+
+```bash
+kane-cli
+```
+
+The first time, kane-cli asks you to sign in to your TestMu AI account, then to pick the Test Manager project and folder where your tests are saved. After that you land on a message box.
+
+This is kane-cli's multi-agent testing system. You talk to one agent. It plans the work and hands it to browser and mobile agents that run it for you, several at once.
+
+## 3. Ask for your first test
+
+Type what you want to check, and press Enter:
+
+```text
+Go to https://example.com and check that the page heading says "Example Domain"
+```
+
+kane-cli answers, opens Chrome and starts the run. The run gets its own row: open it to watch each step, or keep typing to ask for something else. When it ends, you see whether it passed and why.
+
+Then keep going in the same conversation:
+
+```text
+Why did it fail?
+```
+
+```text
+Now click the link on that page and check that it opens iana.org
+```
+
+```text
+Which tests do I have for checkout, and which of them failed last time?
+```
+
+Two habits give you tests you can trust. Say what the result should be, not only what to click, and quote text exactly as the page shows it. [Writing objectives](./running-tests.md#writing-objectives) has more.
+
+## 4. Keep the test
+
+Choose **Keep** on a finished run to save the test and its recording in `.testmuai/tests/`. The test file is plain English, so you can read it, edit it and commit it.
+
+Run it again whenever you like, from the conversation or from your shell:
+
+```bash
+kane-cli testmd run .testmuai/tests/<name>_test.md
+```
+
+The first run worked out each step. This one replays what was recorded, which is much faster and uses far fewer credits. [How authoring, replay and heal work](./how-it-works.md) explains what to expect from each.
+
+To see everything the conversation can do, what it asks before doing, and its keys, read [Fullscreen](./fullscreen.md).
+
+## 5. Run a test from a script or CI
+
+The `run` command does one test and exits, with no conversation:
 
 ```bash
 kane-cli login
+kane-cli run "Go to https://example.com and check that the page heading says 'Example Domain'"
 ```
 
-Your default browser opens on a TestmuAI consent page. Sign in (or confirm, if you are already signed in), authorise the CLI, and the page will tell you it is safe to close the tab. Control returns to your terminal and your credentials are stored under `~/.testmuai/kaneai/profiles/`.
-
-If you prefer username and access key, or need to script logins on a CI runner, see [authentication](./authentication.md).
-
-## 3. Open the TUI
-
-Run `kane-cli --tui`:
+It shows progress on **stderr**, prints the result as JSON on **stdout**, and exits with `0` passed, `1` failed, `2` error, or `3` timed out or cancelled:
 
 ```bash
-kane-cli --tui
+kane-cli run "Go to https://example.com and check that the page heading says 'Example Domain'" > result.json
 ```
 
-You see a short boot animation: a small VR-helmet sprite renders on the left and the words `KANE CLI` build up next to it in block letters. A grey footer below confirms which profile you are logged in as. After the animation, the main view drops you at a chat prompt with a one-line status bar at the bottom showing the run mode, where the run happens and who is signed in.
+For a login without a browser, see [authentication](./authentication.md). For pipelines, see [CI/CD recipes](./cicd.md). To let a script or a coding agent use the conversation, see [`kane-cli ask`](./ask.md).
 
-```text
-[ VR helmet ]   ███   ███   █████   █████   ████████
-              ████  ███   ███ ███   ███ ███   █
-              ...   ...     KANE CLI       ...
+## If you prefer the earlier screens
 
-  Welcome to KANE CLI · logged in as you@example.com
-
-> Type an objective, or /help for commands_
-```
-
-The exact glyphs are decorative; what matters is that you reach the chat prompt at the bottom. From there, anything you type is treated as a test objective. Lines that begin with `/` are slash commands such as `/help`, `/config`, `/cancel`, and `/exit`.
-
-From 0.11.0 you can also type plain `kane-cli`. It opens [fullscreen](./fullscreen.md), one conversation that writes, runs and explains your tests, several at once.
-
-## 4. Run your first test
-
-At the chat prompt, type a natural-language objective and press Enter. For example:
-
-```text
-Search for "wireless headphones" on Amazon and add the first result to cart
-```
-
-kane-cli launches Chrome, hands the objective to the agent, and starts streaming progress. You see a step tree fill in as the agent thinks, observes the page, and acts: clicking, typing, scrolling, and verifying. When the agent is done, a result block reports whether the objective passed or failed and how many steps it took.
-
-If you ever need to stop a run, press `Ctrl+C` once. Pressing it twice exits kane-cli.
-
-## 5. Or run from the command line
-
-For scripting and CI, skip the TUI and use the `run` subcommand:
-
-```bash
-kane-cli run "Click the 'More information' link"
-```
-
-In CLI mode, kane-cli streams progress to **stderr**, prints the final result as a single JSON object on **stdout**, and exits with a status code that reflects the outcome (`0` passed, `1` failed, `2` error, `3` timeout or cancellation). This makes it easy to capture results in a shell script:
-
-```bash
-kane-cli run "Verify the homepage loads" > result.json
-```
-
-By default each run starts on the KaneAI playground site. The agent navigates from there based on your objective.
+- `kane-cli --tui` opens the classic terminal UI, with menus and one run at a time. See [Interactive TUI](./running-tests.md#interactive-tui).
+- `KANE_CLI_UI=classic kane-cli` brings back the prompt that plain `kane-cli` opened before 0.11.0.
 
 ## What happens at the end of a run
 
@@ -93,6 +110,8 @@ Keep quick `kane-cli run` experiments in a different folder: `kane-cli run` uplo
 
 ## Next steps
 
+- [Fullscreen](./fullscreen.md): everything the conversation can do.
+- [How authoring, replay and heal work](./how-it-works.md): what to expect from a first run, a replay and a repair.
 - [Running tests](./running-tests.md)
 - [Evidence packs](./evidence.md)
 - [Configuration](./configuration.md)

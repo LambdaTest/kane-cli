@@ -178,6 +178,8 @@ A test runs on its case when its file sits directly in `.testmuai/tests/` and st
 | **Replay** | `output-<name>/` holds its recorded steps | Replays them | Far fewer credits |
 | **Heal** | A replayed step no longer matches the page | Writes that step and the ones after it again, then goes on | Like a first run, for the steps it writes |
 
+[How authoring, replay and heal work](./how-it-works.md) says what to expect from each.
+
 A test's recorded steps stay in the folder that ran it. So a teammate's copy of the same test makes its own first run in their folder, on the same test case.
 
 A designed test's first run is on desktop web: Test Manager adds runs to a test case from web runs only, so a first run on a device (the file's `target:`, or `--target` on `kane-cli testmd run`) stops with `Test Manager can't add this test's runs to its test case yet, so the run didn't start`.
@@ -218,7 +220,7 @@ In agent mode the refusal is an `error` event with `code: "PROJECT_MISMATCH"`, a
 
 ## Remote runs
 
-Add `--remote` and the same selection runs as one **HyperExecute** job: Chrome on a grid macOS runner for web suites, a grid emulator or simulator for mobile suites. Each member runs as its own headless `testmd run` on the grid, `--parallel N` spreads the members across N grid runners, and the job link, the recordings, and the evidence pack come back to your project. Requires a LambdaTest plan with HyperExecute (macOS runners) and the `remote-execution` plugin — nothing else locally, not even Chrome.
+Add `--remote` and the same selection runs as one **HyperExecute** job: a grid browser for web suites, a grid emulator or simulator for mobile suites. Each member runs as its own headless `testmd run` on the grid, `--parallel N` spreads the members across N grid runners, and the job link, the recordings, and the evidence pack come back to your project. Requires a LambdaTest plan with HyperExecute (macOS runners) and the `remote-execution` plugin — nothing else locally, not even Chrome.
 
 ```bash
 kane-cli plugin install remote-execution
@@ -255,6 +257,6 @@ In agent / non-TTY mode, `testrun run` emits its own typed NDJSON events on stdo
 
 Local suites containing any mobile member require `--parallel 1`; larger values are refused. Isolated Chrome workers apply to desktop members only. Remote suites support grid concurrency via `--parallel N`.
 
-Healing is enabled by default (three shrinking replay windows, then re-authoring of authorable steps). `--no-adaptive-heal` disables it. Retired `--retry`/`--retry-count` only print a notice and have no effect. Replay-only recorded steps retain their recordings even during healing.
+Healing is on by default for every member, and `--no-adaptive-heal` turns it off. See [How authoring, replay and heal work](./how-it-works.md#heal-when-the-page-has-changed). Retired `--retry`/`--retry-count` only print a notice and have no effect. Replay-only recorded steps retain their recordings even during healing.
 
-NDJSON selection uses stdin, not stdout: run `kane-cli testrun run <paths> < /dev/null` for automation launched from a terminal. Dry-run validates a plan, not runtime authentication or browser/device readiness. Always observe process exit, including paths without a normal completion event.
+For automation, add `--agent`: `testrun run` then prints NDJSON and never waits for a key, also when it is launched from a terminal. Without a terminal on stdin it does this by itself. Dry-run validates a plan, not runtime authentication or browser/device readiness. Always observe process exit, including paths without a normal completion event.

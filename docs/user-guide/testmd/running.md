@@ -94,7 +94,7 @@ Each step launches its own runner subprocess. The browser is shared across steps
 
 ## Replay vs author
 
-The first time you run a `_test.md`, every step is **authored**: the agent works out how to satisfy the objective and a recording is saved next to the test. From 0.11.0, an authored step also fails when the run didn't do what the step says: see [What a first run checks about itself](../running-tests.md#what-a-first-run-checks-about-itself). On every subsequent run, kane-cli tries to **replay** the saved recording for each step — no agent involved, no LLM cost, much faster.
+The first time you run a `_test.md`, every step is **authored**: the agent works out how to satisfy the objective and a recording is saved next to the test. On every subsequent run, kane-cli tries to **replay** the saved recording for each step: the recorded actions run again, much faster and for few credits or none. [How authoring, replay and heal work](../how-it-works.md) explains what to expect from each. This section has the exact rules.
 
 For authorable steps, replay requires all of the following (replay-only marked steps are exempt from this authoring decision):
 
@@ -122,7 +122,8 @@ Two ways to author everything:
 
 A replay can fail if the site changed under you — a button moved, the page is slower than expected, an extra modal appears. Recovery is controlled by the healing policy:
 
-- **Adaptive healing** — enabled by default: three shrinking replay windows, then re-author authorable steps. Use `--no-adaptive-heal` to disable it.
+- **Adaptive healing** is on by default. kane-cli starts a fresh browser, replays up to the step that failed, and the agent writes that step and the ones after it again. If an earlier step breaks instead, the next try writes from there, up to three times. Then the whole test is authored again. Steps before the failed one run again on every try, so an order or a form can be sent more than once. See [Heal](../how-it-works.md#heal-when-the-page-has-changed).
+- **`--no-adaptive-heal`** turns it off: a replay step that fails, fails the test.
 
 Every failed replay is also **investigated automatically**: a failure record — the error, the page state at failure, and pointers into the step's console/network logs — is written into the run's [evidence pack](../evidence.md#debugging-a-failed-run-from-its-pack), so you can see *why* the replay broke, not just that it did.
 
@@ -220,7 +221,7 @@ Each test in Test Manager has a single-writer lock so two engineers cannot autho
 
 | Policy | Behaviour | Exit |
 |---|---|---|
-| `readonly` | Proceed in replay-only mode. No commit, no upload. Useful when you just want to verify a test still passes. | `0` on success |
+| `readonly` | Run without saving a new version in Test Manager. Healing still works, and the recording on your machine is still updated. Useful when you just want to verify a test still passes. | `0` on success |
 | `fail` | Abort immediately. Use this in CI to flag contention rather than waiting. | `2` |
 | `wait` | Block until the lock releases or times out. Use this for serialised CI lanes. | `0` on success, `3` on timeout |
 
@@ -263,7 +264,7 @@ kane-cli testmd run ./tests/checkout_test.md \
 
 In a non-interactive run (stdin is not a TTY), there is no one to answer an interactive `ask_user` prompt, so kane-cli disables it: a step that would otherwise wait for input fails cleanly instead of blocking forever. Write test steps that do not depend on mid-run prompts when running in CI.
 
-If the runner cannot have Chrome at all, run the tests as a suite on the cloud grid instead: `kane-cli testrun run --match '^tests/' --remote` executes every `testmd run` on a HyperExecute macOS runner and returns the recordings and evidence pack. See [Remote runs on the cloud grid](../remote-execution.md).
+If the runner cannot have Chrome at all, run the tests as a suite on the cloud grid instead: `kane-cli testrun run --match '^tests/' --remote` executes every `testmd run` on HyperExecute and returns the recordings and evidence pack. See [Remote runs on the cloud grid](../remote-execution.md).
 
 Capture exit code in a shell script:
 
@@ -351,7 +352,7 @@ You rarely need to run this by hand: after every successful authored commit, kan
 
 ## Replay policy and completion
 
-Adaptive healing is enabled by default: after a replay failure the runner tries up to three shrinking replay windows, then full re-authoring of authorable steps. `--no-adaptive-heal` disables this recovery. Retired `--retry` and `--retry-count` are accepted only to print a notice; they do not enable healing or change the fixed budget.
+Adaptive healing is on by default, and `--no-adaptive-heal` turns it off: see [Handling replay failures](#handling-replay-failures). Retired `--retry` and `--retry-count` are accepted only to print a notice; they do not enable healing or change the fixed budget.
 
 Headings marked `@db`, `@api`, `@js`, `@smartui`, `@network_query`, or `@network_assertion` are replay-only. They still replay under `--author`, downstream divergence and adaptive healing. Missing recordings cannot be re-authored through these markers: restore the recording or recreate it through the originating workflow. Do not delete their tapes to force authoring; adding a marker does not create an operation.
 

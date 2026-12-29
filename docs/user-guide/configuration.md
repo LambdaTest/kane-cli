@@ -269,6 +269,10 @@ Headless mode is per-run; there is no persistent setting in `tui-config.json`. I
 
 The Chrome window dimensions used for both headed and headless modes come from the `window_size` setting. See [Window size](#window-size) above to update them.
 
+### Which screen plain `kane-cli` opens
+
+*(0.11.0)* Plain `kane-cli` opens [fullscreen](./fullscreen.md). Set the environment variable `KANE_CLI_UI=classic` to get the prompt it opened before 0.11.0. `kane-cli --tui` opens the classic TUI either way.
+
 ### Chrome environment variables
 
 A handful of environment variables control how kane-cli locates and launches Chrome. They are read from the process environment, not from `tui-config.json`, so they are convenient for CI and one-off overrides.

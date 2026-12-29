@@ -1,6 +1,6 @@
 # Fullscreen
 
-Fullscreen is one conversation that fills your terminal. Say what you want to test, and kane-cli builds the runs, starts them, and keeps talking with you while they go. Several runs can go at once.
+Fullscreen is a multi-agent testing system in your terminal, and it is what `kane-cli` opens. You talk to one agent. It plans the work, hands it to browser and mobile agents that run it, and keeps talking with you while they go. Ask about your project, write tests and run them side by side, all from one view.
 
 > Requires kane-cli 0.11.0 or later. Check with `kane-cli --version`.
 
@@ -15,6 +15,7 @@ kane-cli
 - The window has to be at least 50 columns by 14 rows. Working with the assurance agent needs 80 by 24.
 - It needs a real terminal, and takes no run flags: ask for what you want in the conversation.
 - `kane-cli --tui` opens the classic TUI, and every other command works as before.
+- `KANE_CLI_UI=classic` brings back the prompt that plain `kane-cli` opened before 0.11.0. Set it in your shell profile to keep it.
 
 The first time, you sign in, then pick a Test Manager project and folder. After that you land on a message box, with your last conversations under it.
 
@@ -103,7 +104,7 @@ With a saved Chrome profile, runs go one at a time.
 ## Saving tests
 
 - A finished run is saved as a test case in the project and folder you chose.
-- **Keep** on a run also saves the test file on your machine, so you can commit it.
+- **Keep** on a run also saves the test file and its recording in `.testmuai/tests/` on your machine, so you can commit them. The next run of that file replays. See [How authoring, replay and heal work](./how-it-works.md).
 - When kane-cli proposes a new test file, choose **Write it** or **No**.
 
 ## When you quit

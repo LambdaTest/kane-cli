@@ -1,6 +1,6 @@
 # Running tests
 
-kane-cli runs tests in two modes: an interactive **TUI** for development and exploration, and a headless **CLI** for scripts and CI. Both modes execute the same agent against the same browser; only the surface differs.
+This page covers how to word an objective, the `kane-cli run` command for scripts and CI, and the classic terminal UI. To ask for tests in plain words and run several at once, type `kane-cli` and see [Fullscreen](./fullscreen.md). The same agent runs your test in each of them.
 
 ## Writing objectives
 
@@ -20,19 +20,9 @@ Two habits make an objective reliable enough to save and replay.
 
 ### What a first run checks about itself
 
-*(0.11.0)* The first time kane-cli writes a step, on web or mobile, it also checks that the run did what the step says. The step fails when:
+*(0.11.0)* The first time kane-cli writes a step, on web or mobile, it also checks that the run did what the step says. A step fails if, for example, the run needed an action you didn't mention, typed a different number, or a check quotes text that isn't on the page in exactly those words. So name every action that matters, quote text as the page shows it, and give values in full.
 
-- **An extra action got there.** The outcome was reached only through an action that the step didn't ask for.
-- **A value changed.** The run typed a different number from the one in the test.
-- **Quoted text isn't there.** A check quotes text that isn't on the page in exactly those words.
-- **A check never ran,** or it passed on an empty reading.
-- **It looked at the wrong item.** The step created or edited one item, and the check opened another one.
-- **Nothing was done.** The step asked for an action and the run only waited or read the page.
-- **It ended somewhere wrong:** on a server error page, on an address that didn't load, or on a different site.
-
-The failure says which one it was. Usually the fix is in the wording: name the action the run had to add, quote text exactly as the page shows it, and give values in full. A passing run marks each action it added with `(added by the agent: …)`, so you can add it to the test.
-
-These checks don't apply to replays, to steps that heal, or to explorations. A test that has no recording yet can fail here although an earlier release passed it.
+The full list, and when these checks don't run, is in [What a first run checks](./how-it-works.md#what-a-first-run-checks).
 
 ### Examples
 
@@ -80,7 +70,7 @@ The bad version leaves "test" undefined and gives the agent no end state. The be
 
 ## Interactive TUI
 
-Launch the TUI by running `kane-cli --tui`. The TUI is the right surface when you are exploring objectives, debugging failures, or working through a multi-run flow that should share browser state.
+`kane-cli --tui` opens the classic TUI. It works on one run at a time and suits a multi-run flow that should share one browser: log in once, then run several objectives from there.
 
 From 0.11.0, plain `kane-cli` opens [fullscreen](./fullscreen.md), a conversation that can run several tests at once. `kane-cli --tui` still opens the TUI on this page.
 
