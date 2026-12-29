@@ -207,7 +207,7 @@ folder holds their files until it pulls them.
   folder; Test Manager) but not run from a folder: no folder holds their files.
 - The first run of each pulled test writes its steps in a real browser: minutes, and about 30–85 credits per test. Tell
   the person the count and the likely cost, then run the files they choose:
-  `kane-cli testrun run <files> --agent < /dev/null`.
+  `kane-cli testrun run <files> --agent`.
 - Exploration's use cases are designed without review: in agent mode `context list` shows them as `trust: "derived"`.
   Present them to the person as exploration's proposals. The source row's `id` is `explore-<exploration id>`.
   `kane-cli explore list --all --agent` lists every exploration (without `--all`, only the running ones); a page's

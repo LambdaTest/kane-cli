@@ -18,6 +18,15 @@ Every result is an emoji table. A one-line "Test passed" instead of the card is 
 - If the run's output carried an update notice, add one quiet last line under the card: `kane-cli <version> is available.`
 - **Variables with no value go on the card.** When the run's output carried the `unresolved_variables` warning, add a `⚠️ **Variables**` row before ➡️ Next naming each one.
 
+### The summary above the card
+
+One line for a run with no trouble: `<total> steps completed: <2 to 4 key actions from the remarks>`. List each step only when there are three or fewer. Skip the summary when the person's preference is `results-only`. Always say, in plain words:
+
+- a failed step: `Step <n> failed: <remark>`, and an `error` event: `Error: <message>`;
+- values that were missing, before anything else about the run;
+- that the goal was split: "The agent split the goal into 2 parts";
+- where the result went, when kane-cli picked the project or folder itself (`references/test-manager.md`).
+
 ## 2. Run, passed
 
 Fields: `run_end` `status`, `one_liner`, `duration`, `credits_consumed`, `summary`, `test_url`, `final_state`. Steps taken is the count of completed step lines (`done` or `failed`).
@@ -83,7 +92,7 @@ Exit code `2`: nothing ran and no credits were used. Causes include no start URL
 | ➡️ **Next** | <the one thing that unblocks it> |
 ```
 
-Swap `❓ **Missing**` for `🔍 **Why**` when the cause is not a missing value (for example: `Two tests belong to another project, so they can't run together`). Never retry the same command unchanged.
+Swap `❓ **Missing**` for `🔍 **Why**` when the cause is not a missing value (for example: `Two tests belong to another project, so they can't run together`). Never retry the same command unchanged. If steps came before the exit code `2`, something did run: use the stopped-early card (§5).
 
 ## 5. Stopped early
 
@@ -141,7 +150,7 @@ A failed saved test uses the failed-run rows (🔴 `Failed at step <n> of <total
 
 ## 8. Suite (`testrun run`), local or cloud grid
 
-Fields: the summary's totals (`tests`, `passed`, `failed`, `broken`, `skipped`, `authored`), its duration, and each test's end event (`status`, `duration_s`, and on 0.8.17+ a failure reason with its step).
+Fields: the summary's totals (`tests`, `passed`, `failed`, `broken`, `skipped`, `authored`), its duration, and each test's end event (`status`, `duration_s`, and a failure reason with its step).
 
 ```markdown
 | | |
@@ -160,8 +169,6 @@ Use 🟢 when every test passed. Then list **only** the tests that did not pass:
 |---|---|---|---|
 | checkout_test.md | Step 3 | Cart total did not match | 41s |
 ```
-
-On kane-cli older than 0.8.17 the end event has no reason: read it from the evidence pack, or leave `Where` and `Why` as `see evidence`.
 
 **Cloud grid runs** add rows after 🧪:
 
@@ -186,7 +193,7 @@ Only a `coverage` event with `status: "written"` has a `pct`. With any other sta
 `The project's coverage isn't ready yet · I can check again in a few minutes` (`kane-cli cover --mode agent`).
 
 A member that stopped on its Test Manager case shows `failed` with a reason such as "isn't in Test Manager yet": say what
-it needs (`testrun.md` §Designed tests in a shared project), not "the test failed".
+it needs (`references/shared-runs.md`), not "the test failed".
 
 ## 9. Coverage (`kane-cli cover`)
 
@@ -206,5 +213,5 @@ Fields: the `coverage` event's `pct`, `usecases` (`total`, `proven`, `partial`, 
 ```
 
 `note: "nothing_run_yet"` with `total: 0` means no use case exists yet: offer `kane-cli context ingest <file>`, not a run.
-`done.next` commands carry their agent flag; run them as given, ending a `testrun run` line in `< /dev/null`. If one
+`done.next` commands carry their agent flag; run them as given. If one
 has no agent flag, add the one that command takes.

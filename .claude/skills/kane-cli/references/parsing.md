@@ -1,4 +1,4 @@
-<!-- Read this when you need the full NDJSON event schema for kane-cli --agent output, or when SKILL.md §5's summary is not enough. Owns event types (progress / bifurcation / ask_user / error / coverage), parsing strategy, run_end terminal-event schema, and ask_user/cancel responses. -->
+<!-- Read this when you need the full NDJSON event schema for kane-cli --agent output, or when SKILL.md §5 is not enough. Owns event types (progress / bifurcation / ask_user / error / coverage), parsing strategy, run_end terminal-event schema, and ask_user/cancel responses. -->
 
 # Parsing --agent Output
 
@@ -6,7 +6,7 @@
 
 With `--agent`, kane-cli outputs one JSON object per line to **stdout**. Progress UI renders to **stderr**.
 
-## The stream contract (0.8.17+)
+## The stream contract
 
 On `run`, `testmd run` and `testrun run`, every stdout line carries two extra fields, and nothing that existed before changed:
 
@@ -18,7 +18,7 @@ On `run`, `testmd run` and `testrun run`, every stdout line carries two extra fi
 The first line on every surface is an opening event:
 
 ```json
-{"type":"stream_start","cli_version":"0.8.17","surface":"run","pid":16664,"v":1,"ts":"2026-09-21T08:47:26.889Z"}
+{"type":"stream_start","cli_version":"0.11.0","surface":"run","pid":16664,"v":1,"ts":"2026-09-21T08:47:26.889Z"}
 ```
 
 `surface` is `run`, `testmd`, `testrun` or `explore` (`references/explore.md`; it ends with `done`). Use `cli_version` to tell whether a newer event or flag is available. `session_dir` may also be present when a session already exists.
@@ -31,6 +31,10 @@ Rules a parser must follow:
 - The documented completion event is the last line of a run that went ahead: `run_end` for `run`, `test_md_done` for `testmd run`, `testrun_done` for `testrun run` (then `remote_done` on cloud grid runs). A run refused before it starts can end on an `error` with no completion event: read the exit code.
 
 **The same stream is also written to disk**, line by line as it happens: `<session_dir>/events.ndjson`, byte for byte what stdout printed. While a run is live, kane-cli keeps a small pointer file at `~/.testmuai/kaneai/sessions/active/<pid>.json` (`pid`, `cwd`, `surface`, `session_dir`, `started`, `cli_version`, `host_agent`) and removes it on exit. You normally need neither: one blocking call hands you the whole stdout. They exist for watchers such as the live strip (`references/live-strip.md`), and the log is where a suite keeps each test's own events (`references/testrun.md`). The log holds exactly what stdout held, so treat it with the same care.
+
+## Which agent flag
+
+`--agent`: `run`, `testmd run`, `testrun run`, `projects`, `folders`, `explore`, `config show`, `generate`, `devices`, `apps`, and the 0.11.0 value commands. `--mode agent`: `context …`, `design …`, `maintain …`, `cover`, `gap …` (0.10.21+). `run` and `testmd run` also accept `--mode agent`; `testrun`, `projects`, `folders` and `explore` refuse it, and the assurance commands refuse `--agent`. `kane-cli context sync setup` needs a terminal (`TTY_REQUIRED`): agents use `kane-cli context sync add` and `kane-cli context clone`. With `--agent` an update notice can still print on stderr; it isn't part of the stream. In a linked folder: `references/agent-contract.md` §1.
 
 ## Event Types
 
@@ -58,9 +62,10 @@ These are **untyped** — they have no `type` field. Do **not** key on `event.ty
 |-------|-----------|---------|
 | `project_folder_auto_defaulted` | resolved project + folder (id, name) | Run-startup gate auto-resolved a project/folder when none was configured (or the cached one was stale/invalid). Fires before any progress event on `run` / `testmd run`. Translate to plain language (see `references/test-manager.md`). |
 | `bifurcation` | `flows[]`, `count` | Agent split objective into sub-flows |
+| `child_agent_start` / `child_agent_end` | | One of those sub-flows began or ended |
 | `ask_user` | `question`, `step_index`, `options?` | Agent needs user input |
 | `error` | `message` | Error occurred. *(0.11.0)* A `run` whose session never opened ends on this event with exit `2` and no `run_end`, with the reason on stderr too; `code: "TEST_DATA_MISSING"`, `VAR_ENV_*` and `GEOLOCATION_UNSUPPORTED` stop a saved test before it starts (`test-data.md`, `testrun.md`). On `testmd run` / `testrun run` in a folder linked to a shared project it also carries a `code`, and `remedy`, `next` or `support_id` when kane-cli has one (`agent-contract.md` §3.7) |
-| `warning` | `code`, `message`, … | *(0.8.15+)* Before any progress event: `code: "unresolved_variables"` — a `{{name}}` had no value; the run continues. Schema below. |
+| `warning` | `code`, `message`, … | Before any progress event: `code: "unresolved_variables"` — a `{{name}}` had no value; the run continues. Schema below. |
 | `test_md_evidence_ingest` | `status: "ok"\|"failed"`, `evidence_id`, `stage?` (failure only) | `testmd run` only: a replay's evidence pack published to the dashboard. Informational. |
 | `test_md_bundle_sync` | `status: "ok"\|"failed"`, `commit_id`, `bytes?` (success) / `stage?` (failure) | `testmd run` / `testmd sync`: test bundle pushed to the cloud after an authored commit. Informational. |
 | `coverage` | `status` (`written`, `none`, `skipped`, `failed`), `pct?`, `reason?`, `pack` | `run` / `testmd run`: one per sealed pack, just before the completion event, which repeats it as `coverage`. `skipped` (nothing to measure here, as in a folder with no assurance work): say nothing. In a linked folder: `agent-contract.md` §3.7 |
@@ -72,7 +77,7 @@ These are **untyped** — they have no `type` field. Do **not** key on `event.ty
 
 **Real devices (`--target android|ios`)** add stderr lines, not events: `Connecting to a real <OS> device…`, `Running on: Real device · <name> · <OS> <ver> · App <APP id>` (the allocated device — report it), `note: adaptive heal is off on real devices…` on a replay, and `warning: <reason> — the run continues, but the device and OS version are not checked…` when the device list can't be read. A hub refusal ends the run with `failed to open the mobile hub session: <reason>` — a plan/concurrency problem, never retry it (see `references/mobile.md` §Real devices).
 
-### `warning` with `code: "unresolved_variables"` (0.8.15+)
+### `warning` with `code: "unresolved_variables"`
 
 Emitted by `run`, `testmd run` and (after `testrun_plan`) `testrun run` when an authored step references a `{{name}}` that has no value. The run goes ahead: the name is typed as written unless a step sets it first. The warning does not change the exit code. A run given a Test Manager dataset row can emit a second `warning` with the same code for `${x}` names that are no column of that row, still before any progress.
 

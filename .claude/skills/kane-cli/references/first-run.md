@@ -36,7 +36,7 @@ Do not ask preference questions before the first result. Every choice has a defa
 | Where do results go? | Wherever kane-cli already points | Preflight `## settings`, shown on the ready card |
 | What is this for? | Read it from the wording: "check that X works" is a one-off, "write a test for X" is a saved test | The request itself |
 
-Ask up front only for something essential that you cannot detect: a start URL when the request names none and the preflight found no running app, or a login the flow needs. A login's secret never goes in chat: see the variables rules in `SKILL.md`.
+Ask up front only for something essential that you cannot detect: a start URL when the request names none and the preflight found no running app, or a login the flow needs. A login's secret never goes in chat: see SKILL.md §4.
 
 **Launch the first run with a name**, so keeping it as a test afterwards costs nothing:
 

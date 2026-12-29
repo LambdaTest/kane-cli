@@ -1,4 +1,4 @@
-<!-- kane-cli skill reference: context sync (share the .context/ store with a team through a location; publishing, taking teammates' records, cloning, the rebase walk and its decisions). Read when the user wants to share the context store, join a teammate's, keep two stores level, or resolve a sync conflict. Requires kane-cli 0.8.14+. -->
+<!-- kane-cli skill reference: context sync (share the .context/ store with a team through a location; publishing, taking teammates' records, cloning, the rebase walk and its decisions). Read when the user wants to share the context store, join a teammate's, keep two stores level, or resolve a sync conflict. -->
 
 # Context sync — Agent Surface
 
@@ -10,8 +10,6 @@
 > `kane-cli context pull --help` lists `--project` (`shared-projects.md` §7). Never use both in one folder.
 
 The assurance store (`.context/`, `references/assurance.md` §8) is one person's. **Context sync** shares it with a team through a **location**: a GitHub repository, an S3-compatible bucket, or a folder. Each person keeps their own store and publishes to the location; nothing on a location is ever overwritten or deleted. Reach for this reference when the user wants to share their context store, join a teammate's, get two stores level, or resolve a sync conflict. Sync never calls the KaneAI service — no credits, no model.
-
-**Version gate.** `kane-cli context sync`, `kane-cli context push`, `kane-cli context pull` and `kane-cli context clone` exist on **kane-cli 0.8.14 and later**. On an older CLI they fail as an *unknown command* (exit 2, a "did you mean" line) — the CLI is too old, not a typo. Confirm with `kane-cli --version`, have the user update, stop.
 
 ## 1. Vocabulary — use these words
 

@@ -1,4 +1,25 @@
+<!-- Read this for a `kane-cli run` flag that SKILL.md §3 doesn't list, for assertion mode and final validation, to check the page that is already open, or to capture WebSocket and SSE traffic. -->
+
 # Execution controls
+
+## Every common `run` flag
+
+| Flag | Purpose | Default |
+|---|---|---|
+| `--url <url>` | Start URL. Overrides the config `default_url`; bare domains get `https://` | config `default_url` |
+| `--allow-missing-url` | Start from the page that is open now, instead of failing when nothing gives a start URL | off |
+| `--headless` | No browser window | off |
+| `--max-steps <n>` | Cap on the agent's reasoning steps | 50 |
+| `--timeout <s>` | Hard stop after this many seconds | none |
+| `--name <slug>` | Keep the run as a `_test.md` (letters, digits, `_`, `-`) | not kept |
+| `--variables <json>` / `--variables-file <path>` | Values for `{{name}}`. Full order: `references/setup-and-config.md` | none |
+| `--global-context` / `--local-context` | Extra instructions for this run (`references/setup-and-config.md`) | the saved files |
+| `--ws-endpoint <url>` / `--cdp-endpoint <url>` | A remote browser (LambdaTest grid) / a Chrome that is already running | local Chrome |
+| `--code-export` | Generate Playwright code after the upload | config (on) |
+| `--bug-detection off\|stop\|continue` | Flag likely product bugs while the steps are written: `stop` halts on a confirmed one, `continue` records it | config (off) |
+| `--target`, `--app`, `--device-name`, `--os-version` | Mobile (`references/mobile.md`) | desktop |
+
+**Start URL.** First match wins: `--url`, then the config, then a site named in the objective. There is no default site: with none of them, a run without a terminal fails.
 
 ## Assertion controls and current-page analysis
 

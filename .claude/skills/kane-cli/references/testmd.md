@@ -2,7 +2,7 @@
 
 # Saving & Replaying Tests with testmd
 
-The §3 `run` command is the **primary** mode — one-shot, ephemeral. `testmd` is the **secondary** mode: tests live as `_test.md` files on disk, each step is cached on the first run, and every later run **replays from cache**, which mostly avoids the authoring cost.
+The one-shot `run` command is the **primary** mode — one-shot, ephemeral. `testmd` is the **secondary** mode: tests live as `_test.md` files on disk, each step is cached on the first run, and every later run **replays from cache**, which mostly avoids the authoring cost.
 
 Use `testmd` whenever the user wants the test to persist. The decision is binary — once a test exists as a file, every later invocation is `testmd run`, never `run`.
 
@@ -15,8 +15,8 @@ Use `testmd` whenever the user wants the test to persist. The decision is binary
 | "save this test", "commit this", "keep this", "add this to the suite" | `testmd` |
 | "regression test", "smoke test", "make this replayable" | `testmd` |
 | "this is a test", "test the X flow end-to-end" (suite-shaped) | `testmd` |
-| "run this once", "check if X works right now", "try X" | `run` (§3) |
-| "search for", "click", "fill", "verify" (one-shot) | `run` (§3) |
+| "run this once", "check if X works right now", "try X" | `run` |
+| "search for", "click", "fill", "verify" (one-shot) | `run` |
 
 If unclear, ask: "Do you want me to save this test so you can re-run it later?"
 
@@ -55,7 +55,7 @@ Four parts in order:
 1. **YAML frontmatter** — between `--- ... ---` at the very top.
 2. **`# Title`** — decorative; everything before the first `## ` is ignored.
 3. **`## H2` step headings** — one per step. The agent reads the step body; the parser also interprets heading markers for replay-only steps, imports and structured control flow.
-4. **Step body** — prose, **or** a single `@import <path>` line, **or** an `@executor <command>` line with an optional script block (§`@executor` script steps). Never mixed. Prose bodies are objectives with the same grammar as `kane-cli run` — for the full pattern catalog (action verbs, assertion analyze methods, checkpoint types, chaining, worked examples), Read `references/objectives-cookbook.md`.
+4. **Step body** — prose, **or** a single `@import <path>` line, **or** an `@executor <command>` line with an optional script block (`references/executor-steps.md`). Never mixed. Prose bodies are objectives with the same grammar as `kane-cli run` — for the full pattern catalog (action verbs, assertion analyze methods, checkpoint types, chaining, worked examples), Read `references/objectives-cookbook.md`.
 
 Per-step `yaml` overrides go immediately under the heading, in a fenced block:
 
@@ -78,7 +78,7 @@ Click submit and verify the confirmation banner.
 | `max_steps` | root + step | Max agent reasoning steps. Default `50`; a value in the file wins over `--max-steps`. |
 | `timeout` | root + step | Hard kill per step in seconds. |
 | `headless` | root | No browser window. |
-| `variables` | root + step | `{{name}}` params, same shape as §3, with `secret: true` for credentials. Counts as a value for the pre-run check (0.8.12+), even when `value` is empty. A `{{name}}` that is declared nowhere and has no pool value gets a warning before the run starts, and the run types it as written (SKILL.md §3) |
+| `variables` | root + step | `{{name}}` params, same shape as SKILL.md §4, with `secret: true` for credentials. Counts as a value for the pre-run check, even when `value` is empty. A `{{name}}` that is declared nowhere and has no pool value gets a warning before the run starts, and the run types it as written (SKILL.md §4) |
 | `parameters` | root | *(0.11.0)* `name: value` defaults for `${name}`; never secret (`references/test-data.md`) |
 | `var_env` | root | *(0.11.0)* The environment, such as `staging`, for `{{environment.x}}` / `{{secrets.env.x}}`. `--var-env` wins |
 | `global_context` / `local_context` | root + step | Inline Markdown or path |
@@ -126,56 +126,7 @@ Editing a helper re-authors that step in **every test that imports it**, plus ev
 
 ## `@executor` script steps (0.10.17+)
 
-A step whose body starts with `@executor <command>` runs that command on the machine (no agent): kane-cli starts it, captures stdout and stderr, and passes the step on exit `0` plus any `assert:` checks. Use it for what a browser step does badly: seeding or cleaning test data, calling an internal API, querying a database, generating a file, computing a value. **Never** write a browser action as `@executor` (no Playwright or Selenium scripts driving the page): page work stays plain-English steps.
-
-````markdown
-## Seed an order
-```yaml
-executor:
-  id: seed                  # names the output + log (executor-seed.log); letters, digits, - _ .
-  env:                      # the ONLY way variables reach the script
-    REGION: "eu-west"
-    API_TOKEN: "{{api_token}}"       # must have a value on this machine for a local run
-  timeout: 30               # seconds, default 60; pre_setup gets the same again
-  assert:                   # exit (default 0), stdout_contains, stderr_contains
-    exit: 0
-    stdout_contains: ORDER_ID=
-  setup:
-    pre_setup: "pip install -q requests"   # bash -c, every run and replay; non-zero fails the step
-    runtime: "python 3.11"                 # local: interpreter must be on PATH; --remote: grid runtime
-  include: [scripts/seed.py]               # repo-relative files a --remote run must carry
-```
-@executor python3
-```python
-import os
-print("ORDER_ID=7731")
-```
-````
-
-Rules (each break is a parse error, exit `2`):
-- `@executor` is the **first** line of the body: no prose before it, at most one per step, never with `@import`.
-- After the command: nothing, or **one** fenced script block, which is fed to the command on **stdin** (`python3`, `node`, `bash`, `sqlite3 db.sqlite`). Without a block the command runs as-is (`@executor ./scripts/seed.sh --orders 3`).
-- The command line is split like shell words but **not run through a shell**: no pipes, `&&`, or `$VAR` there. Put shell logic in a `bash` script block.
-- `executor:` keys are only `id`, `env`, `timeout`, `assert`, `setup` (`pre_setup`, `runtime`), `include`. `optional: true` sits beside `executor:`, not under it.
-- Runs in the directory kane-cli was started from, with kane-cli's environment plus `env:`. Each step is its own process.
-
-**Variables in `env:`** (the only place `{{name}}` is replaced: never in the command line or the script):
-- Local run (authoring and replay): only values on this machine resolve: the test file's `variables:`, `.testmuai/variables/` / `~/.testmuai/kaneai/variables/`, `--variables`, or a value an earlier step stored. Test Manager is **not** read locally: a name with no local value reaches the script as the literal `{{name}}` when authoring and as an empty string on replay (the run warns `unresolved_variables`). Before a first run, make sure every `env:` name has a local value.
-- `testrun run --remote`: file-declared variables travel with the file; secrets from variables files are pushed to HyperExecute Secrets; plain ones are Test Manager globals read on the grid.
-- Never print a secret: nothing masks script output, and it lands in `stdout.log` / `executor-<id>.log` in the evidence pack. `step.json` records env **names** only.
-
-**Using the output later**: print `NAME=value` lines, then a plain-English step after it reads them, naming the script by `id`: `Store the ORDER_ID from the seed script output as {{order_id}}`, or `Assert the TOTAL from the invoice script output is 118.00`. Give every executor an explicit `id` when a test has more than one. The default id is the heading slug (`## Seed an order` → `seed_an_order`).
-
-**Replay**: an `@executor` step re-runs its command on every replay (never cached); a step that read its output re-reads it with no agent call. Editing the command, script or `executor:` block re-authors from that step on (cascade rule).
-
-**Where the output is**: `Result.md` shows `✓ passed (@executor python3 — 0.9s)`. In the evidence pack: `tests/<id>/steps/<n>-…/stdout.log` (stdout, then `--- stderr ---` and stderr), `step.json` → `executor` block (exit code, each check, `outcome`: `passed | exit_mismatch | assert_failed | timed_out | not_started`, `failure`, env **names** only), and `logs/executor-<id>.log`. During the run: `<tmp>/kaneai/run-*/executor-<id>.log` (`KANE_EXECUTOR_LOG_DIR` overrides).
-
-**Failure messages** (in `Result.md` and `step.json`): `assert failed — exit 1 != expected 0`, `assert failed — stdout missing '…'`, `timed out after 60s`, `command not found: …`, `pre_setup failed (exit N): …`, `runtime not present: …`. Read `stdout.log` before changing the test: it is usually the script, not kane-cli.
-
-**Limits to tell the user**:
-- Test Manager marks the test as not runnable in **Classic** test runs (reason `executor`); a Classic run or schedule that includes it is refused. It runs with Evidence Reporting, locally, or with `testrun run --remote`. Removing the `@executor` step and saving a new version clears the mark.
-- `kane-cli testmd sync` refuses a test whose executors list `include:` files (the bundle cannot carry them yet); inline scripts sync fine.
-- `--remote` preflight refuses `include:` paths that are absolute (`executor_include_absolute`), outside the project (`executor_include_escapes_root`) or missing (`executor_include_missing`).
+A step whose body starts with `@executor <command>` runs that command on the machine, with no agent: it seeds data, calls an internal API, queries a database or computes a value. Page actions stay plain-English steps. Read `references/executor-steps.md` before you write one.
 
 ## Commands
 
@@ -190,17 +141,18 @@ Rules (each break is a parse error, exit `2`):
 
 **Running several tests at once?** Use `kane-cli testrun run` — one execution, one pack, isolated parallel Chromes. Read `references/testrun.md`.
 
-**Flags on `testmd run` that don't exist on §3 `run`:**
+**Flags on `testmd run` that don't exist on `run`:**
 
 | Flag | Default | Description |
 |---|---|---|
 | `--url <url>` | frontmatter `url:` / config `default_url` | Start URL for the first step. Overrides the `url:` frontmatter key and config `default_url`. |
+| `--override-start-url <url>` | none | Start at this address instead of the one the test recorded, such as a preview build. It replaces an `Open https://…` that starts the first step; later navigations and URL checks stay as they are |
 | `--allow-missing-url` | off | Non-TTY only: start from the browser's current page instead of failing when the first step has no start URL. |
 | `--name <name>` | none | Persist the run under this name. Regex `[a-zA-Z0-9_-]+`. |
 | `--on-lock-conflict <readonly\|fail\|wait>` | `readonly` | Behavior when another user holds the test's edit lock. `readonly` = runs, but saves no new version of the test (any re-authoring stays local), `fail` = exit 2, `wait` = retry every 30 s until released, with no time limit |
 | `--no-adaptive-heal` | healing enabled | Disable adaptive healing after replay failure |
 | `--var-env <name>` | the file's `var_env:`, then the saved default | *(0.11.0)* The environment for this run (`references/test-data.md`) |
-| `--geolocation <code>` | none | *(0.11.0)* Real devices: traffic from a country or city (`US`, `US/AL`). Web tests need `testrun run --remote` (`references/testrun.md` §From another country) |
+| `--geolocation <code>` | none | *(0.11.0)* Real devices: traffic from a country or city (`US`, `US/AL`). Web tests need `testrun run --remote` (`references/testrun-remote.md` §From another country) |
 | `--author` | off | Force authorable steps to re-author; replay-only steps still replay |
 | `--bug-detection <off\|stop\|continue>` | config (`off`) | Flag suspected product bugs while **authoring** (`stop` halts on a confirmed bug; `continue` records it). Replay failures always investigate regardless. |
 | `--policy <file>` / `--policy-id <id>` | none | (0.10.0+) Judge the test's sealed pack against a policy YAML / a Test Manager policy (repeatable). Linted before the run (error = exit 2). A passing run exits `1` on a failing verdict, `3` on an errored one; a `verdict` event precedes `test_md_done`. `references/policy.md` |
@@ -238,7 +190,7 @@ When the user asks "did the test pass?" or "where did it fail?" for a previously
 
 ## Recording a `_test.md` from a live session
 
-If the user runs an ad-hoc objective with §3 `run` and decides to keep it:
+If the user runs an ad-hoc objective with `run` and decides to keep it:
 
 ```bash
 kane-cli run "Search for noise-cancelling headphones on amazon.com" --name amazon-search
@@ -311,7 +263,7 @@ This stream is **not** the one-shot `run` stream. Every line is typed, and the f
 
 | Event | Key fields | Use |
 |---|---|---|
-| `stream_start` *(0.8.17+)* | `cli_version`, `surface: "testmd"` | First line (`references/parsing.md`) |
+| `stream_start` | `cli_version`, `surface: "testmd"` | First line (`references/parsing.md`) |
 | `test_md_step_start` | `step_index` (1-based), `heading`, `ref` | A `## ` step began. `heading` is its title |
 | inner step events | `bifurcation`, `run_start`, `step_start {index}`, `step_event {index, event, detail}`, `step_end {index, status, summary, kind}`, `describe_trigger`, `run_end` | What happened inside the step. A `step_event` with `event: "replay_started"` means the step is replaying its recording. A `bifurcation` instead means it is being authored. The inner `run_end` closes the step, not the file |
 | `test_md_step_end` | `step_index`, `status`, `duration_s`, `failed_sub_step_index`, *(0.11.0)* `how`, `credits` | The step finished. `status` is `passed`, `failed` or `skipped`. `how` is `written` or `replayed` |

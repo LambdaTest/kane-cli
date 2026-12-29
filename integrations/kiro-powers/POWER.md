@@ -1,7 +1,7 @@
 ---
 name: "kane-cli"
 displayName: "Kane CLI — E2E Test Generation & Execution (Web, Android, iOS)"
-description: "Use Kane CLI as one end-to-end (E2E) testing package: generate, execute, prove. GENERATE: design requirement-linked test suites from a PRD, a spec, or a description the user gives (the assurance commands): use-cases, acceptance criteria, scenarios, and runnable `_test.md` tests. Never hand-write Kane test cases. EXECUTE: run plain-English tests on desktop web (a real Chrome browser, the default), the Android emulator and iOS simulator (locally on macOS Apple Silicon, or on the LambdaTest cloud grid from any machine via `kane-cli testrun run --remote`), and real Android and iOS devices in the TestMu AI cloud from any machine (`--target android|ios`). PROVE: every run seals an evidence pack, and `kane-cli cover` reports what is proven against each acceptance criterion. Kane CLI manages Chrome or the device, an AI agent, and a TestMu AI session, then emits structured NDJSON Kiro can parse. Use for regression checks and smoke tests, after changing a web or mobile app to verify the feature works and test the flow, or for any task that needs a real browser or mobile app (navigation, form fills, search, UI checks, screenshots, deploy verification), to author test cases from requirements or a description, or for committable, replay-cached tests (`kane-cli testmd`)."
+description: "Use Kane CLI as one end-to-end (E2E) testing package: generate, execute, prove. GENERATE: design requirement-linked test suites from a PRD, a spec, or a description the user gives (the assurance commands): use-cases, acceptance criteria, scenarios, and runnable `_test.md` tests. Never hand-write a suite of Kane test cases. EXECUTE: run plain-English tests on desktop web (a real Chrome browser, the default), the Android emulator and iOS simulator (locally on macOS Apple Silicon, or on the LambdaTest cloud grid from any machine via `kane-cli testrun run --remote`), and real Android and iOS devices in the TestMu AI cloud from any machine (`--target android|ios`). PROVE: every run seals an evidence pack, and `kane-cli cover` reports what is proven against each acceptance criterion. Kane CLI manages Chrome or the device, an AI agent, and a TestMu AI session, then emits structured NDJSON Kiro can parse. Use for regression checks and smoke tests, after changing a web or mobile app to verify the feature works and test the flow, or for any task that needs a real browser or mobile app (navigation, form fills, search, UI checks, screenshots, deploy verification), to author test cases from requirements or a description, or for committable, replay-cached tests (`kane-cli testmd`)."
 keywords:
   - "kane-cli"
   - "kaneai"
@@ -46,7 +46,7 @@ author: "TestMu AI"
 
 KaneCLI is TestMu AI's end-to-end (E2E) testing package, with three pillars:
 
-1. **Generate**: from a PRD, a spec, or a description, the assurance commands design the suite: use-cases, acceptance criteria, scenarios, and one runnable `_test.md` test per scenario. Never hand-write Kane test cases.
+1. **Generate**: from a PRD, a spec, or a description, the assurance commands design the suite: use-cases, acceptance criteria, scenarios, and one runnable `_test.md` test per scenario. Never hand-write a suite of Kane test cases.
 2. **Execute**: describe a user journey in natural language and KaneCLI runs it on desktop web (a real Chrome browser), an Android emulator, an iOS simulator, or a real Android or iOS device in the TestMu AI cloud.
 3. **Prove**: every run returns a pass or fail backed by a sealed evidence pack, and `kane-cli cover` reports coverage against each acceptance criterion.
 
@@ -56,7 +56,7 @@ This onboarding is written for Kiro to execute on the user's behalf. Walk steps 
 
 Target end state:
 
-1. `kane-cli --version` exits `0` with a version string.
+1. `kane-cli --version` exits `0` with version `0.10.0` or later. On anything older, offer to update it (Step 1) before anything else.
 2. `kane-cli whoami` shows the user is signed in.
 3. `kane-cli config show` reports the project and folder the user wants tests to land in.
 4. (Optional) A `.kiro/hooks/kane-verify.kiro.hook` exists in the user's workspace so deploy-relevant edits trigger a smoke test.
@@ -93,7 +93,7 @@ npm install -g @testmuai/kane-cli
 
 Then re-verify with `kane-cli --version`. Requirements: **Node.js 18+** and **Google Chrome** installed locally (Kane CLI starts Chrome itself; 0.10.23 and earlier need a free port between 9222 and 9230).
 
-**Local mobile app testing is scoped to macOS on Apple Silicon (arm64); the cloud grid lifts that.** The default browser (desktop) target has no host requirement. To drive a native Android or iOS app *locally* the user needs macOS Apple Silicon plus **Xcode 16+** (iOS) or **Android Studio** with one `arm64-v8a` AVD (Android), then `kane-cli login` and `kane-cli doctor --target emulator|simulator --install`. From **any other machine**, a saved mobile `_test.md` suite runs on a HyperExecute emulator/simulator with `kane-cli testrun run … --remote --device-name "<grid device>" --os-version <v> < /dev/null` (needs a HyperExecute plan with macOS runners and `kane-cli plugin install remote-execution`). Load the **`kane-cli-mobile`** steering file for both flows.
+**Local mobile app testing is scoped to macOS on Apple Silicon (arm64); the cloud grid lifts that.** The default browser (desktop) target has no host requirement. To drive a native Android or iOS app *locally* the user needs macOS Apple Silicon plus **Xcode 16+** (iOS) or **Android Studio** with one `arm64-v8a` AVD (Android), then `kane-cli login` and `kane-cli doctor --target emulator|simulator --install`. From **any other machine**, a saved mobile `_test.md` suite runs on a HyperExecute emulator/simulator with `kane-cli testrun run … --remote --device-name "<grid device>" --os-version <v> --agent` (needs a HyperExecute plan with macOS runners and `kane-cli plugin install remote-execution`). Load the **`kane-cli-mobile`** steering file for both flows.
 
 Common install failures:
 
@@ -252,7 +252,8 @@ Row rules:
 | No credits left | Available credits is 0 | Yes | Point to https://www.testmuai.com/pricing/ to pick a plan |
 | Low credits | Available credits under 100 | No | One warning line on the card |
 | Could not check credits | `balance` failed, sign-in is fine | No | Say `couldn't check`, then carry on |
-| CLI older than this power needs | `kane-cli --version` is below a minimum this power notes for a feature | No | `npm install -g @testmuai/kane-cli@latest` |
+| kane-cli older than 0.10.0 | `kane-cli --version` | Yes: this power doesn't cover it | Offer to run `npm install -g @testmuai/kane-cli@latest`, then check again |
+| kane-cli older than a feature the request needs | `kane-cli --version` against the release marked on that feature | Only for that feature | The same update |
 | Mobile tooling or grid plugin not ready | A failing row in the doctor output | Yes, for that request | The fix line the doctor output names |
 
 When a problem stops the run, do not launch. Show the card, offer the fix, and wait. After sign-in, run the ready check again and show the card.
@@ -291,9 +292,9 @@ Three ways Kiro uses it:
 
 1. **Ad-hoc browser tasks — `kane-cli run`.** One-shot natural-language objectives. The process exits when the agent reports `run_end`. Use this for navigation, form fills, search, verification, screenshots, data extraction, and deploy smoke tests.
 2. **Committable, replayable tests — `kane-cli testmd`.** Tests live as `_test.md` files in the repo. The first run authors each step (agent figures the page out); every later run replays from a cache — no agent, no LLM cost, much faster. Use this for regression suites, CI gates, and validation hooks.
-3. **Test-case authoring — the assurance commands.** Turns requirement documents, or a description the user gives in chat, into designed, requirement-linked `_test.md` tests: a document is ingested (a chat description is first written to `requirements/<feature>.md` in the user's words), the extracted use-cases are reviewed, `kane-cli design tests` designs them, the designed tests are reviewed, the variables design declared are filled, and `kane-cli testrun run … < /dev/null` authors and replays them. **No browser is launched by design.** Never hand-draft cases in chat or a scratch file. Load `steering/kane-cli-assurance.md`.
+3. **Test-case authoring — the assurance commands.** Turns requirement documents, or a description the user gives in chat, into designed, requirement-linked `_test.md` tests: a document is ingested (a chat description is first written to `requirements/<feature>.md` in the user's words), the extracted use-cases are reviewed, `kane-cli design tests` designs them, the designed tests are reviewed, the variables design declared are filled, and `kane-cli testrun run … --agent` authors and replays them. **No browser is launched by design.** Never hand-draft cases in chat or a scratch file. Load `steering/kane-cli-assurance.md`.
 
-Use `--agent` for `run` and `testmd run`. `testrun run` emits NDJSON when **stdin** is not a TTY (0.8.21+ also takes `--agent`, which selects the same stream), so every `testrun run` line ends in `< /dev/null` (bash and zsh: macOS, Linux, Git Bash; in cmd.exe write `< NUL`; from PowerShell run it through cmd: `cmd /c "kane-cli testrun run … < NUL"`). Check the first stdout line: on 0.8.17+ it is `{"type":"stream_start"…}`. A prose plan there instead means the CLI is in terminal mode: it shows the human view and, after a real run, opens an evidence table that waits until `q` or Esc, so the process never exits on its own; stop it and rerun with the redirect. An empty stdout with a message on stderr is a usage error: read it. Assurance conversational commands use `--mode agent`.
+Use `--agent` for `run`, `testmd run` and `testrun run`. On `testrun run` it matters most: without it a terminal shows the human view and then an evidence table that waits for `q` or Esc, so the process never exits by itself. The first stdout line is `{"type":"stream_start"…}`. An empty stdout with a message on stderr is a usage error: read it. Assurance conversational commands use `--mode agent`.
 
 Other capabilities to know about:
 
@@ -377,7 +378,7 @@ kane-cli bugs mark BUG-12 rca-wrong --agent                   # real | not-real 
 kane-cli bugs note BUG-12 "<what is actually wrong>" --agent  # the next diagnosis reads the latest note
 
 # Batch runs — many _test.md files, one execution, one evidence pack
-kane-cli testrun run [paths...] [--match <regex>] [--tags <list>] [--parallel <n>] [--dry-run] < /dev/null
+kane-cli testrun run [paths...] [--match <regex>] [--tags <list>] [--parallel <n>] [--dry-run] --agent
 
 # Evidence packs
 kane-cli evidence validate <execution-id-or-path> --json     # exit 0 valid / 1 invalid / 2 not found
@@ -425,7 +426,7 @@ kane-cli run "Go to {{app_url}}/dashboard, store the welcome message as 'welcome
 **Suite run** — several saved tests as one execution:
 
 ```bash
-kane-cli testrun run --tags smoke --parallel 4 --headless < /dev/null
+kane-cli testrun run --tags smoke --parallel 4 --headless --agent
 ```
 
 One summary, one exit code (`0` all passed · `1` any failure · `2` invalid plan · `3` cancelled), one sealed evidence pack in `.testmuai/evidence/`.
@@ -435,7 +436,7 @@ For `_test.md` examples and the full `kane-cli testmd` reference, load **`kane-c
 # Best practices
 
 - **Start every session with the ready check and end every run with its result card** (see **Every session**). Put `KANE_CLI_USER_AGENT=kiro` inline on every command.
-- Use `--agent` on `run` and `testmd run`; end every `testrun run` line in `< /dev/null` (stdin not a TTY selects NDJSON, and the first stdout line must be `stream_start`); use `--mode agent` for conversational Assurance commands.
+- Use `--agent` on `run`, `testmd run` and `testrun run`; use `--mode agent` for conversational Assurance commands.
 - **Include the starting URL in the objective.** Don't assume the agent knows where to start.
 - **Use imperative verbs:** "go to", "click", "type", "store as", "assert".
 - **Use the `store … as '<name>'` pattern** for any value you want back. Vague phrasing won't persist.

@@ -1,6 +1,6 @@
 # Testing the kane-cli skill and installer
 
-Two layers. The automated layer runs on every pull request and needs nobody. The manual layer is a matrix of agents, operating systems and cases that a person walks through before a release, because only a person can judge what an agent actually said.
+Three layers. The automated layer runs on every pull request and needs nobody. The skill checks score a real agent on everyday requests, whenever the skill changes. The manual layer is a matrix of agents, operating systems and cases that a person walks through before a release, because only a person can judge what an agent actually said.
 
 ## 1. Automated (every pull request)
 
@@ -16,10 +16,15 @@ The `Skill installer tests` workflow runs this on **ubuntu, macos and windows**,
 | `lib/strip-install.mjs` | Turning the strip on wraps an existing status line, keeps every other setting, backs up once, is safe to run twice. Turning it off restores the original exactly |
 | `lib/strip-prompt.mjs` | The installer asks only a person at a terminal. Unattended installs never ask and never turn the strip on. A missing answer is a no |
 | `lib/agent-config.mjs` | Preferences merge, unknown keys kept, bad values rejected with the allowed list, seeding never overwrites |
+| `skills/` | `SKILL.md` stays short, every page it names exists and can be reached, no notes about releases before 0.10 |
 | `skills/scripts/preflight.sh` | Section order, a missing kane-cli, the mobile and grid flags, parallel calls, temp folder cleanup (Linux, macOS) |
 | `skills/scripts/preflight.ps1` | The same contract, run for real under Windows PowerShell against a stand-in `kane-cli.cmd` (Windows only) |
 
 Refresh the fixtures when the kane-cli stream changes: capture `kane-cli run`, `testmd run` (twice) and `testrun run` with `--agent` or piped stdout, then replace home paths, internal hosts, share tokens and ids before committing. The repo is public.
+
+## 1b. The skill checks (when the skill changes)
+
+`checks/` gives 16 everyday requests to a real agent, with a stand-in `kane-cli` that spends no credits, and scores the commands it ran, what it told the person and how much of the skill it had to read. Run it before and after an edit: `cd skill-installer/checks && node run.mjs`. See `checks/README.md`. It doesn't run on pull requests, because it uses a model.
 
 ## 2. Manual matrix (before a release)
 

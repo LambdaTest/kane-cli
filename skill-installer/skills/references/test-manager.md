@@ -9,7 +9,7 @@
 
 Every kane-cli session uploads to a TestmuAI **Test Manager (TMS)** test case. The session lands inside a **project** (required) and optionally a **folder** inside that project. This page is the agent-facing surface for everything that touches TMS: where the run ends up, how to browse and create projects/folders programmatically, and the event the run-startup gate emits when nothing is configured.
 
-Field names below are for parsing only — translate to plain language for the user, per the §5 rule in `SKILL.md`.
+Field names below are for parsing only — translate to plain language for the user, per SKILL.md §1.
 
 ---
 
@@ -23,7 +23,7 @@ After a successful upload, the terminal `run_end` event of `kane-cli run` carrie
 
 For `testmd run`, the `test_md_summary` / `test_md_done` events carry no `test_url`; they carry a `share_url` when the upload made one — a 7-day, no-login link suitable for CI artifacts.
 
-Surface `test_url` (and `share_url` when present) as a "View in Test Manager" line per the §1.4 results table in `SKILL.md`. Never paste raw URLs into the middle of a summary — they belong in the results table.
+Surface `test_url` (and `share_url` when present) as a "View in Test Manager" line in the result card (SKILL.md §6). Never paste raw URLs into the middle of a summary — they belong in the results table.
 
 **Replays publish evidence, not uploads.** A pure replay of an authored `testmd` test skips the upload pipeline (and skips the project/folder gate entirely — no `project_folder_auto_defaulted` event fires for it), but its sealed evidence pack still publishes to the test's own project automatically (`test_md_evidence_ingest` event, informational). The dashboard therefore shows execution history even for cache-replayed runs. `testrun` executions publish one pack for the whole batch the same way.
 
