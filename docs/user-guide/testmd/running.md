@@ -51,7 +51,7 @@ Every flag accepted by `kane-cli testmd run`:
 | `--local-context <file>` | path | `<cwd>/.testmuai/context.md` | Override the local context file. |
 | `--variables <json>` | JSON string | none | Inline variables JSON for this run. |
 | `--variables-file <path>` | path | none | Load variables from a JSON file. |
-| `--dataset-id <id>` / `--dataset-row <_id>` | string | the file's `dataset:` | The Test Manager dataset row that fills the test's `${column}` parameters. See [Dataset rows](../variables-and-context.md#dataset-rows-column). |
+| `--dataset-id <id>` / `--dataset-row <_id>` | string | the file's `dataset:`, then the test's default dataset *(0.11.1)* | The Test Manager dataset row that fills the test's `${column}` parameters. See [Dataset rows](../variables-and-context.md#dataset-rows-column). |
 | `--var-env <name>` | string | the file's `var_env:`, then `ENVIRONMENT_ID` *(0.11.1)*, then the saved default | *(0.11.0)* The environment that fills `{{environment.name}}` and `{{secrets.env.name}}`, such as `staging`. See [Environments](../test-data.md#environments). |
 | `--geolocation <code>` | string | none | *(0.11.0)* Real devices: send the test's traffic through a country or city (`US`, `US/AL`). For web tests use `testrun run --remote`. See [Running from another country](../remote-execution.md#running-from-another-country). |
 | `--assertion-failure-mode <mode>` | `stop` \| `continue` | config value (`stop`) | What a failed assertion does while authoring. `continue` marks it failed and runs the later steps; the test still ends failed. Replay always stops. |

@@ -120,7 +120,15 @@ kane-cli takes the value from the first of these that has it: the dataset row, t
 
 ### Datasets
 
-When a test that writes `${name}` is saved to Test Manager, its parameters become the test's **default dataset**, with your values as the first row. Add rows in Test Manager, then run with one:
+When a test that writes `${name}` is saved to Test Manager, its parameters become the test's **default dataset**, with your values as the first row.
+
+*(0.11.1)* From then on, `testmd run` and `testrun run` take the test's values from that row, unless you name another dataset:
+
+- **To change a value,** edit the first row in Test Manager. A new value under `parameters:` in the file isn't used.
+- **To add a `${name}`,** add its column in Test Manager too. With the name only in the file, the run stops with `TEST_DATA_MISSING` and exit `2`.
+- **The file's `parameters:` still count** for a test that isn't saved in Test Manager yet, a test with no default dataset, and a run with `--local` or without a sign-in.
+
+To use other values, add rows in Test Manager and run with one:
 
 ```bash
 kane-cli datasets list                                  # this project's datasets
@@ -131,7 +139,7 @@ kane-cli testmd run checkout_test.md --dataset-id <dataset id> --dataset-row <ro
 - `datasets list` takes `--search <text>` and `--project <id>`. `datasets show` takes `--version <id>` and `--rows <n>` (100 by default).
 - Datasets are read-only here: create and edit them in Test Manager. Editing one gives its rows new ids.
 - One run uses one row. Running a test once for every row isn't supported yet.
-- With a dataset, every `${name}` must be one of its columns. A missing column doesn't fall back to a default.
+- With a dataset, the default one included, every `${name}` must be one of its columns. A missing column doesn't fall back to `parameters:`.
 
 ## The check before a run
 

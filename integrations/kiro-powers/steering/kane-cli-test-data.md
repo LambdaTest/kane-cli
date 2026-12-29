@@ -57,8 +57,8 @@ parameters:            # root only: name: value (text, number, true/false), neve
 ---
 ```
 
-- `${name}` is filled by the first of: the dataset row, the file's `parameters:`, `.testmuai/parameters/`, `~/.testmuai/kaneai/parameters/`, Test Manager. With a dataset, every `${name}` must be one of its columns: nothing falls back.
-- Saving a test that writes `${name}` makes its **default dataset** in Test Manager (event `test_md_default_dataset`). To run another row: `datasets show <id>`, then `--dataset-id <id> --dataset-row <row _id>`.
+- `${name}` is filled by the first of: the dataset row, the file's `parameters:`, `.testmuai/parameters/`, `~/.testmuai/kaneai/parameters/`, Test Manager. With a dataset, the default one included, every `${name}` must be one of its columns: nothing falls back.
+- Saving a test that writes `${name}` makes its **default dataset** in Test Manager (event `test_md_default_dataset`). *(0.11.1)* From then on a run takes the values from its first row, and a new value under `parameters:` in the file isn't used: tell the user to change the row in Test Manager. A new `${name}` that is only in the file stops the run (`TEST_DATA_MISSING`, `not_a_dataset_column`, exit `2`) until the dataset has its column. The file's `parameters:` still count with `--local`, without a sign-in, and for a test that isn't saved yet or has no default dataset. To run another row: `datasets show <id>`, then `--dataset-id <id> --dataset-row <row _id>`.
 - `--dataset-row` alone works only when the file has a `dataset:` key.
 - One run uses one row. There is no "run every row": never promise it.
 

@@ -183,7 +183,7 @@ kane-cli run "Create a project named Demo {{smart.random_int}} and verify it app
 
 ### Dataset rows: `${column}`
 
-> From 0.11.0, `${name}` can also take its value from the test's own `parameters:`, with no dataset. See [Parameters and datasets](./test-data.md#parameters-and-datasets).
+> From 0.11.0, `${name}` can also take its value from the test's own `parameters:`, with no dataset. From 0.11.1, a test that is saved in Test Manager uses the first row of its default dataset when you name no other. See [Parameters and datasets](./test-data.md#parameters-and-datasets).
 
 A Test Manager **dataset** is a table whose columns fill the `${column}` parameters in a test. A run uses one row:
 
