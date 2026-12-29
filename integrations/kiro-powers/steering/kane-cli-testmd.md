@@ -4,7 +4,7 @@ Load this steering file whenever the user wants a **committable, reproducible** 
 
 The single rule governing this framework: **a `_test.md` is a Markdown file a human can edit, the agent can author/replay, and git can version-control. Treat it as a first-class source artifact, not a transient invocation.**
 
-`kane-cli run` is the **primary** mode — one-shot, ephemeral. `testmd` is the **secondary** mode — tests live as `_test.md` files on disk, each step is cached on the first run, and every later run **replays from cache** with no LLM cost.
+`kane-cli run` is the **primary** mode — one-shot, ephemeral. `testmd` is the **secondary** mode — tests live as `_test.md` files on disk, each step is cached on the first run, and every later run **replays from cache**, for few credits or none.
 
 ---
 
@@ -20,7 +20,7 @@ The decision is binary: once a test exists as a `_test.md` file, every later inv
 | "regression test", "smoke test", "make this replayable" | ✅ `testmd` |
 | "this is a test", "test the X flow end-to-end" (suite-shaped) | ✅ `testmd` |
 | "verify on every commit / in CI" | ✅ `testmd` |
-| "I want to re-run this later without paying LLM cost again" | ✅ `testmd` (replay cache) |
+| "I want to re-run this later without paying the authoring cost again" | ✅ `testmd` (replay cache) |
 | "same login should be reused across tests" | ✅ `testmd` with `@import ./helpers/login.md` |
 | "run this once", "check if X works right now", "try X" | ❌ `kane-cli run` |
 | "search for X", "click X", "fill X", "verify X" (one-shot phrasing) | ❌ `kane-cli run` |
@@ -352,7 +352,7 @@ Rules (each break is a parse error, exit `2`):
 
 # Replay vs author (the cache model)
 
-The first run of every step **authors**: the agent figures out the page and saves a recording in `output-<stem>/.internal/`. On every subsequent run, Kane CLI tries to **replay** — no agent, no LLM cost.
+The first run of every step **authors**: the agent figures out the page and saves a recording in `output-<stem>/.internal/`. On every subsequent run, Kane CLI tries to **replay**: much faster, and for few credits or none. When something breaks on replay, load `steering/kane-cli-replay-and-heal.md`.
 
 ## A step replays iff
 
@@ -378,7 +378,7 @@ Practical consequence: a one-line tweak at the top of a long test re-authors the
 
 A replay can fail when the site shifts under you:
 
-- **Adaptive healing** — enabled by default: three shrinking replay windows, then re-author authorable steps. Use `--no-adaptive-heal` to disable it.
+- **Adaptive healing** is on by default: a step that can't be replayed any more is written again, and so are the steps after it. *(0.11.1)* A false check on a value the author wrote fails instead. Use `--no-adaptive-heal` to turn healing off.
 
 Every failed replay is also **investigated automatically** — a failure record (error, page state, console/network pointers) is written into the run's evidence pack, so you can explain *why* the replay broke. The diagnosis also remembers the application bugs it finds as `BUG-<n>` refs; to see the bugs a test has hit and correct a wrong diagnosis, load the `kane-cli-bugs` steering file.
 
@@ -505,7 +505,7 @@ Why each flag:
 - `--agent` — NDJSON to stdout, no TUI. Auto-enabled when stdin is non-TTY but pass it explicitly.
 - `--headless` — Chrome runs without a window.
 - `--on-lock-conflict wait` — block instead of failing if a teammate is editing the same test.
-- Adaptive healing recovers replay failures by default; `--no-adaptive-heal` opts out.
+- Adaptive healing repairs a step that can't be replayed by default; `--no-adaptive-heal` opts out.
 
 One non-TTY behavior to know (Kiro always runs Kane CLI non-TTY): the first step needs a resolvable start URL (the `url:` frontmatter key, the `--url` flag, or a site named in the step's prose) or the run fails — pass `--allow-missing-url` to start from the current page instead.
 
@@ -594,7 +594,7 @@ When the agent surfaces a parse error, repeat the message verbatim, point at the
 
 ## Replay policy and completion
 
-Adaptive healing is enabled by default: after a replay failure the runner tries up to three shrinking replay windows, then full re-authoring of authorable steps. `--no-adaptive-heal` disables this recovery. Retired `--retry` and `--retry-count` are accepted only to print a notice; they do not enable healing or change the fixed budget.
+Adaptive healing is enabled by default: a step that can't be replayed any more is written again, and so are the steps after it. *(0.11.1)* A false check on a value the author wrote fails instead. `--no-adaptive-heal` turns healing off. What heals, what fails and what each message means: `steering/kane-cli-replay-and-heal.md`. Retired `--retry` and `--retry-count` are accepted only to print a notice; they do not enable healing or change the fixed budget.
 
 Headings marked `@db`, `@api`, `@js`, `@smartui`, `@network_query`, or `@network_assertion` are replay-only. They still replay under `--author`, downstream divergence and adaptive healing. Missing recordings cannot be re-authored through these markers: restore the recording or recreate it through the originating workflow. Do not delete their tapes to force authoring; adding a marker does not create an operation.
 
@@ -614,7 +614,7 @@ This stream is **not** the one-shot `run` stream. Every line is typed, and the f
 | `test_md_step_start` | `step_index` (1-based), `heading`, `ref` | A `## ` step began. `heading` is its title |
 | inner step events | `bifurcation`, `run_start`, `step_start {index}`, `step_event {index, event, detail}`, `step_end {index, status, summary, kind}`, `describe_trigger`, `run_end` | What happened inside the step. A `step_event` with `event: "replay_started"` means the step is replaying its recording. A `bifurcation` instead means it is being authored. The inner `run_end` closes the step, not the file |
 | `test_md_heal_try` *(0.11.0)* | `try`, `failed_at`, `author_from`, `complete_reauthor` | A replay failed and healing starts again from `author_from` |
-| `test_md_step_end` | `step_index`, `status`, `duration_s`, `failed_sub_step_index`, *(0.11.0)* `how` (`written` or `replayed`), `credits` | The step finished. `status` is `passed`, `failed` or `skipped` |
+| `test_md_step_end` | `step_index`, `status`, `duration_s`, `failed_sub_step_index`, *(0.11.0)* `how` (`written` or `replayed`), `credits`, *(0.11.1)* `reason` (why it failed), `note` (what a repair changed) | The step finished. `status` is `passed`, `failed` or `skipped` |
 | `test_md_evidence_ingest`, `test_md_bundle_sync` | `status` | Informational, before the summary |
 | `test_md_summary` | `overall_status`, `duration_s`, `steps: {total, passed, failed, skipped, replay_decisions, author_decisions}` | The numbers for the card. `replay_decisions` is how many steps replayed, `author_decisions` how many were authored |
 | `test_md_done` | `overall_status`, `duration_s`, `session_id`, `share_url?` | Completion. Always the last line. `share_url` is absent on a pure replay |
@@ -643,7 +643,7 @@ Present every `testmd run` result as this card. The rules for every card in the 
 
 | Counts | Say |
 |---|---|
-| All replayed | `Replayed from its recording, no AI cost` |
+| All replayed | `Replayed from its recording` |
 | All authored | `Recorded for the first time. The next run replays in seconds` |
 | Both | `<r> steps replayed, <a> re-recorded because the test changed from there` |
 

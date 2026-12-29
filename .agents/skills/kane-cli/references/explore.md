@@ -78,6 +78,8 @@ Add these to `explore run` only when the person's request needs them:
 | An app on `localhost` or a private network | `--tunnel-name <name>`, through a LambdaTest tunnel on the person's machine (below) |
 | To explore from this machine | `--local-orchestration` (Chrome here, `--headless` for no window; or `--browser remote` for cloud browsers). The command then waits for the run to end (§1), and Ctrl+C stops it |
 
+**Certificates (0.11.1+).** Cloud browsers accept a certificate Chrome doesn't trust (self-signed, expired). To make them check, pass `--no-ignore-cert-errors`. Chrome on this machine checks: `--ignore-cert-errors` turns that off, for a test environment only, and only on the person's word.
+
 ### An app on `localhost` or a private network
 
 (Which tunnel every kind of run needs: `references/tunnel.md`.) The cloud's browsers can't reach it on their own: they reach it through a LambdaTest tunnel (LT) running on the person's
@@ -129,7 +131,7 @@ A run is `queued` (waiting for its machine), `running` or `stopped`. A stopped r
 `completed` (it ran out of work), `budget` (`--max-leases` or a built-in limit reached), `user_stop`, `stopped_before_start` (stopped while
 queued), `heartbeat_lost` (it stopped reporting), `timeout`, or `failed:<reason>` (for example `failed:secrets_missing`,
 `failed:setup_failed`: the sign-in in `--deps` didn't work, or `failed:vm_never_started`: HyperExecute never started it,
-so run it again). Say it to the person in plain words.
+so run it again). *(0.11.1)* A run that couldn't try anything ends `failed:runner_error` with exit 1, where it was `completed` with exit 0 before. The message says why: the start address went to another site (`site.redirected_offsite`: offer to run again with `--allow-domain <that host>`), the page had nothing to use (`site.no_controls`), everything on it was out of bounds, often a human check (`site.nothing_in_scope`), or the pages stayed blank (`site.pages_unsettled`). Say it to the person in plain words.
 
 - **Stop it:** `kane-cli explore stop <exploration-id> --agent` stops a queued run at once, and asks a running one to
   stop cleanly (its work in hand finishes and is kept). It waits for that, unless you pass `--no-wait`. It emits

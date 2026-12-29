@@ -164,7 +164,7 @@ Default when uncertain: **Visual** — that's what the agent does too.
 
 ## A first run checks itself (0.11.0+)
 
-When Kane CLI writes a step for the first time, on web or mobile, the step also fails if the run didn't do what it says: an extra action got there, a different number was typed, quoted text isn't on the page exactly, a check never ran or read nothing, the check or click was on another item than the one the step made, an asked-for action never happened, or the run ended on a server error page, an address that didn't load or another site. Read the reason, then fix the **wording**: name the missing action as its own step, quote text exactly as the page shows it, give values in full. Don't rerun unchanged. A passing summary marks what the run had to add with `(added by the agent: …)`: offer to put those actions in the test. Replays, healed steps and explorations aren't checked this way.
+When Kane CLI writes a step for the first time, on web or mobile, the step also fails if the run didn't do what it says: an extra action got there, a different number was typed, quoted text isn't on the page exactly, a check never ran or read nothing, the check or click was on another item than the one the step made, an asked-for action never happened, or the run ended on a server error page, an address that didn't load or another site. Read the reason, then fix the **wording**: name the missing action as its own step, quote text exactly as the page shows it, give values in full. Don't rerun unchanged. A passing summary marks what the run had to add with `(added by the agent: …)`: offer to put those actions in the test. Replays and explorations aren't checked this way; healed steps are from 0.11.1.
 
 ## Do / Don't
 

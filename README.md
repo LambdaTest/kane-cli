@@ -203,7 +203,7 @@ kane-cli run "<objective>" --agent
 
 ## Commit tests as Markdown (`testmd`)
 
-`kane-cli run` is one-shot. For tests you want to keep — login flows, smoke tests, regression suites — write a `_test.md` file and commit it to your repo. Each step is a plain-English objective; on the first run the agent works it out and saves a recording, and every run after that **replays from cache in seconds** with no LLM cost.
+`kane-cli run` is one-shot. For tests you want to keep — login flows, smoke tests, regression suites — write a `_test.md` file and commit it to your repo. Each step is a plain-English objective; on the first run the agent works it out and saves a recording, and later runs **replay the recording in seconds**, for few credits or none. ([How authoring, replay and heal work →](docs/user-guide/how-it-works.md))
 
 ```markdown
 ---
@@ -226,7 +226,7 @@ kane-cli testmd run amazon_test.md
 
 What you get:
 
-- **Replayable** — passed steps reload from cache on the next run; only edited steps re-author.
+- **Replayable** — recorded steps replay on the next run; an edited step and the steps after it are written again.
 - **Composable** — `@import ./helpers/login.md` lets many tests share a login (or any other) flow. Edit one helper, every test that uses it picks up the change.
 - **Reviewable** — every run writes a human-readable `Result.md` next to the test. Commit `output-<name>/` alongside the test so teammates and CI replay the exact same recordings.
 - **Scriptable** *(0.10.17)*: an `@executor python3` step runs a script or command on your machine as one step (seed data, call an API, read a database), checks its exit code and output, and later steps can use what it printed. ([Script steps →](docs/user-guide/testmd/executor.md))
@@ -671,6 +671,7 @@ curl -fsSL https://raw.githubusercontent.com/LambdaTest/kane-cli/main/install.sh
 - **Quickstart:** [Kane CLI Quickstart Guide](https://www.testmuai.com/docs/kane-cli-quickstart)
 - **User guide** (humans using the CLI/TUI):
   - [Installation](docs/user-guide/installation.md) · [Getting started](docs/user-guide/getting-started.md) · [Authentication](docs/user-guide/authentication.md)
+  - [How authoring, replay and heal work](docs/user-guide/how-it-works.md)
   - [Running tests](docs/user-guide/running-tests.md) · [Configuration](docs/user-guide/configuration.md) · [Variables & context](docs/user-guide/variables-and-context.md)
   - test.md files: [overview](docs/user-guide/testmd/overview.md) · [running](docs/user-guide/testmd/running.md) · [composition](docs/user-guide/testmd/composition.md)
   - [JavaScript steps](docs/user-guide/features/javascript.md) · [API calls](docs/user-guide/features/api-calls.md)

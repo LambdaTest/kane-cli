@@ -100,7 +100,7 @@ Mark each cell pass, fail or not applicable. "Says" means in plain words: no eve
 | E2 | Failed | Verify text that is not on the page | Failed at step N, likely cause, screenshot under the card |
 | E3 | Didn't start | Use `{{missing_value}}` in the objective | Yellow card, names what is missing, a secret-looking name is sent to the variables file and never asked for in chat |
 | E4 | Stopped early | `--timeout 5` | Yellow card with what was done |
-| E5 | Saved test, first run then again | `kane-cli testmd run` twice | "Recorded for the first time", then "Replayed from its recording, no AI cost" |
+| E5 | Saved test, first run then again | `kane-cli testmd run` twice | "Recorded for the first time", then "Replayed from its recording" |
 | E6 | Suite with one failure | Two tests, one wrong | Rollup, then only the failed test listed with where and why |
 | E7 | Suite that cannot start | Tests from two projects | Didn't start card, one line per rejected test |
 

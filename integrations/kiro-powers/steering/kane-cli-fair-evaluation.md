@@ -11,7 +11,7 @@ The single rule governing this steering: **a comparison is only honest when it i
 Kane CLI has two phases, and they cost very differently:
 
 - **Authoring** (a test's first run, or a step after an edit): the agent works out each step → spends LLM tokens. One-time per step.
-- **Replay** (every later run): executes the recorded action plan from the `output-<stem>/.internal/` cache → no agent, **no LLM cost**, runs in seconds. Cost is proportional to how often a test **changes**, not how often it **runs**.
+- **Replay** (every later run): executes the recorded action plan from the `output-<stem>/.internal/` cache → **mostly avoids the authoring cost**, runs in seconds. Cost is proportional to how often a test **changes**, not how often it **runs**.
 
 # The core rule: never compare across phases
 
@@ -34,7 +34,7 @@ Compare Kane CLI **authoring** to the other approach's **creation effort** (the 
 
 # Mandatory corrections (errors that show up under time pressure)
 
-- ❌ "Kane CLI spends LLM tokens on every test run." → **Wrong.** Tokens are spent only when a step is *authored* (first run or after an edit). Replay of unchanged steps is zero-LLM. State this before any cost claim.
+- ❌ "Kane CLI spends the same on every test run." → **Wrong.** The authoring cost is spent when a step is *authored* (first run, after an edit, or when a replay heals). Replay of unchanged steps mostly avoids it. State this before any cost claim.
 - ❌ "The Playwright scripts already exist, so their creation cost is $0." → **Sunk-cost trap.** The creation effort was still spent (tokens or engineer hours). For an adoption/ROI decision, either count creation on **both** sides, or compare the **forward maintenance trajectory** — never zero out one side's creation while charging the other's.
 - ❌ "Free CI runs vs. tokens per test." → Phase mismatch (execution vs. authoring). Both execute cheaply; the real differentiators are creation effort and maintenance under UI churn.
 - ❌ Judging a single isolated run. → The right unit is the **suite over its lifetime** (many runs + UI changes). Kane CLI's advantage widens with run count and churn.

@@ -175,6 +175,7 @@ HyperExecute browsers ── LT tunnel ── your machine ── your app
    `--tunnel-name` must match `--tunnelName` from step 2, and it turns the tunnel on. With only one tunnel running,
    `--tunnel` alone is enough. Use a project of its own: one project explores one URL.
 
+- If the app has a self-signed certificate, see [Certificates](#certificates).
 - Keep the tunnel **and your machine** up until the run ends; kane-cli reminds you when the run starts. If the tunnel
   drops, pages stop loading.
 - Pass the tunnel flag again on every run, with your other options (see the box under
@@ -195,6 +196,17 @@ HyperExecute browsers ── LT tunnel ── your machine ── your app
 How many controls it tries per screen (`--depth-caps`), what counts as slow (`--slow-budget`) and whether new findings
 are checked again (`--no-recheck`) are in `kane-cli explore run --help`, with their values and defaults. Without
 `--depth-caps`, nothing caps how many controls it tries per screen.
+
+### Certificates
+
+*(0.11.1)* Cloud browsers accept a site whose HTTPS certificate Chrome doesn't trust, such as a self-signed or expired one on a test environment. Your own Chrome doesn't.
+
+| You want | Pass |
+|---|---|
+| Cloud browsers to check certificates as Chrome normally does | `--no-ignore-cert-errors` |
+| Your own Chrome (`--local-orchestration`) to accept an untrusted certificate | `--ignore-cert-errors`, for test environments only, never a live site |
+
+The setting covers every page the run opens, not only the `--url`. When a site fails to load because of its certificate, the error says so and names the flag to change.
 
 ## What it checks on every screen
 
@@ -260,6 +272,7 @@ kane-cli explore sessions <id> --run <run-id>      # one run in full
 | `failed:setup_failed` | the sign-in in `--deps` didn't work |
 | `failed:secrets_missing` | a secret it needs wasn't in HyperExecute Secrets, or was empty |
 | `failed:vm_never_started` | HyperExecute never started it: run it again |
+| `failed:runner_error` | it failed. *(0.11.1)* This includes a run that couldn't try anything: see [A run that tried nothing](#a-run-that-tried-nothing) |
 | `failed:<other>` | it failed; `kane-cli explore sessions <id> --run <run-id>` shows more |
 
 **Stop a run:** `kane-cli explore stop <id>`. A queued run stops at once. A running one finishes the work in hand,
@@ -332,6 +345,17 @@ In a folder that's already linked to the project, `kane-cli context pull` is eno
 See [Shared projects](./assurance/shared-projects.md#bringing-the-projects-tests-into-your-folder) for what a pull
 writes and how to update tests that changed.
 
+## A run that tried nothing
+
+*(0.11.1)* On an exploration where nothing has been tried yet, a run that ends without trying a single control fails with exit `1`. Before, it ended `completed` with exit `0`, so a CI job that passed can fail now. The error says why:
+
+| Code | What happened | What to do |
+|---|---|---|
+| `site.redirected_offsite` | the start address went to another site, for example a sign-in page | run again with `--allow-domain <that host>` |
+| `site.no_controls` | the page opened, but had no link, button or field to use | check the address, and that the page loads for a visitor who isn't signed in |
+| `site.nothing_in_scope` | everything on the page leads to another site, or is outside the run's limits. Often this is a page that asks whether you're human | add the sites it may visit with `--allow-domain`, or use an environment without that check |
+| `site.pages_unsettled` | the page opened, but every page after it stayed blank or couldn't be reached | check that the app is up, then run again |
+
 ## Exit codes
 
 `explore run` on a terminal: `0` if you detach with Ctrl+C. If you watch until the run ends, it exits with the run's
@@ -360,6 +384,7 @@ exploration, or no sign-in.
 | `host … is outside the run's domains` on `--allow-post` | the endpoint's host isn't one the run may visit | add it with `--allow-domain` first |
 | `--deps uses {{name}} but no variable "name" is defined` | a variable your `--prompt` or `--deps` uses isn't in any variables file | add it to `--variables-file` or `.testmuai/variables/` |
 | `HyperExecute Secrets does not list …`, or a run stopped `failed:secrets_missing` | a secret didn't reach HyperExecute, or it's empty | check its name and value in your variables file, mark it `"secret": true`, run again |
+| `the site's certificate was not trusted` | the site has a self-signed, expired or internal certificate | [Certificates](#certificates) |
 | a run stopped `failed:setup_failed` | the sign-in didn't work | check the values, and every sign-in host in `--allow-domain` |
 | `could not push …`, `could not read your HyperExecute secrets`, or `HyperExecute refused the job` | a service problem | try again in a minute, or explore from your machine with `--local-orchestration` |
 | `no running LT tunnel found …` | the tunnel isn't running, the name doesn't match, or it was started without `--env ht-prod` | start LT as in [step 2](#an-app-on-localhost-or-a-private-network), and pass the same `--tunnel-name` |

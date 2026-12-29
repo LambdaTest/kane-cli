@@ -49,7 +49,7 @@ While that runs, a quick tour, since this is your first time.
 **What kane-cli does**
 - **Runs:** you describe a goal in plain English, a real browser (or a mobile app) carries it out, and you get a pass or fail with proof. ← you are here
 - **Authoring:** keep any flow as a `_test.md` file. Each step is plain English, and the file lives in your repo next to your code.
-- **Replays:** the first run of a saved test records it. Every run after that replays the recording in seconds, with no AI cost. One test or a whole suite, on your machine or on the cloud grid.
+- **Replays:** the first run of a saved test records it. Every run after that replays the recording in seconds, for few credits or none. One test or a whole suite, on your machine or on the cloud grid.
 - **Assurance:** start from a requirements doc instead. kane-cli extracts the use-cases, designs tests linked to each requirement, and reports what is proven and what is still owed.
 
 **Test Manager:** every run is saved as a test case in your TestMu AI account, in the project shown above, with its screenshots and run details. Your team sees the history, and each run gets a link you can share.

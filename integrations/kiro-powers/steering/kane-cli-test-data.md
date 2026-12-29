@@ -43,7 +43,7 @@ Setting a plain value changes it for the whole organization in Test Manager. Say
 
 # Environments
 
-`--var-env <name>` on `testmd run` and `testrun run` beats `var_env:` in the file, which beats the saved default (`kane-cli config set-var-env <name>|none`), which beats the environment the test was last recorded with. It is not `--env`. An environment with a local folder that Test Manager doesn't have yet is created by the first run that uses it.
+`--var-env <name>` on `testmd run` and `testrun run` beats `var_env:` in the file, which beats `ENVIRONMENT_ID` in the environment *(0.11.1, a cloud job can set it)*, which beats the saved default (`kane-cli config set-var-env <name>|none`), which beats the environment the test was last recorded with. It is not `--env`. An environment with a local folder that Test Manager doesn't have yet is created by the first run that uses it.
 
 In CI, pass environment secrets as `KANE_ENV_<ENV>__<name>` (`KANE_ENV_STAGING__api_key`).
 

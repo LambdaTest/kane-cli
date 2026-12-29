@@ -47,6 +47,7 @@ Every page below is standalone — start wherever your job starts.
 ### Web and every target
 
 - [Running tests](./running-tests.md) — objectives, the TUI, run flags, slash commands.
+- [How authoring, replay and heal work](./how-it-works.md): what a first run checks, when a test replays, what a repair may change, and what each message means.
 - [Fullscreen](./fullscreen.md) *(0.11.0)*: one conversation that writes, runs and explains tests.
 - [kane-cli ask](./ask.md) *(0.11.0)*: the same conversation from a script or an agent, as JSON.
 - [JavaScript steps](./features/javascript.md) *(0.10.23)*: run your own code in the page, or describe what you want.

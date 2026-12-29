@@ -24,7 +24,7 @@ There are three places that device can live:
 | Setup | Xcode / Android Studio + `kane-cli doctor --install` | `kane-cli login` |
 | Builds | `.apk` (Android), `.zip` of the `.app` (iOS) | `.apk` / `.aab` (Android), `.ipa` (iOS) |
 | Device choice | `--device-name` **and** `--os-version` | Either one alone, or neither (the hub picks) |
-| Adaptive heal on replay | Yes | No |
+| [Adaptive heal](../how-it-works.md#when-a-replayed-step-fails) on replay | Yes | No |
 | Live view | The simulator/emulator window | A view-only Chrome window |
 | Plan | — (HyperExecute macOS for `--remote`) | KaneAI Max, or KaneAI credits + Real Device Plus Automation Cloud |
 

@@ -26,7 +26,7 @@ These patterns apply to every CI system; the recipes below differ only in how th
 
 - Gate on quality rules, not only on pass/fail *(0.10.0)*. Add `--policy <file>` to `testrun run` or `testmd run` and the job fails when the run's pack breaks a gate (a broken test, a pass rate under a floor, a test with no checks). See [Policies and verdicts](./policies.md#in-ci).
 
-- Run the suite on the cloud grid when the runner can't run it. `kane-cli testrun run … --remote` turns the suite into one HyperExecute job: the grid supplies Chrome on a macOS runner — or, for mobile `_test.md` members, a virtual Android emulator or iOS simulator — so the runner needs no Chrome, Xcode, or Android Studio, and `--parallel N` spreads the members across N grid runners. The recordings and the evidence pack come back to the checkout as if the suite had run locally.
+- Run the suite on the cloud grid when the runner can't run it. `kane-cli testrun run … --remote` turns the suite into one HyperExecute job: the grid supplies the browser (or, for mobile `_test.md` members, a virtual Android emulator or iOS simulator) so the runner needs no Chrome, Xcode, or Android Studio, and `--parallel N` spreads the members across N grid runners. The recordings and the evidence pack come back to the checkout as if the suite had run locally.
 
   ```bash
   kane-cli plugin install remote-execution
@@ -43,7 +43,7 @@ These patterns apply to every CI system; the recipes below differ only in how th
     --on-failure fail-fast
   ```
 
-  It needs a LambdaTest plan with HyperExecute macOS runners. Web and mobile members go in separate runs. Pick devices with `kane-cli devices list --target emulator|simulator --remote`; allow a timeout of about 10 minutes. See [Remote runs on the cloud grid](./remote-execution.md).
+  It needs a LambdaTest plan with HyperExecute: Linux runners for web suites, macOS runners for emulators and simulators. Web and mobile members go in separate runs. Pick devices with `kane-cli devices list --target emulator|simulator --remote`; allow a timeout of about 10 minutes. See [Remote runs on the cloud grid](./remote-execution.md).
 
 The runner spawns Chrome itself, so the CI image must have Chrome available on `PATH`. If your runner image cannot install Chrome, you have two options: for a single `kane-cli run` or `testmd run`, point kane-cli at a remote browser with `--cdp-endpoint <url>` or `--ws-endpoint <url>` (for example, a TestmuAI `wss://` endpoint) — kane-cli still runs on the runner and drives that browser; for a whole suite, `kane-cli testrun run … --remote` moves the run itself to the grid (above).
 

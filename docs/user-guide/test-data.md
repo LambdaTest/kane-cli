@@ -86,8 +86,9 @@ Every command takes `--username` and `--access-key`. With `--json` or `--agent`,
 
 1. `--var-env <name>`
 2. `var_env:` in the test file
-3. Your saved default: `kane-cli config set-var-env <name>` (`none` clears it)
-4. The environment the test was last recorded with
+3. `ENVIRONMENT_ID` *(0.11.1)*: the environment of the cloud job, or of the shell, that starts kane-cli
+4. Your saved default: `kane-cli config set-var-env <name>` (`none` clears it)
+5. The environment the test was last recorded with
 
 `--var-env` is not `--env`. An environment that has a folder on your machine but doesn't exist in Test Manager yet is created there by the first run that uses it.
 
