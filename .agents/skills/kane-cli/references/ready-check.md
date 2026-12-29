@@ -38,7 +38,7 @@ Plain text in `## <section>` blocks, always in this order. Command blocks end wi
 
 | Section | Content | What you take from it |
 |---|---|---|
-| `## version` | kane-cli version, or `missing` | Installed or not. Compare with the minimum version this skill notes for a feature |
+| `## version` | kane-cli version, or `missing` | Installed or not. This skill needs 0.10.0 or later. Compare with the release marked on a feature |
 | `## whoami` | The sign-in box: a header (`✓ Authenticated`, `✗ Not authenticated`, `⚠ Couldn't verify` or `⚠ Not logged in`), then rows such as `Profile`, `Method`, `User`, `Token` | The header and `User`. Never show the `Token` row |
 | `## balance` | `Available credits` | Credits left, rounded to a whole number |
 | `## settings` | Settings as JSON | `project_name`, `folder_name`, `target`, `default_url` |
@@ -109,7 +109,8 @@ Row rules:
 | Chrome missing | `found=` is empty, local browser run | Yes | Install hint for the platform, or `KANE_CLI_CHROME_PATH` for a custom location |
 | Low credits | Available credits under 100 | No | One warning line on the card |
 | Could not check credits | `balance` failed, sign-in is fine | No | Say `couldn't check`, then carry on |
-| CLI older than this skill needs | Version below a minimum the skill notes | No | `npm install -g @testmuai/kane-cli@latest` |
+| kane-cli older than 0.10.0 | `## version` | Yes: this skill doesn't cover it | Offer to run `npm install -g @testmuai/kane-cli@latest` (or `brew upgrade kane-cli`), then check again |
+| kane-cli older than a feature the request needs | `## version` against the release marked on that feature | Only for that feature | The same update |
 | Mobile tooling or grid plugin not ready | A failing row in `## mobile` / `## grid` | Yes, for that request | The fix line the doctor output names |
 
 When a problem stops the run, do not launch. Show the card, offer the fix, and wait.

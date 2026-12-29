@@ -61,7 +61,7 @@ Use the stored value later in plain English (`enter the stored otp value`), neve
 - A read sees the newest 10 emails to the run's address.
 - Naming the sender or subject in the step helps the pick: `read the code from the "Verify your email" message sent to {{inbox.signup}}`.
 
-Full example, ending in a terminal assertion (SKILL.md §4):
+Full example, ending in a terminal assertion (SKILL.md §3):
 
 ```text
 Sign up at https://app.example.com/register with the email {{inbox.signup}} and password {{password}},

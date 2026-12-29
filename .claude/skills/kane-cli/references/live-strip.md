@@ -18,7 +18,6 @@ While a run executes you cannot speak. In hosts with a status bar, the live stri
 | Needs | Why |
 |---|---|
 | **Claude Code** | The only host with a scriptable status line today. Other hosts have no strip: do not offer it there |
-| **kane-cli 0.8.17 or newer** | Older versions do not write the run log the strip reads. Check the preflight's `## version` |
 | **Node 18 or newer** | The strip is a small Node script. Check `node=` in the preflight's `## env` |
 
 If any of these is missing, do not offer the strip. Nothing else changes: the strip is an extra, never a requirement.

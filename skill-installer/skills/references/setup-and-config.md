@@ -91,9 +91,9 @@ Variables parameterize objectives with reusable values and secrets. Use `{{key}}
 
 A Test Manager dataset row's `${col}` values also win over a pool entry of the same name (pick the row with `--dataset-id <id> --dataset-row <_id>` on `run`, `testmd run` or `testrun run`, or `dataset:` in the test file; a row is named by its `_id`, never by position). When a value you changed in a pool file doesn't reach the test, look for a higher layer that sets the same name.
 
-**Values (0.8.12+):** a string is a value when non-empty; a number is accepted and loaded as its string; a boolean, object or array is not a value. An empty `value` is a declared-but-unfilled key.
+**Values:** a string is a value when non-empty; a number is accepted and loaded as its string; a boolean, object or array is not a value. An empty `value` is a declared-but-unfilled key.
 
-**Before a run (0.8.15+):** `run`, `testmd run` and `testrun run` check every `{{name}}` an authored step references before launching anything. A name with no value is a warning (with `--agent`, one `warning` event with `code: "unresolved_variables"`; SKILL.md §3): the run goes ahead and types the name as written unless a step sets it first.
+**Before a run:** kane-cli checks every `{{name}}` first, and warns about one with no value: `references/test-data.md` §Fill the values before a run.
 
 **Environments, parameters and the commands that manage values (0.11.0+):** `references/test-data.md`.
 
@@ -229,7 +229,7 @@ kane-cli devices list --target emulator --remote --agent    # grid device catalo
 kane-cli apps list --target simulator --agent               # the account's uploaded builds (app_id is what app:/--app take)
 ```
 
-Requirements: a LambdaTest plan with HyperExecute (macOS runners for mobile members); a LambdaTest username + access key (an OAuth profile is exchanged automatically; or `--username`/`--access-key`); any `APP…` id must belong to the same organisation. Runs are dispatched from the **cwd** (it becomes the payload; `.gitignore` is respected). Full flags, events, and refusal codes: `references/testrun.md` §Remote; mobile rules: `references/mobile.md` §Remote.
+Requirements: a LambdaTest plan with HyperExecute (macOS runners for mobile members); a LambdaTest username + access key (an OAuth profile is exchanged automatically; or `--username`/`--access-key`); any `APP…` id must belong to the same organisation. Runs are dispatched from the **cwd** (it becomes the payload; `.gitignore` is respected). Full flags, events, and refusal codes: `references/testrun-remote.md`; mobile rules: `references/mobile.md` §Remote.
 
 ## Chrome management
 

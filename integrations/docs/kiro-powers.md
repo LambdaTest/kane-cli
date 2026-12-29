@@ -33,7 +33,7 @@ If a fact appears in this integration that is **not** in `SKILL.md` or one of th
 
 ## SKILL.md (+ references) → Kiro Powers mapping
 
-The canonical skill is a thin `SKILL.md` (7 sections, ~300 lines) plus on-demand `references/*.md`. The Kiro power's three steering files absorb the equivalent depth — Kiro reads the right steering file per workflow, the way Claude Code reads the right reference file on demand.
+The canonical skill is a thin `SKILL.md` (6 sections, under 2,600 words) plus on-demand `references/*.md`. The Kiro power's three steering files absorb the equivalent depth — Kiro reads the right steering file per workflow, the way Claude Code reads the right reference file on demand.
 
 | Canonical source | Where it lives in the Kiro power |
 |---|---|
@@ -43,12 +43,13 @@ The canonical skill is a thin `SKILL.md` (7 sections, ~300 lines) plus on-demand
 | `references/agent-config.md`: saved preferences location, schema, shell read and write, hard-case rules, changing preferences later | `steering/kane-cli-first-run.md` → Saved preferences **and** `POWER.md` → Every session (the read command, first-session detection, watch mode values) |
 | `references/cards.md`: rules for every card, passed, failed, didn't start, stopped early, possible product bug, saved test, suite (local and cloud grid) | `steering/kane-cli-run.md` → Presenting results (rules + the five one-shot run cards) **and** `steering/kane-cli-testmd.md` → The saved test card **and** `steering/kane-cli-testrun.md` → Presenting results (suite card, failed-tests table, cloud grid rows) |
 | `references/live-strip.md`: the live status strip (Claude Code only) | One sentence in `POWER.md` → Every session saying the strip is Claude Code only and not offered in Kiro. Do **not** document the strip commands in the power |
-| `SKILL.md` §2 Decision tree | `steering/kane-cli-run.md` → Decision tree, `steering/kane-cli-testmd.md` → When to recommend `testmd`, and `steering/kane-cli-assurance.md` for every test-case authoring ask |
-| `SKILL.md` §3 Building a `run` command — flags, exit codes, examples, bare-objective guardrail, unresolved variables and the fill-before-any-run recipe | `POWER.md` → Command reference (condensed) **and** `steering/kane-cli-run.md` → Full flag reference + Variables and secrets |
-| `SKILL.md` §4 Writing objectives — three patterns, "store as", do/don't | `steering/kane-cli-run.md` → Writing objectives — three patterns |
-| `SKILL.md` §5 Parsing `--agent` output — essentials (includes `project_folder_auto_defaulted` in typed events) | `steering/kane-cli-run.md` → Parsing the NDJSON output (Event types + Parsing strategy summary) |
-| `SKILL.md` §6 Test cases from a description (no requirement document) | `POWER.md` → Overview (the third "way Kiro uses it") **and** `steering/kane-cli-testmd.md` → Authoring from a description **and** `steering/kane-cli-assurance.md` |
-| `SKILL.md` §7 When to read which reference | Kiro analogue: `POWER.md`'s steering-file mapping (POWER.md tells Kiro when to load each steering file) |
+| `SKILL.md` §2 Pick the path (one table: what the person wants, the command, the page to read; who writes the tests) | `steering/kane-cli-run.md` → Decision tree, `steering/kane-cli-testmd.md` → When to recommend `testmd`, and `steering/kane-cli-assurance.md` for every test-case authoring ask |
+| `SKILL.md` §3 One-off checks (command, exit codes, the objective rules), `SKILL.md` §4 Values and secrets, `references/execution-controls.md` (every `run` flag, start URL), and `references/test-data.md` §Fill the values before a run | `POWER.md` → Command reference (condensed) **and** `steering/kane-cli-run.md` → Full flag reference + Variables and secrets |
+| `SKILL.md` §3 Writing the objective, and `references/objectives-cookbook.md` §1, §4, §5, §8 | `steering/kane-cli-run.md` → Writing objectives — three patterns |
+| `SKILL.md` §5 Reading the output, and `references/parsing.md` §Which agent flag | `steering/kane-cli-run.md` → Parsing the NDJSON output (Event types + Parsing strategy summary) |
+| `references/assurance.md` §3, tests from a description with no document | `POWER.md` → Overview (the third "way Kiro uses it") **and** `steering/kane-cli-testmd.md` → Authoring from a description **and** `steering/kane-cli-assurance.md` |
+| `SKILL.md` §6 The result card, and `references/cards.md` | See the `references/cards.md` row |
+| `SKILL.md` §2, the "Read" column | Kiro analogue: `POWER.md`'s steering-file mapping (POWER.md tells Kiro when to load each steering file) |
 | `references/objectives-cookbook.md` — analyze methods (Visual / Textual-DOM / URL / Title / DevTools→Network/Console/Performance/Cookies/localStorage), operators, chaining, pitfalls, worked examples | `steering/kane-cli-run.md` → Analyze methods — picking the right checkpoint (plus the existing Combining patterns, Assertion specificity, and Do / Don't sections) |
 | `references/testmd.md`: testmd file format, replay & cascade, `@import`, commands, parse errors, gate-fires-before-launch note, the saved-test stream table (`test_md_step_start` through `test_md_done`) | All of `steering/kane-cli-testmd.md` (the stream table lives under Replay policy and completion → The saved-test stream); authoring from a description points at the assurance steering |
 | `references/parsing.md`: the 0.8.17+ stream contract (`stream_start`, `v`, `ts`, ignore unknown fields and event types, typeless step lines, completion event last, `events.ndjson` and the active-run pointer file), full NDJSON event schemas (`project_folder_auto_defaulted`, `bifurcation`, `child_agent_*`, `ask_user`, complete `run_end` fields incl. `credits_consumed`) | `steering/kane-cli-run.md` → Parsing the NDJSON output (The stream contract + full event-type list + Terminal `run_end` event) |
@@ -66,7 +67,10 @@ The canonical skill is a thin `SKILL.md` (7 sections, ~300 lines) plus on-demand
 | `references/test-inbox.md`: Test Inbox (0.10.20+): the `config set-test-inbox` switch, `{{inbox.<name>}}` vs. "a new email address" (list, reuse, create), the authoring name check, reading a value from an email, replay, web-app inbox templates as hints, phones, `{{smart.random_email}}` vs. Test Inbox, limits | All of `steering/kane-cli-test-inbox.md` **and** its entry in `POWER.md` → Steering files |
 | `references/test-data.md`: value forms, the test data commands, environments, parameters and datasets, the stop before a run, git and upload rules for secrets | All of `steering/kane-cli-test-data.md` **and** `POWER.md` → Steering files |
 | `references/ask.md`: `kane-cli ask`, its answer and rules, and fullscreen | All of `steering/kane-cli-ask.md` **and** `POWER.md` → Steering files |
-| `references/testrun.md` §From another country | `steering/kane-cli-testrun.md` → From another country |
+| `references/testrun-remote.md`: the grid (`--remote`), its events and refusals, and tests from another country | `steering/kane-cli-testrun.md` → Remote, Remote additions, From another country |
+| `references/shared-runs.md`: designed tests in a linked folder | `steering/kane-cli-testrun.md` |
+| `references/executor-steps.md`: `@executor` script steps | `steering/kane-cli-testmd.md` |
+| `references/assurance-errors.md`, `references/assurance-upkeep.md`: failures, reconcile and evolve | `steering/kane-cli-assurance.md` |
 | `references/tunnel.md`: which LT tunnel each kind of run needs (real device, web, emulator/simulator, exploration × this machine / HyperExecute: no `--env` vs `--env ht-prod`), the flags and the saved setting, starting LT, the refusal messages | `steering/kane-cli-mobile.md` → A private or local backend (LT tunnel) (the per-surface table) **and** `steering/kane-cli-testrun.md` → Remote (the web-and-real-device tunnel bullet) **and** `POWER.md` → the mobile steering's load trigger. Download URLs are not mirrored |
 
 ## Kiro-specific framing (don't lose these on edit)
@@ -92,7 +96,7 @@ The integration is not a verbatim copy of `SKILL.md`. It adds and preserves Kiro
 
 The previous draft drifted from `SKILL.md` by inventing facts. Don't repeat these:
 
-- ❌ **Version-specific release notes** (e.g. "What's new in 0.2.11"). `SKILL.md` doesn't reference a version; neither should we. Behavior we describe should hold across the supported range.
+- ❌ **Version-specific release notes** (e.g. "What's new in 0.2.11"). Both support kane-cli 0.10.0 and later: mark a feature with its release only when it is newer than that, such as (0.11.0+), and never explain how older releases behaved.
 - ❌ **A multi-objective stdin / `/exit` session model for `kane-cli run`.** `SKILL.md` treats `kane-cli run` as single-shot — the process exits after `run_end`. Don't invent a stdin protocol.
 - ❌ **"Project + folder mandatory or runs are blocked."** `SKILL.md` does not enforce this. Set them as a recommendation, not a hard mandate.
 - ❌ **Made-up UI features** (floating in-browser badge, tabbed help, breadcrumbs, esc-to-default-pick, etc.). If `SKILL.md` doesn't mention it, don't claim it.

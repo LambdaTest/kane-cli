@@ -29,10 +29,10 @@ Flags, everywhere: `--tunnel` (their one running tunnel), `--tunnel-name <name>`
 3. You run with the same name:
    ```bash
    kane-cli run "<objective>" --target android --app <app> --tunnel-name dev --agent
-   kane-cli testrun run --tags smoke --remote --tunnel-name dev --override-start-url http://localhost:3000 < /dev/null
+   kane-cli testrun run --tags smoke --remote --tunnel-name dev --override-start-url http://localhost:3000 --agent
    kane-cli explore run --project <id> --url http://localhost:3000 --tunnel-name dev --agent
    ```
-   With a tunnel, a `localhost` `--override-start-url` on `--remote` is expected (no loopback warning).
+   `--override-start-url` points tests written for another address at the local app without editing them (`references/testrun.md`). With a tunnel, `localhost` there is expected (no loopback warning).
 
 ## When it's refused
 

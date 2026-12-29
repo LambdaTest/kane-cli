@@ -1,8 +1,23 @@
-<!-- Read this when a test needs values that differ per environment, a test parameter (${name}) or a dataset, when a run stopped with TEST_DATA_MISSING or a VAR_ENV_* code, or before you save, check or push values with `kane-cli variables`, `var-env`, `params` or `datasets`. Needs kane-cli 0.11.0 or later. -->
+<!-- Read this before a run whose {{names}} may have no value, when a test needs values that differ per environment, a test parameter (${name}) or a dataset, when a run stopped with TEST_DATA_MISSING or a VAR_ENV_* code, or before you save, check or push values with `kane-cli variables`, `var-env`, `params` or `datasets`. -->
 
 # Test data: variables, parameters, environments and datasets
 
-**Needs kane-cli 0.11.0 or later.** On 0.10.23 and earlier none of these commands or keys exist: use variable files (`references/setup-and-config.md`) and `--dataset-id`/`--dataset-row` with an existing Test Manager dataset.
+## Fill the values before a run
+
+Every release. Do this before `run`, `testmd run` and `testrun run`, and always before `--remote`, which books a grid job. It holds on a first session too.
+
+kane-cli checks every `{{name}}` before it starts. One with no value is a **warning**: the run goes ahead and types the name as written, unless a step stores it first. With `--agent` it is one `{"type":"warning","code":"unresolved_variables"}` event before the first step, with `suggested_file` and `variables[]` (`name`, `used_by[]`, and `reason`: `value_missing` = the key is in `file` with no value, `not_declared` = it is in no file, so add it to `suggested_file`). It never covers `{{smart.*}}`, `{{totp.*}}`, a name an earlier step stores, or the explicit `{{global.*}}`, `{{environment.*}}` and `{{secrets.*}}` forms (from 0.11.0 `testmd run` and `testrun run` check those too, and stop on a missing one: below). A number counts as a value, a boolean doesn't.
+
+1. **Collect the names with no value:** the warning, a dry run's `unresolved[]` rows, or a design's `variables_declared` and `variables_summary` rows. Design's rows are what design declared, not everything that is missing.
+2. **Fill what you already have**, because the person said it or the requirement states it: write it into that key in the file the event names (for `run`, `--variables '{"name":{"value":"…"}}'` works too). Say what you filled and where.
+3. **Ask once for the rest**, in one message, with each row's `description` when design gave one. Plain values the person tells you here or adds to the file. Secrets they fill in the file, and tell you when it's done: any row with `secret: true`, a description that names a credential, or a name with `password`, `secret`, `token` or `key`. Never ask for a secret in chat or echo it. Report names and file paths only.
+4. **Check again.** For saved tests: `kane-cli testrun run <files> --dry-run --agent` on the exact selection. A plan with no `warning` is the check: `valid: true` says nothing about values. `run` and `testmd run` have no dry run, so their warning arrives before the first step.
+
+A test whose values are all there may run while the others wait. Never fill a placeholder to silence the check: a throwaway value is right only when the description asks for one, such as a deliberately wrong password. An empty value in a test's own `variables:` also silences it, so look at the values a step uses. If a run failed at a step that typed a name as written, say so.
+
+## Environments, parameters and datasets need 0.11.0 or later
+
+On earlier releases none of the commands and keys below exist: use variable files (`references/setup-and-config.md`) and `--dataset-id`/`--dataset-row` with an existing Test Manager dataset.
 
 ## Which form to write
 

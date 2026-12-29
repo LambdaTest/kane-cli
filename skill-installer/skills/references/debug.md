@@ -57,6 +57,17 @@ Offer the user the visual route too: `kane-cli evidence serve <pack>` opens it i
 
 **Designed (assurance) tests are different.** If the failed `_test.md` carries an `assurance:` block in its frontmatter, do not apply the "rephrase / be more specific / add assertions" rows below — they rewrite the design, and an edit on the current version is adopted as the next design version on the next run. Read `references/assurance.md` §6.1 first. In a folder linked to a shared project there is no local store, so a hand edit isn't recorded as a new version of the design: don't rewrite a designed test's steps there to fix a failure. There a run can also stop on its Test Manager case before any step: one `error` with a `code` and `remedy`, no pack. Follow `agent-contract.md` §6, not sign-in or Chrome checks.
 
+## A first run checks itself (0.11.0+)
+
+When kane-cli writes a step for the first time, on web or mobile, the step also fails if the run didn't do what the step says:
+
+- an extra action got there, or an action the step asks for never happened;
+- a different number was typed, or quoted text isn't on the page exactly;
+- a check never ran or read nothing, or the check or click was on another item than the one the step made;
+- the run ended on a server error page, an address that didn't load, or another site.
+
+Read the reason, then fix the **wording**: name the missing action as its own step, quote text exactly as the page shows it, give values in full. Don't rerun unchanged. A passing summary marks what the run had to add with `(added by the agent: …)`: offer to put those actions in the test. Replays, healed steps and explorations aren't checked this way.
+
 ## Common Failure Patterns
 
 For `run` objectives and plain `_test.md` files. For a designed test, read the section above first.
@@ -66,9 +77,9 @@ For `run` objectives and plain `_test.md` files. For a designed test, read the s
 | 🔄 Agent repeats same action | Stuck in a loop / page didn't change | Rephrase objective, add explicit wait or assertion |
 | 🎯 Agent clicks wrong element | Ambiguous UI, multiple similar elements | Be more specific: "click the **blue** 'Submit' button in the **checkout form**" |
 | 👁️ Agent says done but didn't finish | Objective too vague | Add explicit assertions: "assert the confirmation page shows order number" |
-| 🧭 The page looks right but the step failed (0.11.0+) | A first run checks itself: the run added an action, typed another number, or the quoted text differs | Read the reason; fix the wording (SKILL.md §3, **A first run checks itself**) |
+| 🧭 The page looks right but the step failed (0.11.0+) | A first run checks itself: the run added an action, typed another number, or the quoted text differs | Read the reason; fix the wording (above, **A first run checks itself**) |
 | 📦 Exit code 2, `TEST_DATA_MISSING` (0.11.0+) | A value or environment the test names exists nowhere | `references/test-data.md` |
-| 💀 Exit code 2, no steps | Sign-in or Chrome failure | Check `kane-cli whoami`, verify Chrome is available |
+| 💀 Exit code 2, no steps (a signed-out `run` exits 1 up to 0.10.23) | Sign-in or Chrome failure | Check `kane-cli whoami`, verify Chrome is available |
 | ❓ Exit code 2 with "did you mean …" | Bare-objective shortcut — agent ran `kane-cli "<objective>"` without the `run` subcommand | Re-invoke as `kane-cli run "<objective>" --agent` (same rule for `testmd run`) |
 | 📤 Upload silently fails after configuring a project/folder by hand | Saved ID is invalid (typo, deleted, no access) | No action needed — the next run detects the 4xx and auto-defaults a working project/folder. To rebind manually: `kane-cli config project` (TTY picker) or `kane-cli projects list` → `kane-cli config project <id>` (see `references/test-manager.md`) |
 | ⏱️ Exit code 3 (`run`; a saved test reports it as failed, exit 1) | Timeout or cancelled | Increase `--timeout` or `--max-steps`, or split into smaller objectives |

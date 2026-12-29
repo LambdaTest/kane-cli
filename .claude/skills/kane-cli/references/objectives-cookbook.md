@@ -325,7 +325,7 @@ A step runs JavaScript only when it asks for it. Code you give runs exactly as w
 
 - `el` is the element the step names. `return` gives the value to store.
 - A script that throws fails the step and shows the error. `await` is not supported; the limit is 20 KB.
-- Prefer plain English for ordinary clicks, typing and reads: it behaves the way a user does. For a script on the machine instead of in the page, use an `@executor` step (`references/testmd.md`).
+- Prefer plain English for ordinary clicks, typing and reads: it behaves the way a user does. For a script on the machine instead of in the page, use an `@executor` step (`references/executor-steps.md`).
 
 ---
 
@@ -348,7 +348,7 @@ For DevTools extractions, the same rule applies — use "store" or "extract":
 ✅ "extract the value of the session_id cookie as 'session'"
 ```
 
-Stored values land in `run_end.final_state` and feed the second results table per `SKILL.md §1.4`.
+Stored values land in `run_end.final_state` and feed the second results table (SKILL.md §6).
 
 Refer back to a stored value in plain English (`the stored price value`, `the same version as the stored api_tag value`), never as `{{price}}`. The `{{name}}` form is for your own variables, secrets, and the runtime namespaces only (§6).
 
@@ -417,7 +417,7 @@ Mark credentials with `secret: true` in the variables JSON so they're masked in 
 
 ### Runtime namespaces
 
-Requires kane-cli 0.9.0 or later (check `kane-cli --version`); on an older release, write the literal value instead. Besides the user's own `{{name}}` variables, an objective can use values kane-cli resolves at run time:
+Besides the user's own `{{name}}` variables, an objective can use values kane-cli resolves at run time:
 
 | Reference | Resolves to |
 |---|---|

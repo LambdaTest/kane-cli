@@ -221,7 +221,7 @@ Slug rules: `[a-zA-Z0-9_-]+`. Pick a slug that reads as a filename — e.g. `log
 
 ## Authoring `_test.md` from a description — through assurance
 
-When the user wants test cases written from scratch — from a feature spec, a requirement, or just a description of what to test — **don't hand-draft them and don't capture them via a live `--name` session.** Every test case comes from the assurance commands: a requirement document is ingested; a description given in chat is written to `requirements/<feature>.md` in the user's words and ingested; then the extracted use-cases are reviewed, `kane-cli design tests …` designs them, the designed tests are reviewed, the variables design declared are filled (the `kane-cli-run` steering file, **Fill the variables before any run**), and `kane-cli testrun run … < /dev/null` authors and replays them.
+When the user wants test cases written from scratch — from a feature spec, a requirement, or just a description of what to test — **don't hand-draft them and don't capture them via a live `--name` session.** Every test case comes from the assurance commands: a requirement document is ingested; a description given in chat is written to `requirements/<feature>.md` in the user's words and ingested; then the extracted use-cases are reviewed, `kane-cli design tests …` designs them, the designed tests are reviewed, the variables design declared are filled (the `kane-cli-run` steering file, **Fill the variables before any run**), and `kane-cli testrun run … --agent` authors and replays them.
 
 Load the **`kane-cli-assurance`** steering file the moment the user asks for cases to be written; come back here for single-file `testmd run` work.
 
@@ -610,7 +610,7 @@ This stream is **not** the one-shot `run` stream. Every line is typed, and the f
 
 | Event | Key fields | Use |
 |---|---|---|
-| `stream_start` *(0.8.17+)* | `cli_version`, `surface: "testmd"` | First line (see the stream contract in the `kane-cli-run` steering file) |
+| `stream_start` | `cli_version`, `surface: "testmd"` | First line (see the stream contract in the `kane-cli-run` steering file) |
 | `test_md_step_start` | `step_index` (1-based), `heading`, `ref` | A `## ` step began. `heading` is its title |
 | inner step events | `bifurcation`, `run_start`, `step_start {index}`, `step_event {index, event, detail}`, `step_end {index, status, summary, kind}`, `describe_trigger`, `run_end` | What happened inside the step. A `step_event` with `event: "replay_started"` means the step is replaying its recording. A `bifurcation` instead means it is being authored. The inner `run_end` closes the step, not the file |
 | `test_md_heal_try` *(0.11.0)* | `try`, `failed_at`, `author_from`, `complete_reauthor` | A replay failed and healing starts again from `author_from` |
@@ -621,7 +621,7 @@ This stream is **not** the one-shot `run` stream. Every line is typed, and the f
 
 Most lines are inner `step_event`s (screenshots, reasoning, actions). Skip them unless you are diagnosing a failure: for the card you need only the step starts and ends, the summary and the completion event. On a failure, the failing step is the `test_md_step_end` with `status: "failed"`, its title comes from the matching `test_md_step_start`, and the last inner `step_end` or `step_event` before it says what went wrong.
 
-On kane-cli 0.8.17+ every line also carries `v` and `ts`. Ignore fields and event types you do not know.
+Every line also carries `v` and `ts`. Ignore fields and event types you do not know.
 
 ## The saved test card
 

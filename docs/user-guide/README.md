@@ -13,14 +13,18 @@ requirements ──► use-cases ──► acceptance ──► scenarios ──
                   + review)     (design)                               simulator, real device)   packs)
 ```
 
-Every page below is standalone — start wherever your job starts.
-
 ## Start here
 
+Type `kane-cli` and say what you want to test. It opens a multi-agent testing system in your terminal: ask about your project, write tests, and run them side by side, all from one view.
+
 - [Installation](./installation.md) — npm, Homebrew, shell script; Chrome requirements.
-- [Getting started](./getting-started.md) — from a fresh install to a passing run in five minutes.
+- [Getting started](./getting-started.md) — from a fresh install to a passing test in five minutes, in one conversation.
+- **[Fullscreen](./fullscreen.md)** *(0.11.0)*: everything that conversation can do, what it asks before doing, and its keys.
+- **[How authoring, replay and heal work](./how-it-works.md)**: what a first run checks, when a test replays, what a repair changes, and what kane-cli won't do.
 - [Authentication](./authentication.md) — OAuth, username/access-key, profiles, CI logins.
 - [Using kane-cli from an AI coding agent](./agents.md): what your agent does on a first run, your preferences, and the live status strip.
+
+Every page is standalone, so you can also start wherever your job starts.
 
 ## 1. Generate tests
 
@@ -46,8 +50,7 @@ Every page below is standalone — start wherever your job starts.
 
 ### Web and every target
 
-- [Running tests](./running-tests.md) — objectives, the TUI, run flags, slash commands.
-- [Fullscreen](./fullscreen.md) *(0.11.0)*: one conversation that writes, runs and explains tests.
+- [Running tests](./running-tests.md) — writing objectives, the `run` command and its flags, the classic TUI.
 - [kane-cli ask](./ask.md) *(0.11.0)*: the same conversation from a script or an agent, as JSON.
 - [JavaScript steps](./features/javascript.md) *(0.10.23)*: run your own code in the page, or describe what you want.
 - test.md files: [overview](./testmd/overview.md) (the file format) · [running](./testmd/running.md) (replay, caching, CI) · [composition](./testmd/composition.md) (`@import` and shared helpers) · [script steps](./testmd/executor.md) (`@executor`: run a command or script as a step).

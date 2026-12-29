@@ -10,10 +10,10 @@ Desktop (the browser) is the **default** target and the primary use of kane-cli.
 |---|---|---|
 | **Real device** (`android` / `ios`, in the TestMu AI cloud) | **Any machine**, no mobile tooling — only `kane-cli login` (`--remote` also needs the remote-execution plugin and a HyperExecute plan). Needs **KaneAI Max** or **KaneAI credits + Real Device Plus Automation Cloud** (§Real devices) | `run --target android\|ios`, `testmd run`, `testrun run`, `testrun run --remote` |
 | **Local** (a simulator/emulator on this machine) | **macOS on Apple Silicon (arm64) only** — not Intel Macs, Linux, or Windows | `run --target …`, `testmd run`, `testrun run` |
-| **Cloud grid** (a virtual device on a HyperExecute macOS host) | **Any machine** — no Xcode / Android Studio needed. The account needs a HyperExecute plan with macOS runners | `testrun run <paths> --remote … < /dev/null` — see §Remote below |
+| **Cloud grid** (a virtual device on a HyperExecute macOS host) | **Any machine** — no Xcode / Android Studio needed. The account needs a HyperExecute plan with macOS runners | `testrun run <paths> --remote … --agent` — see §Remote below |
 
 - **Desktop stays the default.** The `--target` axis is what selects mobile. Leave it off and `kane-cli run` uses the saved target (`config show`), else the browser; a saved test uses its own `target:`, else the browser. Pass `--target desktop` when you mean the browser.
-- If the user is not on mac-arm64, local emulator/simulator is not an option — **offer a real device** (`--target android|ios`, works from any machine, plan permitting) or **the grid**: save the objective as a `_test.md` (`target: emulator|simulator` + `app:`) and run it with `kane-cli testrun run <path> --remote --device-name "<grid device>" --os-version <v> < /dev/null`. Do not tell them mobile is unavailable.
+- If the user is not on mac-arm64, local emulator/simulator is not an option — **offer a real device** (`--target android|ios`, works from any machine, plan permitting) or **the grid**: save the objective as a `_test.md` (`target: emulator|simulator` + `app:`) and run it with `kane-cli testrun run <path> --remote --device-name "<grid device>" --os-version <v> --agent`. Do not tell them mobile is unavailable.
 
 ## The five targets
 
@@ -116,10 +116,10 @@ Everything else about `_test.md` (step bodies, replay/cascade, commands) is unch
 
 ## Mobile members in testrun (local and remote)
 
-`kane-cli testrun run` accepts mobile `_test.md` members (0.8.7+):
+`kane-cli testrun run` accepts mobile `_test.md` members:
 
-- **Locally** (mac-arm64 with the setup above): `kane-cli testrun run <paths> --device-name "<name>" --os-version <v> < /dev/null` — the device as `kane-cli devices list --target <kind>` prints it, or the members' own `device_name:`/`os_version:`.
-- **On the cloud grid, from any machine**: add `--remote` — next section. Full testrun flags, events, and rollup: `references/testrun.md`.
+- **Locally** (mac-arm64 with the setup above): `kane-cli testrun run <paths> --device-name "<name>" --os-version <v> --agent` — the device as `kane-cli devices list --target <kind>` prints it, or the members' own `device_name:`/`os_version:`.
+- **On the cloud grid, from any machine**: add `--remote` — next section. Flags and rollup: `references/testrun.md`; the grid's events and refusals: `references/testrun-remote.md`.
 
 ## Remote: mobile suites on the cloud grid (`testrun run --remote`)
 
@@ -128,9 +128,9 @@ One command turns a mobile suite into a HyperExecute job on a macOS host that bo
 ```bash
 kane-cli plugin install remote-execution                                    # once; then `kane-cli plugin doctor remote-execution`
 kane-cli devices list --target emulator --remote --agent                    # grid catalog: name + os_versions per row
-kane-cli testrun run --match '^tests/app/' --remote --device-name "Pixel 7" --os-version 14 --dry-run < /dev/null   # validate + resolve device, no job
-kane-cli testrun run --match '^tests/app/' --remote --device-name "Pixel 7" --os-version 14 < /dev/null
-kane-cli testrun run --match '^tests/ios/' --remote --device-name "iPhone 15" --os-version 17.5 < /dev/null
+kane-cli testrun run --match '^tests/app/' --remote --device-name "Pixel 7" --os-version 14 --dry-run --agent   # validate + resolve device, no job
+kane-cli testrun run --match '^tests/app/' --remote --device-name "Pixel 7" --os-version 14 --agent
+kane-cli testrun run --match '^tests/ios/' --remote --device-name "iPhone 15" --os-version 17.5 --agent
 ```
 
 **Always `--dry-run` first** — it runs the remote preflight and resolves the device against the catalog at no cost. Use `Bash` with a long timeout (up to 600000 ms) for the real run: device setup + app install + members take several minutes.
@@ -149,7 +149,7 @@ What to present after `testrun_done`/`remote_done`: the suite rollup (per `refer
 
 ## Real devices (`--target android|ios`)
 
-A real Android or iOS device in the TestMu AI cloud, driven from **any machine** (macOS, Linux, Windows) with no Xcode, Android Studio, or `doctor --install`. kane-cli asks the TestMu AI device hub for a device, installs the app, and drives it. Requires kane-cli 0.9.0 or later (check `kane-cli --version`).
+A real Android or iOS device in the TestMu AI cloud, driven from **any machine** (macOS, Linux, Windows) with no Xcode, Android Studio, or `doctor --install`. kane-cli asks the TestMu AI device hub for a device, installs the app, and drives it.
 
 ### Plan requirements (read before the first real-device run)
 
@@ -182,7 +182,7 @@ kane-cli testmd run tests/login_test.md --agent --target android   # override th
 - **Device choice:** `--device-name` and `--os-version` each stand alone; with neither the hub picks any free device. A name the list carries exactly is that device; otherwise it is a case-insensitive regex (`Pixel.*`). Versions match by major (`17.5` → any 17). Precedence per half: flag > saved config / file > the hub picks. kane-cli checks the pair against the device list first; if the list can't be read it warns and runs anyway.
 - **Private devices:** `--private-device` uses the organisation's own devices and `--udid <udid>` picks one (`--no-private-device` turns a saved choice off). Use them only when the person says the organisation has some. Saved with `config set-private-device on` and `config set-device-udid <udid>` for the saved real-device target; `testrun run --remote` never reads the saved values, so pass the flag.
 - **An app already on a private device (0.11.0+):** `--app com.example.shop` (or `app:` in the file) opens an installed app by its bundle id or package name. Nothing is uploaded, private devices are implied, and `--udid` picks one. Use it only when the person says the app is installed there. kane-cli doesn't reinstall the app, so write the first step to reach a known screen. The device needs dedicated cleanup (a full cleanup uninstalls apps), the run isn't saved to Test Manager, and `config set-app` doesn't take these ids. `could not open <app> … Is it installed?`: it isn't on that device, or the device restricts it.
-- **From another country (0.11.0+):** `--geolocation <code>` on `testmd run` / `testrun run`: `references/testrun.md` §From another country.
+- **From another country (0.11.0+):** `--geolocation <code>` on `testmd run` / `testrun run`: `references/testrun-remote.md` §From another country.
 - **App:** required. `android` takes `.apk` / `.aab`, `ios` takes `.ipa`, or an `APP…` id. A local build is uploaded once (per-machine cache). In `--agent`/non-TTY mode a missing app exits 2 with the fix. Every session is a fresh install.
 - **Confirm the device from the output**, since agent runs get no live view: stderr prints `Connecting to a real Android device…` then `Running on: Real device · <name> · Android <ver> · App <APP id>`, and the evidence pack's environment records the allocated `device`. Report that name to the user, not the pattern you asked for.
 - **Live view:** at a terminal (TUI, or `run`/`testmd run` in a TTY) a view-only Chrome window shows the device. Never for `--agent`/non-TTY runs, and its address is never printed — don't promise the user a link. `--no-stream` or `config set-device-stream off` turns it off.
@@ -216,7 +216,7 @@ When the app under test talks to a backend on `localhost`, a staging host behind
    ```bash
    kane-cli run "<objective>" --agent --target android --app ./builds/app-debug.apk --tunnel-name <name>
    kane-cli testmd run tests/devices/orders_test.md --agent --tunnel-name <name>
-   kane-cli testrun run --match '^tests/devices/' --remote --tunnel-name <name> < /dev/null
+   kane-cli testrun run --match '^tests/devices/' --remote --tunnel-name <name> --agent
    ```
 
 - `--tunnel-name` must match LT's `--tunnelName`, and implies `--tunnel`. `--tunnel` alone takes the person's one running tunnel; prefer the name whenever you know it. A blank name is exit 2 (`error: --tunnel-name: …`).

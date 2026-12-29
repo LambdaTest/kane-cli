@@ -243,7 +243,7 @@ Loading order (later wins):
 
 ### Runtime namespaces
 
-Requires kane-cli 0.9.0 or later (check `kane-cli --version`); on an older release, write the literal value instead. Besides the user's own `{{name}}` variables, an objective can use values kane-cli resolves at run time:
+Besides the user's own `{{name}}` variables, an objective can use values kane-cli resolves at run time:
 
 | Reference | Resolves to |
 |---|---|
@@ -291,7 +291,7 @@ Objective patterns:
 When to suggest one: the user's objective has a placeholder-ish literal that would collide or go stale on replay (`test@example.com` on a sign-up form, `"My Project"` on a create form with unique names, a hard-coded date). Offer the smart variable in one line; keep the literal if the user wants a fixed value.
 
 
-**Unresolved variables (0.8.15+).** kane-cli checks every `{{name}}` in the objective before the run starts. A name with no value is a warning: the run goes ahead and types the name as written, unless a step sets it first. With `--agent` the warning is one `{"type":"warning","code":"unresolved_variables", ...}` event before the first progress frame, carrying `suggested_file` and `variables[]` (`name`; `reason`: `value_missing` = the key exists in `file` with no value · `not_declared` = the key is in no file, add it to `suggested_file`; `used_by[]`). Never checked: an explicit `{{global.*}}` (it resolves from Test Manager at run time), `{{smart.*}}`, `{{environment.*}}`, `{{secrets.*}}`, `{{totp.*}}`, and names an earlier step stores (`store … as 'x'`). *(0.11.0)* On `testmd run` and `testrun run` those explicit forms and `${name}` are checked too, and a missing one **stops** the run with exit `2` and `code: "TEST_DATA_MISSING"`: `steering/kane-cli-test-data.md`. Numbers in a variable file count as values (loaded as strings); booleans do not.
+**Unresolved variables.** kane-cli checks every `{{name}}` in the objective before the run starts. A name with no value is a warning: the run goes ahead and types the name as written, unless a step sets it first. With `--agent` the warning is one `{"type":"warning","code":"unresolved_variables", ...}` event before the first progress frame, carrying `suggested_file` and `variables[]` (`name`; `reason`: `value_missing` = the key exists in `file` with no value · `not_declared` = the key is in no file, add it to `suggested_file`; `used_by[]`). Never checked: an explicit `{{global.*}}` (it resolves from Test Manager at run time), `{{smart.*}}`, `{{environment.*}}`, `{{secrets.*}}`, `{{totp.*}}`, and names an earlier step stores (`store … as 'x'`). *(0.11.0)* On `testmd run` and `testrun run` those explicit forms and `${name}` are checked too, and a missing one **stops** the run with exit `2` and `code: "TEST_DATA_MISSING"`: `steering/kane-cli-test-data.md`. Numbers in a variable file count as values (loaded as strings); booleans do not.
 
 **Fill the variables before any run.** Do this before `run`, `testmd run` and `testrun run`, and always before `--remote`, which books a grid job. A missing value is asked for before the run; the first-session rule that nothing is asked before the first result does not cover it.
 
@@ -317,7 +317,7 @@ Override either per-run with `--global-context` / `--local-context`.
 
 `--agent` writes one JSON object per line on **stdout**. The progress UI goes to **stderr**.
 
-## The stream contract (kane-cli 0.8.17+)
+## The stream contract
 
 On `run`, `testmd run` and `testrun run`, every stdout line carries two extra fields, and nothing that existed before changed:
 
@@ -329,7 +329,7 @@ On `run`, `testmd run` and `testrun run`, every stdout line carries two extra fi
 The first line on every surface is an opening event:
 
 ```json
-{"type":"stream_start","cli_version":"0.8.17","surface":"run","pid":16664,"v":1,"ts":"2026-09-21T08:47:26.889Z"}
+{"type":"stream_start","cli_version":"0.11.0","surface":"run","pid":16664,"v":1,"ts":"2026-09-21T08:47:26.889Z"}
 ```
 
 `surface` is `run`, `testmd` or `testrun`. Use `cli_version` to tell whether a newer event or flag is available.
@@ -370,12 +370,12 @@ The same stream is also written to disk line by line, as `events.ndjson` in the 
 | `child_agent_end`   | `child_id`, `success`, `steps_taken`, `summary` | Child agent finished |
 | `ask_user`          | `question`, `step_index`, `options?`        | Agent needs input |
 | `error`             | `message`                                   | Error |
-| `warning`           | `code`, `message`, `suggested_file`, `variables[]` | *(0.8.15+)* Before any progress: `code: "unresolved_variables"` — a `{{name}}` had no value; the run continues and types the name as written unless a step sets it first. See Variables and secrets. |
+| `warning`           | `code`, `message`, `suggested_file`, `variables[]` | Before any progress: `code: "unresolved_variables"` — a `{{name}}` had no value; the run continues and types the name as written unless a step sets it first. See Variables and secrets. |
 | `test_md_evidence_ingest` | `status: "ok"\|"failed"`, `evidence_id`, `stage?` | `testmd run` only: a replay's evidence pack published to the dashboard. Informational. |
 | `test_md_bundle_sync` | `status: "ok"\|"failed"`, `commit_id`, `bytes?`/`stage?` | `testmd run`/`testmd sync`: test bundle pushed to cloud after an authored commit. Informational. |
 | `testrun_*` family  | see the **`kane-cli-testrun`** steering file | Only from `kane-cli testrun run`; its terminal event is `testrun_done`, not `run_end`. |
 
-The `run` stream has no `run_start` event. On kane-cli 0.8.17+ the first line is `stream_start`, and startup metadata or errors (`project_folder_auto_defaulted`, a `bifurcation`, an `error`) can precede the first progress object.
+The `run` stream has no `run_start` event. The first line is `stream_start`, and startup metadata or errors (`project_folder_auto_defaulted`, a `bifurcation`, an `error`) can precede the first progress object.
 
 **The evidence hint is not an event.** After a run, Kane CLI prints `` evidence: view locally with `kane-cli evidence serve <path>` `` on **stderr**. Never look for it on stdout.
 
@@ -659,7 +659,7 @@ Offer the visual route: `kane-cli evidence serve <pack>` starts a local-only ser
 
 For multiple independent browser tasks, decompose and run in parallel.
 
-> **Saved tests? Use testrun instead.** If the tasks are committed `_test.md` files, don't hand-roll parallelism — `kane-cli testrun run --parallel N < /dev/null` gives isolated Chromes, a pooled scheduler, one rollup, and one evidence pack. Load the **`kane-cli-testrun`** steering file. This section is for **ad-hoc `run` objectives** only.
+> **Saved tests? Use testrun instead.** If the tasks are committed `_test.md` files, don't hand-roll parallelism — `kane-cli testrun run --parallel N --agent` gives isolated Chromes, a pooled scheduler, one rollup, and one evidence pack. Load the **`kane-cli-testrun`** steering file. This section is for **ad-hoc `run` objectives** only.
 
 ## When to split
 

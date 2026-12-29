@@ -303,7 +303,7 @@ Click "Add to Cart" on the product page.
 Verify the cart icon shows a count of 1 or higher.
 ```
 
-Running this file on a fresh machine takes one author pass — the agent figures out the page and records each step. Re-running it later replays each passed step from cache, taking a fraction of the time. Edit any step's objective and that step (and the steps after it in the same file) author again on the next run; see [Replay vs author](./running.md#replay-vs-author) for the rules.
+Running this file on a fresh machine takes one author pass — the agent figures out the page and records each step. Re-running it later replays each passed step from cache, taking a fraction of the time. Edit any step's objective and that step (and the steps after it in the same file) author again on the next run; see [Replay vs author](./running.md#replay-vs-author) for the rules, and [How authoring, replay and heal work](../how-it-works.md) for what to expect from each run.
 
 ## Common parse errors
 
