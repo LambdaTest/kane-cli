@@ -1,7 +1,6 @@
 # Bug memory and feedback
 
-<!-- release: needs kane-cli bugs -->
-> Needs the kane-cli release that ships `kane-cli bugs` (`kane-cli bugs --help` prints the command list). On an older build, `bugs` is an unknown command.
+> Requires kane-cli 0.10.7 or later (`kane-cli bugs --help` prints the command list). On an older build, `bugs` is an unknown command.
 
 When a saved test fails, kane-cli works out why: its **failure diagnosis** (the RCA, root-cause analysis) reads the run's evidence and writes down what went wrong. kane-cli also **remembers the application bugs** those diagnoses find, so the same bug is recognised the next time a test runs into it, and you and your coding agent can correct and enrich what it remembers with `kane-cli bugs`.
 

@@ -21,7 +21,6 @@ This page lists common problems you may hit while using kane-cli, what causes th
 - [Real devices: the hub refused the tunnel](./mobile/real-device.md#troubleshooting) — the LT tunnel, its name, and `--env`
 - [A tunnel was refused, on any kind of run](./tunnel.md#troubleshooting) — which `--env` LT needs for where the run happens
 - [Exploration: a run refused or designed no tests](./exploration.md#troubleshooting) — the URL, a login, secrets, the tunnel, design jobs
-<!-- release: needs kane-cli bugs -->
 - [Bug memory: `kane-cli bugs` refused](./bugs.md#troubleshooting) — no test case, no project, an unknown ref, or bug memory not enabled
 - [Context sync: Git not found or too old](#context-sync-git-not-found-or-too-old)
 - [Context sync: a location cannot be reached or refuses you](#context-sync-a-location-cannot-be-reached-or-refuses-you)
@@ -35,14 +34,14 @@ kane-cli manages a Chrome process for you and connects to it over the Chrome Dev
 
 - **Chrome is not installed** in any of the locations kane-cli searches. On macOS it looks under `/Applications/Google Chrome.app` and equivalent user paths; on Linux it looks for `google-chrome`, `google-chrome-stable`, `chromium`, and similar binaries; on Windows it looks under `Program Files\Google\Chrome\Application\chrome.exe` and the user's `AppData\Local`.
 - **Chrome is installed in a non-standard location** kane-cli does not search. Point it at the binary with `KANE_CLI_CHROME_PATH=/path/to/chrome`.
-- **All CDP ports in the 9222–9230 range are in use.** kane-cli scans this nine-port range for an open port; if every port is busy you will see an error like `All CDP ports 9222-9230 are in use. Close other Chrome instances.`
-- **Profile lock from another running Chrome.** If a separate Chrome instance is already using the same user-data directory, the new instance can fail to start cleanly.
+- **All CDP ports in the 9222–9230 range are in use** (0.10.23 and earlier). kane-cli scans this nine-port range for an open port; if every port is busy you will see an error like `All CDP ports 9222-9230 are in use. Close other Chrome instances.` Later releases let Chrome pick any free port, so this no longer happens.
+- **Profile lock from another running Chrome.** If a separate Chrome instance is already using the same user-data directory, the new instance can fail to start cleanly. From 0.11.0 the message is `The Chrome profile <folder> is already open in another Chrome. Close that Chrome, or use a different profile for this run.`
 - **Chrome is slow to become reachable.** On cold or resource-starved machines — often CI runners — Chrome can launch but not respond over the DevTools Protocol within the per-attempt timeout (default 30s). kane-cli retries the launch automatically (twice by default), but persistent slowness needs a longer timeout or more retries.
 
 Remediation:
 
 1. Install Google Chrome (or Chromium / Chrome for Testing) from the official source for your platform. If it is installed but in an unusual path, set `KANE_CLI_CHROME_PATH` to the binary.
-2. Quit any extra Chrome processes that may be hoarding the 9222–9230 port range. On macOS / Linux you can list them with `lsof -i :9222-9230`.
+2. On 0.10.23 or earlier, quit any extra Chrome processes that may be hoarding the 9222–9230 port range. On macOS / Linux you can list them with `lsof -i :9222-9230`.
 3. Pick a different Chrome user-data directory, or quit the Chrome instance currently using it. See [Chrome management](./configuration.md#chrome-management) for how kane-cli chooses and configures the profile.
 4. If you only need to connect to your own already-running Chrome, start it with `--remote-debugging-port=9222` and pass `--cdp-endpoint http://127.0.0.1:9222` to `kane-cli run`.
 5. On a slow runner, raise the readiness timeout with `KANE_CLI_CDP_TIMEOUT_MS` (milliseconds, default `30000`) and/or the retry count with `KANE_CLI_CDP_RETRIES` (default `2`; `0` = a single attempt). A missing or invalid binary fails immediately and is *not* retried, so retries only help with transient startup slowness. See [Chrome environment variables](./configuration.md#chrome-environment-variables).
@@ -156,6 +155,8 @@ You have three options:
 ## "Variables not resolving"
 
 A run **warns before it starts** when an authored step references a `{{name}}` that has no value: the receipt names each variable, the file that is waiting for its value (or `Not in any variables file`), and the step that uses it. The run then goes ahead and types the name as written. Read the warning first: it tells you whether to fill an existing key or add a new one, and which file. See [Before a run](./variables-and-context.md#before-a-run-unresolved-variables).
+
+From 0.11.0, `kane-cli variables check` looks for every value your tests need without running them, and `kane-cli testmd run` stops with `N value(s) the test uses can't be found` when an explicit reference such as `{{environment.base_url}}` or a parameter such as `${email}` has no value. Each line of that message says where to add it. See [Test data](./test-data.md#the-check-before-a-run).
 
 If a `{{my_var}}` placeholder appears **literally** in a browser action, one of three things is true:
 
@@ -273,6 +274,7 @@ In a folder linked to a [shared project](./assurance/shared-projects.md), a comm
 |---|---|
 | `kane-cli context review`, `kane-cli context explain` | `kane-cli context list` |
 | `kane-cli cover gaps` | `kane-cli cover` |
+| `kane-cli context list --type gap` | `kane-cli gap list` *(0.10.21)* |
 | `--mode ci` | `--mode agent` |
 | `kane-cli testrun run --from-context <ids>` | the `kane-cli testrun run <files>` command the refusal names |
 

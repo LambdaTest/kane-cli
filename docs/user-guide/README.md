@@ -47,6 +47,8 @@ Every page below is standalone — start wherever your job starts.
 ### Web and every target
 
 - [Running tests](./running-tests.md) — objectives, the TUI, run flags, slash commands.
+- [Fullscreen](./fullscreen.md) *(0.11.0)*: one conversation that writes, runs and explains tests.
+- [kane-cli ask](./ask.md) *(0.11.0)*: the same conversation from a script or an agent, as JSON.
 - [JavaScript steps](./features/javascript.md) *(0.10.23)*: run your own code in the page, or describe what you want.
 - test.md files: [overview](./testmd/overview.md) (the file format) · [running](./testmd/running.md) (replay, caching, CI) · [composition](./testmd/composition.md) (`@import` and shared helpers) · [script steps](./testmd/executor.md) (`@executor`: run a command or script as a step).
 - [Batch runs (testrun)](./testrun.md) — many tests, one execution, one evidence pack.
@@ -63,10 +65,8 @@ Every page below is standalone — start wherever your job starts.
 ## 3. Prove and maintain
 
 - [Evidence packs](./evidence.md) — the sealed proof every run produces: screenshots, logs, results, the viewer.
-<!-- release: needs evidence policies -->
-- [Policies and verdicts](./policies.md) *(next release after 0.10.0-rc.3)*: judge a pack against quality gates (no broken tests, a pass-rate floor, every test asserting something) and fail CI on a failed verdict.
-<!-- release: needs kane-cli bugs -->
-- [Bug memory and feedback](./bugs.md) *(the release that ships `kane-cli bugs`)*: the application bugs failed tests run into, remembered as `BUG-<n>`; mark them, add notes, and shape the next failure diagnosis.
+- [Policies and verdicts](./policies.md) *(0.10.0)*: judge a pack against quality gates (no broken tests, a pass-rate floor, every test asserting something) and fail CI on a failed verdict.
+- [Bug memory and feedback](./bugs.md) *(0.10.7)*: the application bugs failed tests run into, remembered as `BUG-<n>`; mark them, add notes, and shape the next failure diagnosis.
 - [Coverage](./assurance/coverage.md) — what execution proved vs what the design still owes.
 - [Maintaining the suite](./assurance/maintain.md) — reconcile the suite when a requirement document changes.
 
@@ -79,6 +79,7 @@ Every page below is standalone — start wherever your job starts.
 
 - [Configuration](./configuration.md) — settings, modes, [fast agent](./configuration.md#fast-agent), Chrome profiles, environment variables.
 - [Variables & context](./variables-and-context.md) — `{{variables}}`, secrets, agent context files.
+- [Test data](./test-data.md) *(0.11.0)*: environments such as staging, parameters, datasets, and the commands that manage and check values.
 - [Test Manager integration](./test-manager-integration.md) — projects, folders, uploads.
 - [CI/CD recipes](./cicd.md) — GitHub Actions, GitLab, Jenkins, Docker.
 <!-- release: needs kane-cli-pr 1.1.0 -->

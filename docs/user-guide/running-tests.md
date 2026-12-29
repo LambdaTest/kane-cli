@@ -18,6 +18,22 @@ Two habits make an objective reliable enough to save and replay.
 
 **Say the goal, not the clicks.** Phrase actions as goals — `Log in as {{tester}}`, `Complete checkout with the saved card` — so a run absorbs a reordered form or a new popup instead of breaking on it. Keep exact values such as credentials, prices, and URLs literal or in `{{variables}}`. When a test needs fresh data on every run — a new sign-up email, a unique name, today's date — use a [smart variable](./variables-and-context.md#smart-variables) such as `{{smart.random_email}}` or `{{smart.current_date}}` instead of a fixed value that the second run would collide with. For a step that only sometimes appears, such as a cookie banner, write it as a condition (`if a cookie banner appears, dismiss it`) rather than assuming it away.
 
+### What a first run checks about itself
+
+*(0.11.0)* The first time kane-cli writes a step, on web or mobile, it also checks that the run did what the step says. The step fails when:
+
+- **An extra action got there.** The outcome was reached only through an action that the step didn't ask for.
+- **A value changed.** The run typed a different number from the one in the test.
+- **Quoted text isn't there.** A check quotes text that isn't on the page in exactly those words.
+- **A check never ran,** or it passed on an empty reading.
+- **It looked at the wrong item.** The step created or edited one item, and the check opened another one.
+- **Nothing was done.** The step asked for an action and the run only waited or read the page.
+- **It ended somewhere wrong:** on a server error page, on an address that didn't load, or on a different site.
+
+The failure says which one it was. Usually the fix is in the wording: name the action the run had to add, quote text exactly as the page shows it, and give values in full. A passing run marks each action it added with `(added by the agent: …)`, so you can add it to the test.
+
+These checks don't apply to replays, to steps that heal, or to explorations. A test that has no recording yet can fail here although an earlier release passed it.
+
 ### Examples
 
 ```text
@@ -65,6 +81,8 @@ The bad version leaves "test" undefined and gives the agent no end state. The be
 ## Interactive TUI
 
 Launch the TUI by running `kane-cli --tui`. The TUI is the right surface when you are exploring objectives, debugging failures, or working through a multi-run flow that should share browser state.
+
+From 0.11.0, plain `kane-cli` opens [fullscreen](./fullscreen.md), a conversation that can run several tests at once. `kane-cli --tui` still opens the TUI on this page.
 
 ### Boot and menu
 
@@ -118,17 +136,9 @@ The same prompt also offers ghost-text completion: if your current input is a pr
 
 ### Status bar
 
-A two-row status bar sits at the bottom of the TUI. It shows:
+One line at the bottom of the TUI shows the run mode, where the run happens, who is signed in, and the keys that work: `ctrl+o session details · ctrl+c exit`.
 
-| Indicator | Meaning |
-|-----------|---------|
-| Model | The model in use (default `v16-alpha`). |
-| Session | Last six characters of the current session ID. |
-| Auth dot | Green when authenticated, red when not logged in. |
-| Profile | Active profile name (or `no profile`). |
-| Environment | `prod` (green) or a yellow `stage` warning. |
-| Runs | Number of runs completed in this session. |
-| Hint line | Context-aware shortcuts (chat: `ctrl+c cancel/exit`; menu: `↑↓ navigate ↵ select esc back`). |
+Press **Ctrl+O** for the **Session details** page: the session id, run counts, tests folder, project, tunnel, private device and run settings. Press `c` there to copy the session id.
 
 ### Cancelling and exiting
 
@@ -188,6 +198,7 @@ The customer-facing flags accepted by `kane-cli run`:
 | `--variables <json>` | Inline variables JSON. | None |
 | `--variables-file <path>` | Load variables from a JSON file. | None |
 | `--session-context <json>` | Prior runs context JSON. | None |
+| `--dataset-id <id>` / `--dataset-row <_id>` | The Test Manager dataset row that fills the objective's `${column}` parameters. See [Dataset rows](./variables-and-context.md#dataset-rows-column). | None |
 | `--username <user>` | Basic auth username (skip OAuth). | None |
 | `--access-key <key>` | Basic auth access key (skip OAuth). | None |
 | `--mode <name>` | Run mode: `action` (strict) or `testing` (lenient). | Config value, otherwise `testing` |
@@ -207,6 +218,8 @@ kane-cli checks every `{{name}}` in the objective before the run starts. A name 
 ```
 
 `reason` is `value_missing` (the key exists in `file`, with no value), `not_declared` (the key is in no file; `suggested_file` is where to add it), or `not_a_dataset_column` (a `${x}` that is no column of the dataset row the run was given). The warning does not change the exit code. An explicit `{{global.*}}` reference (resolved from Test Manager at run time), names an earlier step stores, and the `{{smart.*}}` / `{{environment.*}}` / `{{secrets.*}}` / `{{totp.*}}` namespaces are never checked.
+
+From 0.11.0, `testmd run` and `testrun run` also stop, with exit `2`, when an explicit reference such as `{{environment.base_url}}` or a parameter such as `${email}` doesn't exist. `kane-cli run` still only warns. See [The check before a run](./test-data.md#the-check-before-a-run).
 
 For variables and context file behavior, see [./variables-and-context.md](./variables-and-context.md). For code export and the run mode toggle, see [./configuration.md](./configuration.md).
 
@@ -233,7 +246,7 @@ The mobile run flags:
 
 - `--target desktop|emulator|simulator|android|ios`: which target to run against. Defaults to the saved session target, otherwise `desktop`.
 - `--device-name <name>` + `--os-version <version>`: pick a device as `kane-cli devices list --target emulator|simulator` prints it (on an emulator or simulator a name needs a version; a version alone matches any device on it; on a real device either one alone is enough, a name can be a pattern, and with neither the hub picks — list real devices with `kane-cli devices list --target android|ios --remote`). In the TUI/TTY, omitting them opens a one-time picker and the choice is saved; in non-interactive runs a device must already be set (via the flags or `kane-cli config set-device-name` / `set-os-version`) or the run exits with the fix spelled out.
-- `--app <path|APPid>`: the app under test, required for every mobile run. Pass a build (emulator: `.apk`, simulator: `.zip`, android: `.apk` or `.aab`, ios: `.ipa`) or an uploaded app id (`APP` followed by six or more digits; `kane-cli apps list --target <kind>` lists yours). On the `desktop` target, the device flags and `--app` are ignored.
+- `--app <path|APPid>`: the app under test, required for every mobile run. Pass a build (emulator: `.apk`, simulator: `.zip`, android: `.apk` or `.aab`, ios: `.ipa`) or an uploaded app id (`APP` followed by six or more digits; `kane-cli apps list --target <kind>` lists yours). On a private real device it can also be the bundle id or package name of an app that is already installed *(0.11.0)*: see [An app already on a private device](./mobile/real-device.md#an-app-already-on-a-private-device). On the `desktop` target, the device flags and `--app` are ignored.
 - `--no-stream`: on a real device, don't open its live view for this run (it opens in its own Chrome window by default at a terminal; never for agents).
 - `--tunnel` / `--tunnel-name <name>`: on a real device, route the device's traffic through your running LT tunnel, so the app can reach a backend on `localhost` or your private network. `--tunnel-name` picks the tunnel by the name LT was started with, and turns the tunnel on; `--tunnel` alone uses your one running tunnel. Real devices only: on the `desktop`, `emulator` and `simulator` targets the tunnel flags are ignored, since Chrome and a local virtual device already reach your machine. To explore an app through a tunnel, see [Exploration](./exploration.md#an-app-on-localhost-or-a-private-network). See [A private or local backend](./mobile/real-device.md#a-private-or-local-backend-lt-tunnel), and [Reaching localhost or a private app](./tunnel.md) for which tunnel every kind of run needs.
 
@@ -267,10 +280,13 @@ When stdin is not a TTY, kane-cli automatically switches to plain NDJSON mode (t
 | `2` | Error (auth, TMS credential exchange, configuration, Chrome, unknown subcommand, or unhandled exception). |
 | `3` | Run was cancelled or hit the `--timeout`. |
 
+A run that isn't signed in, or that never opened a session, exits `2` and prints no `run_end`. *(Up to 0.10.23, a signed-out `kane-cli run --agent` exits `1`.)* At a terminal, a signed-out run opens the sign-in setup instead.
+
+From 0.11.0, `run_end` also names the sealed pack in `evidence_path`, and carries the run's `test_id`, `testcase_id` and `session_id`. `"upload": "failed"` means that the result didn't reach Test Manager, and the verdict still stands.
+
 Use these codes to gate downstream CI steps.
 
-<!-- release: needs evidence policies -->
-To judge a run's evidence pack against quality gates *(next release after 0.10.0-rc.3)*, see [Policies and verdicts](./policies.md).
+To judge a run's evidence pack against quality gates *(0.10.0)*, see [Policies and verdicts](./policies.md).
 
 ## What you see at the end of a run
 

@@ -13,6 +13,8 @@ When a session ends, kane-cli runs an upload pipeline that finalises the test ca
 
 You see a short progress indicator at exit covering these stages: `convert` (preparing the metadata), `zip` (packaging the run directories), `presign` (requesting upload URLs), `upload` (sending the zip and metadata), and `finalize` (committing the test case in Test Manager). If code export is enabled, a `code_export` stage runs after `finalize`. If it is disabled, that stage is reported as skipped.
 
+From 0.11.0, a test that writes `${name}` parameters also gets a default dataset in Test Manager, made from its `parameters:`. Which variables a run sends is in [Test data](./test-data.md#what-a-run-sends-to-test-manager).
+
 The run's sealed [evidence pack](./evidence.md) rides along with the upload, and the pack records who ran the test (user name/email) and the share link. **Replayed `testmd` runs publish evidence too**: a pure replay skips the authoring upload pipeline entirely, but its sealed pack is still published to the test's own project, so the dashboard shows execution history even for cache-replayed runs. The same applies to `testrun` executions.
 
 If the upload fails, kane-cli prints the error and exits. The local session directory is preserved either way — see [Session history on disk](#session-history-on-disk).
@@ -107,8 +109,7 @@ Saving a design session makes one test case per scenario in the folder's project
 
 A designed test's first run adds its KaneAI test to that case, and every later run is recorded on it. Coverage counts those runs. If you edit a case's steps in Test Manager, the next save doesn't overwrite them: it lists the case as one it couldn't update.
 
-<!-- release: needs evidence policies -->
-## Policies *(next release after 0.10.0-rc.3)*
+## Policies *(0.10.0)*
 
 Test Manager also stores evidence **policies**: YAML files of quality gates a run's pack is judged against. `kane-cli policy create <file>` stores one in a project, `kane-cli policy list` lists them, and `--policy-id <id>` on `testmd run`, `testrun run`, `evidence verdict` and `evidence merge` judges with the latest version. A replay or a suite run that is judged sends its verdicts to Test Manager with its evidence. See [Policies and verdicts](./policies.md#policies-in-test-manager).
 

@@ -8,7 +8,7 @@ kane-cli maintain reconcile --from <file> --source-id <id> --plan   # preview: s
 kane-cli maintain reconcile --apply [path]                          # continue a stored plan
 kane-cli maintain reconcile --from <file> --source-id <id> --mode agent   # headless — see Automation
 kane-cli maintain evolve <ref> [--because "<reason>"]               # re-design one stale use-case (interactive)
-kane-cli maintain evolve --from-stale                               # …or every use-case with stale designs
+kane-cli maintain evolve --from-stale                               # …or every use-case with stale designs, or an answered gap waiting (0.10.21)
 kane-cli maintain evolve <ref> --mode agent                         # headless (0.8.21): the blast-radius question pauses the run
 ```
 
@@ -145,6 +145,8 @@ kane-cli maintain evolve --from-stale                   # every use-case with st
 Evolve re-designs the **parent use-case** of whatever you point it at — a test, scenario, criterion, or the use-case itself. The blast radius is always stated before anything runs; declining is a clean exit.
 
 - **Staleness-gated:** a fresh target refuses. `--because "<reason>"` is the sanctioned override — your reason becomes the change context the re-design sees, on the record.
+- *(0.10.21)* **Answered gaps.** When you answer a [gap](./design.md#gaps) in a way the tests don't match yet, evolve is the update that makes them follow it. A use-case with an answer waiting needs no `--because`, even when nothing else changed, and it can be updated while it is still unreviewed. `--from-stale` picks it up too, and the blast radius names the answers the update follows. `kane-cli gap resolve` can start the update for you.
+- *(0.10.21)* **Settled answers stand.** An update that would undo a gap you settled is sent back instead of silently applied.
 - `--from-stale` collects every use-case with stale designed entities. In a terminal it walks them one confirm at a time; with `--mode agent` it asks one question per use-case and runs nothing until all are answered.
 - *(0.8.2)* Evolve's terminal output leads with an aligned diff report, brackets its child design runs with progress-dot lines, and closes with the same session summary every interactive session prints.
 - After a clean run, evolve reports the diff between the two design generations — what was superseded, what was minted, what was **retained** unchanged, and which criteria's verifying tests moved. A re-design doesn't break what it didn't change.
@@ -184,7 +186,7 @@ kane-cli maintain evolve uc-3
 kane-cli maintain evolve --from-stale --mode agent
 ```
 
-- A use-case that hasn't changed stops with `hasn't changed since its tests were designed`, and a use-case with no tests yet with `has no tests yet`. Each names the `kane-cli design tests --use-case <id>` to run instead.
+- A use-case that hasn't changed stops with `hasn't changed since its tests were designed` (unless an answer to one of its gaps waits, *(0.10.21)*), and a use-case with no tests yet with `has no tests yet`. Each names the `kane-cli design tests --use-case <id>` to run instead.
 - While someone else is designing a use-case, `--from-stale` skips it and goes on with the rest.
 
 ## Exit codes
