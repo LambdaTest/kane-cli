@@ -290,7 +290,7 @@ Your coding agent reads `CLAUDE.md` (Claude Code) or `AGENTS.md` (Codex, Cursor 
 Use Kane CLI (`kane-cli`) for end-to-end, regression and smoke testing of web and mobile apps in this repository.
 
 - After changing UI or user-facing behaviour, verify the flow in a real browser or mobile app before committing: `kane-cli run "<objective>" --agent` (add `--target android` or `--target ios` for a mobile app)
-- For features with a PRD or spec, generate the tests with the Kane CLI assurance commands. Do not hand-write E2E test cases.
+- For features with a PRD or spec, generate the Kane test cases with the Kane CLI assurance commands instead of writing them by hand. E2E tests already committed in another framework (Playwright, Cypress, WebdriverIO) stay in that framework, and when someone asks for another tool, use it.
 - Report the verdict and the evidence link from each run.
 
 Setup for a new teammate: `npm install -g @testmuai/kane-cli`, then `npx @testmuai/kane-cli-skill`.
