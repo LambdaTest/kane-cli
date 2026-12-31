@@ -2,6 +2,22 @@
 
 What changed in the kane-cli-pr action. Each version is the tag `kane-cli-pr-v<version>`; `kane-cli-pr-v1` is the current 1.x. kane-cli's own changes are in [the repository's changelog](../../../CHANGELOG.md).
 
+## 1.2.0
+
+kane works on a pull request with no tests, and no Test Manager project, set up.
+
+- When no test covers a change, kane writes up to 3 from the code the PR touches, runs them without and with the PR, and says what the PR breaks.
+- kane opens the app's first pages without and with the PR, and the comment names a page that shows something different. The check is then neutral unless something broke.
+- A test that fails without the PR is written once more. If it still fails it is left out, and a failure with the PR counts only when a second run fails too.
+- When the app can't start for want of a private package's token, a settings file or environment variables, the comment names it and says where to add it.
+- A test that needs a value kane doesn't have, such as an account to sign in with, isn't run. The comment names the value, and the check is neutral unless something broke.
+- For the first thing the PR breaks, the comment shows the page without and with the PR. This needs the new `pictures` job from `examples/kane.yml`; it is the only job with `contents: write`, and it never runs the PR's code.
+- `rerun the failed ones` after such a run writes and runs the tests again.
+- With no linked project, `test this PR` works, and a question about the last run no longer starts a new one.
+- The note on a new PR no longer asks for a linked project.
+- Shorter comments: an answer that ran nothing ends with one Next line, and Try next no longer repeats what kane can do.
+- Needs `app.start` in `.github/kane-cli.yml`. The tests are not kept.
+
 ## 1.1.0
 
 A new look for kane's comments, tests named by their Test Manager case, and a note on each new PR.
@@ -40,4 +56,4 @@ The first release.
 - Answers `@kane-cli` comments on a pull request in one conversation per pull request, and falls back to simple word rules when the conversation can't be reached.
 - Finds the tests a change affects, runs them against the pull request's own build, and can run any other test of the linked project.
 - Posts results with the evidence pack, tables and charts, a policy verdict, and the checks `kane-cli / tests` and `kane-cli / policy`.
-- Signs in with repository secrets, or without any through the Kane GitHub App (`auth: oidc`).
+- Signs in with repository secrets, or without any through the TestMu AI Cloud GitHub App (`auth: oidc`).

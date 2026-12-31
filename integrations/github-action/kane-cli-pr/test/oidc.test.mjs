@@ -119,7 +119,7 @@ test("exchange retry: at most one retry; the second failure is the error", async
 
 test("signInProblem: plain words per status, the exchange's message for refusals, never a token", () => {
   const ex = (status, reason = null) => new ExchangeError("x", { status, reason });
-  assert.equal(signInProblem(ex(403, "the Kane App isn't connected to a LambdaTest account for this repository.")), "the Kane App isn't connected to a LambdaTest account for this repository (403).");
+  assert.equal(signInProblem(ex(403, "TestMu AI Cloud isn't connected to a TestMu AI account for this repository.")), "TestMu AI Cloud isn't connected to a TestMu AI account for this repository (403).");
   assert.equal(signInProblem(ex(401)), "the Kane exchange refused this run (401).");
   assert.equal(signInProblem(ex(429)), "the Kane exchange is rate limiting sign-ins right now (429). Ask again in a few minutes.");
   assert.equal(signInProblem(ex(503, "upstream down")), "the Kane exchange is unavailable right now (503). Ask again in a few minutes.");
@@ -151,7 +151,7 @@ test("writeTokenProfile: kane-cli's profile files, owner-only, expiry from now",
   assert.equal(statSync(file).mode & 0o777, 0o600);
 });
 
-test("pipeline sign-in: with a TestMu token it writes the profile and never runs kane-cli login", async () => {
+test("pipeline sign-in: with a TestMu AI token it writes the profile and never runs kane-cli login", async () => {
   const temp = mkdtempSync(join(tmpdir(), "runner-temp-"));
   const env = { KANE_PIPELINE: "true", RUNNER_TEMP: temp, KANE_STATE_DIR: join(temp, "state"), KANE_LT_TOKEN: "lt_tok", KANE_LT_EXPIRES_IN: "3600", KANE_CLI_CMD: "false" };
   const p = makePipeline(env, { kaneEnv: {} });
@@ -166,11 +166,11 @@ test("exchange: the App token's own expiry is read when the exchange sends it", 
   assert.equal(t.githubExpiresAt, Date.parse("2026-12-18T10:30:00Z"));
 });
 
-test("expiryOf: the earlier of the TestMu token's and the App token's expiry", () => {
+test("expiryOf: the earlier of the TestMu AI token's and the App token's expiry", () => {
   const now = 1_000_000;
-  assert.equal(expiryOf({ ltExpiresIn: 3600, githubExpiresAt: null }, now), now + 3600_000, "no App expiry: the TestMu one");
+  assert.equal(expiryOf({ ltExpiresIn: 3600, githubExpiresAt: null }, now), now + 3600_000, "no App expiry: the TestMu AI one");
   assert.equal(expiryOf({ ltExpiresIn: 3600, githubExpiresAt: now + 600_000 }, now), now + 600_000, "the App token ends first");
-  assert.equal(expiryOf({ ltExpiresIn: 600, githubExpiresAt: now + 3600_000 }, now), now + 600_000, "the TestMu token ends first");
+  assert.equal(expiryOf({ ltExpiresIn: 600, githubExpiresAt: now + 3600_000 }, now), now + 600_000, "the TestMu AI token ends first");
 });
 
 const TOKENS = (n, ltExpiresIn = 3600) => ({ githubToken: `ghs_${n}`, ltToken: `lt_${n}`, ltExpiresIn, githubExpiresAt: null, botLogin: null });

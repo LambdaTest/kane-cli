@@ -31,8 +31,8 @@ function retryAfterMs(res, now) {
 }
 
 /**
- * auth: oidc. Trades the job's GitHub OIDC token at the Kane exchange for a Kane App token
- * (this repository only) and a short-lived TestMu token. Needs `permissions: id-token: write`.
+ * auth: oidc. Trades the job's GitHub OIDC token at the Kane exchange for a GitHub App token
+ * (this repository only) and a short-lived TestMu AI token. Needs `permissions: id-token: write`.
  * Both tokens are masked before anything else can print them. A network error, 429 or 5xx is
  * retried once, with a fresh OIDC token because the exchange refuses a reused one.
  */
@@ -119,7 +119,7 @@ export const REFRESH_MARGIN_MS = 5 * 60 * 1000;
 /** After a failed refresh, wait this long before the next try. */
 export const RETRY_MS = 60 * 1000;
 
-/** When the first of the two tokens expires (ms): the TestMu token, or the App token if it ends sooner. */
+/** When the first of the two tokens expires (ms): the TestMu AI token, or the App token if it ends sooner. */
 export function expiryOf(t, now) {
   const lt = now + Number(t.ltExpiresIn) * 1000;
   return t.githubExpiresAt != null ? Math.min(lt, t.githubExpiresAt) : lt;
@@ -168,7 +168,7 @@ export function makeRefresher({ env, tokens, exchange = exchangeTokens, now = Da
 export const NO_REFRESH = Object.freeze({ tokens: null, onRefresh() {}, async ensure() {} });
 
 /**
- * The env the phases run with in oidc mode: the App token for GitHub, the TestMu token for kane. Replies are
+ * The env the phases run with in oidc mode: the App token for GitHub, the TestMu AI token for kane. Replies are
  * posted with the App token, so the App's own login is the bot login (the input's default is github-actions[bot]).
  */
 export function withTokens(env, t) {
@@ -176,7 +176,7 @@ export function withTokens(env, t) {
 }
 
 /**
- * Signs kane-cli in with the TestMu token alone: a profile under kane-cli's per-job HOME, the
+ * Signs kane-cli in with the TestMu AI token alone: a profile under kane-cli's per-job HOME, the
  * same files `kane-cli login --oauth` writes, minus the refresh token. kane-cli sends it as Bearer.
  */
 export function writeTokenProfile(home, { token, expiresIn, env = "prod", now = Date.now }) {

@@ -95,3 +95,18 @@ test("the comment header's mascot is the image shipped in this directory", async
   assert.ok(MASCOT_URL.startsWith(prefix), MASCOT_URL);
   assert.ok(readFileSync(join(dir, MASCOT_URL.slice(prefix.length))).length > 0);
 });
+
+test("only the pictures job may write to the repository, and it runs none of the PR's code", () => {
+  const job = wf.jobs.pictures;
+  assert.deepEqual(job.permissions, { contents: "write", "pull-requests": "write" });
+  for (const [name, j] of Object.entries(wf.jobs)) if (name !== "pictures") assert.equal(j.permissions, undefined, name);
+  assert.equal(job.needs, "kane");
+  assert.equal(job.if, "needs.kane.outputs.pictures == 'true'");
+  assert.equal(wf.jobs.kane.outputs.pictures, "${{ steps.kane.outputs.pictures }}");
+  assert.equal(job.steps.length, 2);
+  assert.match(job.steps[0].uses, /^actions\/download-artifact@/);
+  assert.equal(job.steps[0].with.name, wf.jobs.kane.steps.find((s) => s.name === "Upload kane-cli's run log").with.name);
+  assert.equal(job.steps[1].with.phase, "pictures");
+  assert.equal(action.outputs.pictures.value, "${{ steps.kane.outputs.pictures }}");
+  assert.doesNotMatch(JSON.stringify(job), /secrets\.|actions\/checkout/);
+});

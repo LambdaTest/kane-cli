@@ -1,6 +1,6 @@
 // The PR's own build, served from the PR checkout while its tests run (config `app`).
 import { execFile, spawn } from "node:child_process";
-import { existsSync, openSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, openSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join as joinPath } from "node:path";
 import { sep } from "node:path";
 import { PipelineError } from "./kane.mjs";
@@ -145,6 +145,42 @@ export async function stopApp(pidFile) {
   if (loopback && Number.isInteger(port) && port > 0) await killListeners(port, { workRoot, kanePids: [pid], strict: false });
 }
 
+const ENV_NAME = "[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+";
+const STEP = "the `phase: run` step of `.github/workflows/kane.yml`";
+const passes = (name, secret = name) => `\`${name}: \${{ secrets.${secret} }}\``;
+
+/** The settings file at the top of the checkout that a missing `.env` is usually copied from. */
+function sampleEnv(cwd) {
+  const all = readdirSync(cwd).filter((f) => /^\.env\.(example|sample|template|dist)$|^[\w-]+\.env$/.test(f)).sort();
+  return all.find((f) => f.startsWith(".env.")) ?? all[0] ?? null;
+}
+
+/**
+ * What the app's own output says it lacks and where to add it: a private package's token, a settings
+ * file or environment variables. null when it names none of these. Every fix is in the files on the
+ * default branch, so it also reaches the version before the PR.
+ */
+export function missingSetup(output, cwd) {
+  // npm's warnings also come with an install that works
+  const text = String(output).replace(/\x1b\[[0-9;]*m/g, "").split("\n").filter((l) => !/^npm warn/i.test(l)).join("\n");
+  const denied = text.split("\n").find((l) => /https?:\/\//.test(l) && (/\b40[13]\b|authentication token not provided/i.test(l) || (/\b404\b/.test(l) && /\/@[\w.-]+(%2f|\/)/i.test(l))));
+  if (denied) {
+    const host = /https?:\/\/([\w.-]+)/.exec(denied)[1];
+    const name = /@[\w.-]+(?:%2f|\/)[\w.-]+/i.exec(denied)?.[0].replace(/%2f/i, "/");
+    const scope = name?.split("/")[0];
+    const other = scope && host === "registry.npmjs.org" ? ` If ${scope} lives in another registry, use that host instead and add \`npm config set ${scope}:registry https://<that host> &&\` too.` : "";
+    return `**What's missing:** a token to download ${name ? `the package \`${name}\`` : "a private package"} from ${host}. Save one that can read it as a repository secret named \`NPM_TOKEN\`, add ${passes("NODE_AUTH_TOKEN", "NPM_TOKEN")} under \`env:\` in ${STEP}, and start \`app.start\` in \`.github/kane-cli.yml\` with \`npm config set //${host}/:_authToken "$NODE_AUTH_TOKEN" &&\`.${other}`;
+  }
+  const file = /(?:ENOENT[^\n]*open '|cannot stat '|cp: )(?:[^\n':]*\/)?((?:[\w-]+)?\.env(?:\.[\w-]+)?)\b/.exec(text)?.[1];
+  const sample = sampleEnv(cwd);
+  const copy = sample && sample !== file ? ` If the values in \`${sample}\` are fine for tests, start \`app.start\` in \`.github/kane-cli.yml\` with \`cp ${sample} ${file ?? ".env"} &&\`.` : "";
+  if (file) return `**What's missing:** the settings file \`${file}\`, which isn't in the repository.${copy || ` Write it at the start of \`app.start\` in \`.github/kane-cli.yml\`, and pass any secret value under \`env:\` in ${STEP}.`}`;
+  const says = text.split("\n").filter((l) => /\b(missing|required|undefined|must be (set|defined|provided)|(is )?not (set|defined|provided|found))\b/i.test(l));
+  const names = [...new Set(says.flatMap((l) => l.match(new RegExp(`\\b${ENV_NAME}\\b`, "g")) ?? []))].filter((n) => !/^(ERR|MODULE|NODE_MODULE)_|_NOT_FOUND$/.test(n)).slice(0, 8);
+  if (names.length) return `**What's missing:** ${names.map((n) => `\`${n}\``).join(", ")}, which the app reads from its environment. Save test values as repository secrets and add ${names.map((n) => passes(n)).join(", ")} under \`env:\` in ${STEP}.${existsSync(joinPath(cwd, ".env")) ? "" : copy}`;
+  return null;
+}
+
 /**
  * Frees `url`'s port of a stale app, runs `start` with bash in `cwd` (its own process group,
  * {pid, port} in `pidFile`), then waits until `url + readyPath` answers below 400. Resolves
@@ -166,11 +202,14 @@ export async function startApp({ start, url, readyPath = "/", cwd, pidFile, time
   }
   // the app's own output, so a start that never answers can say why
   const appLog = joinPath(dirname(pidFile), "app.log");
+  const from = existsSync(appLog) ? statSync(appLog).size : 0;
   const out = openSync(appLog, "a");
   const tail = () => {
     try {
-      const lines = readFileSync(appLog, "utf8").trim().split("\n").filter(Boolean).slice(-5);
-      return lines.length ? ` The app said: ${lines.join(" | ").slice(0, 400)}` : " The app printed nothing.";
+      const said = readFileSync(appLog).subarray(from).toString("utf8").trim();
+      const lines = said.split("\n").filter(Boolean).slice(-5);
+      const missing = missingSetup(said, cwd);
+      return `${lines.length ? ` The app said: ${lines.join(" | ").slice(0, 400)}` : " The app printed nothing."}${missing ? `\n\n${missing}` : ""}`;
     } catch {
       return "";
     }

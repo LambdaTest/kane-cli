@@ -377,6 +377,30 @@ test("checks: kane-cli / tests is in_progress on the PR head at the start, then 
   assert.match(kaneComments(n.github).at(-1).body, /<b>0<\/b><br><sub>impacted<\/sub>[\s\S]*The engine named no tests for this change, so nothing ran\./);
 });
 
+test("no test covers the change and kane has none to write: neutral, with or without a linked project", async () => {
+  const none = '{"type":"impact_result","v":1,"verb":"impact","project_id":"p","units":1,"truncated":false,"tests":[],"use_cases":[],"unmatched":[],"judge":null,"rationale":null,"dropped":[],"next":[]}\n';
+  for (const linked of [true, false]) {
+    const w = world({ cfg: config({ policy: false, app: { start: "false", url: "http://127.0.0.1:9" } }), kane: { extra: { "impact.ndjson": none } } });
+    if (!linked) rmSync(join(w.pr.dir, ".testmuai", "assurance.json"));
+    await job(w, human("@kane-cli check this"));
+    const check = w.github.check("kane-cli / tests");
+    assert.deepEqual([check.status, check.conclusion], ["completed", "neutral"], `linked: ${linked}`);
+    const body = kaneComments(w.github).at(-1).body;
+    assert.match(body, linked ? /The engine named no tests for this change/ : /There are no tests here for this change/);
+    assert.match(body, /changes no app code that existed before it/);
+    assert.equal(argvOf(w.fake, ["context", "extract"]).length, 0, "no credits spent");
+  }
+});
+
+test("no project and auto_continue false: kane asks before it writes tests", async () => {
+  const w = world({ cfg: config({ auto: false, policy: false }) });
+  rmSync(join(w.pr.dir, ".testmuai", "assurance.json"));
+  await job(w, human("@kane-cli check this"));
+  assert.match(kaneComments(w.github).at(-1).body, /no tests here yet\. Say `@kane-cli go ahead`/);
+  assert.equal(w.github.check("kane-cli / tests"), undefined);
+  assert.equal(argvOf(w.fake, ["context", "extract"]).length, 0);
+});
+
 test("state carries real impacted and results, and the next turn reads them through gh_results", async () => {
   const w = world();
   await job(w, human("@kane-cli check this", { minute: 0 }));
@@ -427,10 +451,10 @@ test("one test run per job: a second run request in the same job's sweep is told
 });
 
 test("a kane-cli error during impact is the turn's result, and the tests check fails", async () => {
-  const err = '{"type":"error","v":1,"verb":"impact","code":"CONNECTION_FAILED","message":"couldn\'t reach TestMu"}\n{"type":"done","v":1,"verb":"impact","exit":2}\n';
+  const err = '{"type":"error","v":1,"verb":"impact","code":"CONNECTION_FAILED","message":"couldn\'t reach TestMu AI"}\n{"type":"done","v":1,"verb":"impact","exit":2}\n';
   const w = world({ kane: { extra: { "impact.ndjson": err, "impact.exit": "2" } } });
   await job(w, human("@kane-cli check this"));
-  assert.match(kaneComments(w.github).at(-1).body, /kane couldn't check impact: couldn't reach TestMu/);
+  assert.match(kaneComments(w.github).at(-1).body, /kane couldn't check impact: couldn't reach TestMu AI/);
   assert.equal(w.github.check("kane-cli / tests").conclusion, "failure");
   assert.deepEqual(w.github.contents("issue", w.github.comments.find((x) => x.body === "@kane-cli check this").id), ["confused"]);
 });
@@ -888,4 +912,11 @@ test("impact refused (no access) with the project from the integrations page: ka
   const body = kaneComments(w.github).at(-1).body;
   assert.ok(body.includes(`\n@octocat ${NO_ACCESS}`), body);
   assert.ok(!body.includes(NO_ACCESS_COMMITTED));
+});
+
+test("what the author says about the PR: title and description, without the template's comments", async () => {
+  const { claimOf } = await import("../src/pipeline.mjs");
+  assert.equal(claimOf({ title: "Reword the button", body: "<!-- fill\nthis in -->Says  Send\nnow" }), "Reword the button. Says Send now");
+  assert.equal(claimOf({ title: "Only a title", body: null }), "Only a title");
+  assert.equal(claimOf({ title: "x", body: "y".repeat(2000) }).length, 800);
 });

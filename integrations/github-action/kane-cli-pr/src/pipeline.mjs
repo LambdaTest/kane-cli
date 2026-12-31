@@ -2,7 +2,7 @@
 // request) the tests against the PR's build, with progress on the working comment. A run's
 // result is posted by the report phase, after the workflow has uploaded the evidence pack.
 import { execFile } from "node:child_process";
-import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, resolve, sep } from "node:path";
 import { splitCommand } from "./argv.mjs";
@@ -15,6 +15,7 @@ import { waitForOtherRuns, psList, WAITING, OVERLAP_POLL_MS, OVERLAP_TIMEOUT_MS 
 import { resultOf } from "./report.mjs";
 import { renderRunReport } from "./final.mjs";
 import { withCases } from "./cases.mjs";
+import { NothingToTest, zeroPicture, zeroSetup } from "./zero.mjs";
 
 export const TESTS_CHECK = "kane-cli / tests";
 export const POLICY_CHECK = "kane-cli / policy";
@@ -117,6 +118,7 @@ export function makePipeline(env, deps = {}) {
     },
     repo: env.GITHUB_REPOSITORY ?? "",
     project: env.KANE_PROJECT || "",
+    chrome: env.KANE_CLI_CHROME_PATH || "google-chrome",
     deferred: null,
     get kane() {
       return kaneOf();
@@ -249,6 +251,46 @@ async function policyFor(p, config, name) {
 
 const sha7 = (s) => (s ? String(s).slice(0, 7) : "this PR");
 
+/** What the author says the PR does: its title and the start of its description. */
+export const claimOf = (pull) => [pull.title, String(pull.body ?? "").replace(/<!--[\s\S]*?-->/g, "")].filter(Boolean).join(". ").replace(/\s+/g, " ").trim().slice(0, 800);
+
+/** The tests kane writes itself, as this turn's run: the same pending fields, so the check, the evidence and the report step work as for any run. */
+async function zeroTurn(ctx, t, { checkId, headTested, linked }) {
+  const p = ctx.pipeline;
+  const done = await zeroSetup(p, ctx, { baseSha: t.pull.base?.sha, claim: claimOf(t.pull), config: t.config, progress: t.progress }).catch((e) => {
+    if (e instanceof NothingToTest) return { nothing: e.message };
+    throw e;
+  });
+  if (done.nothing) {
+    const report = renderRunReport({ rows: [], ran: false, files: t.files ?? [], mention: ctx.mention, defaultBranch: t.defaultBranch, empty: `${linked ? "The engine named no tests for this change, so nothing ran." : "There are no tests here for this change, so nothing ran."} ${done.nothing}` });
+    await ctx.github.updateCheckRun(checkId, { status: "completed", conclusion: "neutral", output: { title: "nothing ran", summary: report } });
+    clearPending(p);
+    return { impacted: [], rows: [], results: [], checkId, headTested, deferred: false, picture: `for ${sha7(t.head)} · nothing ran`, report };
+  }
+  const { rows, before, after, picturesPath, ...zero } = done;
+  const logsPath = join(p.stateDir, "zero-logs");
+  mkdirSync(logsPath, { recursive: true });
+  copyFileSync(before.outFile, join(logsPath, "without-this-pr.ndjson"));
+  copyFileSync(after.outFile, join(logsPath, "with-this-pr.ndjson"));
+  if (before.evidencePath) cpSync(before.evidencePath, join(logsPath, "without-this-pr.evidence"), { recursive: true });
+  for (const r of rows) writeFileSync(join(logsPath, `${r.test}_test.md`), r.text);
+  if (zero.pictured) {
+    cpSync(picturesPath, join(logsPath, "pictures"), { recursive: true });
+    p.output("pictures", "true");
+  }
+  await t.progress(["All tests finished; posting the result once the evidence is uploaded."], { force: true });
+  p.deferred = true;
+  // the tests aren't in the checkout: no path is kept, so a later "rerun" writes them again
+  const results = after.results.map((r) => ({ ...r, path: null }));
+  return {
+    zero, rows, impacted: [], results, checkId, headTested, deferred: true, logsPath,
+    picture: `for ${sha7(t.head)} · ${zeroPicture(zero)}`,
+    policy: { configured: false }, verdict: null, policyDoc: null, files: zero.changed, fileless: 0,
+    runError: before.error || after.error ? `the run ${before.error ? "without" : "with"} this PR didn't finish: ${before.error ?? after.error}` : null,
+    evidencePath: after.evidencePath, durationS: zero.durationS,
+  };
+}
+
 /**
  * One turn's work for an impact / run / impact_then_run decision. t: {decision, prev, head,
  * pull, config, mayRun, pending (the result's identity, for the early pending file),
@@ -265,12 +307,14 @@ export async function pipelineTurn(ctx, t) {
   const tests = decision.args?.tests ?? "impacted";
   // a match with no file here (a test an earlier take designed, which a linked folder can't archive) never runs or counts
   const savedImpacted = sameHead ? (prev.impacted ?? []).filter((r) => r.path) : [];
-  const doImpact = decision.action !== "run" || (tests === "impacted" && !savedImpacted.some((r) => r.path));
+  // tests kane wrote itself keep no path: "rerun the failed ones" writes them again
+  const failedBefore = (prev.results ?? []).filter((r) => FAILED.has(r.verdict));
+  const doImpact = decision.action !== "run" || (tests === "impacted" && !savedImpacted.some((r) => r.path)) || (tests === "failed" && failedBefore.length > 0 && !failedBefore.some((r) => r.path));
   // auto_continue runs straight on only for someone who may run (decide already gates run requests)
   const wantsRun = decision.action !== "impact" || (config.autoContinue && t.mayRun !== false);
   if (wantsRun && p.deferred) return { busy: true };
   // nothing to rerun: say so and leave the checks alone (a new neutral one could turn a required check green)
-  if (decision.action === "run" && tests === "failed" && !(prev.results ?? []).some((r) => FAILED.has(r.verdict) && r.path)) {
+  if (decision.action === "run" && tests === "failed" && !failedBefore.length) {
     return { impacted: savedImpacted, rows: [], checkId: null, deferred: false, results: prev.results, picture: typeof prev.picture === "string" ? prev.picture : null, report: "Nothing failed in the last run." };
   }
 
@@ -286,6 +330,13 @@ export async function pipelineTurn(ctx, t) {
     const fromPage = linkProject(p.cwd, p.project);
     if (fromPage) ctx.log(`kane: #${ctx.number} linked the checkout to the project set on the integrations page`);
     const committedLink = !fromPage && existsSync(join(p.cwd, ".testmuai", "assurance.json"));
+
+    // no project, or a project with no test for this change: kane writes the tests itself
+    if (doImpact && !fromPage && !committedLink) {
+      if (wantsRun) return await zeroTurn(ctx, t, { checkId, headTested, linked: false });
+      const empty = `There are no tests here yet. Say \`${ctx.mention} go ahead\` and kane writes a few from the code this PR changes, then runs them without and with the PR.`;
+      return { impacted: [], rows: [], results: sameHead ? prev.results : null, checkId, headTested, deferred: false, picture: `for ${sha7(head)} · no tests yet`, report: renderRunReport({ rows: [], ran: false, files: t.files ?? [], mention: ctx.mention, defaultBranch: t.defaultBranch, empty }) };
+    }
 
     let impacted = savedImpacted;
     let rows;
@@ -331,6 +382,8 @@ export async function pipelineTurn(ctx, t) {
       const results = sameHead ? prev.results : null;
       return { ...base, deferred: false, results, picture: `for ${sha7(head)} · ${headline({ impacted: rows })}`, report: renderRunReport({ rows, ran: false, files, fileless, mention: ctx.mention, defaultBranch: t.defaultBranch }) };
     }
+    // matches with no file here do have tests, in the project: the note below names them
+    if (selection.length === 0 && doImpact && !fileless) return await zeroTurn(ctx, t, { checkId, headTested, linked: true });
     if (selection.length === 0) {
       const summary = renderRunReport({ rows, ran: false, files, fileless, mention: ctx.mention, defaultBranch: t.defaultBranch, empty: "The engine named no tests for this change, so nothing ran." });
       await ctx.github.updateCheckRun(checkId, { status: "completed", conclusion: "neutral", output: { title: `${headline({ impacted: rows })} · nothing ran`, summary } });

@@ -9,19 +9,21 @@ import { parseConfig, ConfigError, CONFIG_PATH } from "./config.mjs";
 import { intro } from "./intro.mjs";
 import { readState, addTurns, emptyState, answeredUpto, KANE_LOGIN } from "./state.mjs";
 import { renderComment, renderWorking, oneLine } from "./render.mjs";
-import { fallbackAnswer, COULDNT_READ } from "./fallback.mjs";
+import { fallbackAnswer, COULDNT_READ, NOT_LINKED_ASK } from "./fallback.mjs";
 import { decide } from "./decide.mjs";
 import { GitHub } from "./github.mjs";
 import { conversationClient, converse, fallbackLines, finishTask, followTurn, linkedOnPage, projectOf, runFinished, taskReporter, PROJECT_FILE } from "./conversation/turn.mjs";
 import { makeTools } from "./conversation/tools.mjs";
 import { exchangeTokens, withTokens, makeRefresher, signInProblem, NO_REFRESH } from "./oidc.mjs";
 import { publishViewer } from "./viewer.mjs";
+import { addPictures } from "./pictures.mjs";
 import { PipelineError } from "./kane.mjs";
 import { makePipeline, pipelineTurn, knownNames, writePending, homesOf, PIPELINE_ACTIONS, THROTTLE_MS, BUSY, PENDING, TESTS_CHECK, POLICY_CHECK } from "./pipeline.mjs";
 import { policyLine } from "./report.mjs";
 import { renderRunReport, hasVerdict, evidenceLink, verdictAlert } from "./final.mjs";
 import { testsConclusion, policyConclusion } from "./testrun.mjs";
 import { stopApp } from "./app.mjs";
+import { renderZero, zeroAlert, zeroConclusion, zeroSentence } from "./zero.mjs";
 
 /**
  * One kane comment per request. GitHub doesn't notify on a mention added by editing, so the
@@ -213,7 +215,7 @@ function deferResult(ctx, pending, decision, out) {
     ...pending, phase: "done", lastAction: decision.action, picture: out.picture, impacted: out.impacted, results: out.results,
     rows: out.rows, policy: out.policy, verdict: out.verdict ?? null, runError: out.runError ?? null,
     evidencePath: out.evidencePath, logsPath: out.logsPath, checkId: out.checkId, headTested: out.headTested,
-    files: out.files, fileless: out.fileless ?? 0, durationS: out.durationS, policyDoc: out.policyDoc,
+    files: out.files, fileless: out.fileless ?? 0, durationS: out.durationS, policyDoc: out.policyDoc, zero: out.zero ?? null,
   });
   ctx.pipeline.output("evidence-path", out.evidencePath ?? "");
   ctx.pipeline.output("logs-path", out.logsPath ?? "");
@@ -273,6 +275,7 @@ async function answerComment(ctx, target) {
     };
 
     // the PR's conversation answers when it can; the word rules below when it can't
+    let linked = true;
     if (ctx.conversation && !thanks) {
       const io = {
         BUSY,
@@ -294,12 +297,14 @@ async function answerComment(ctx, target) {
       };
       const out = await converse(ctx, { target, pull, config, may, prev, head, working, files, identity, io });
       if (out.handled) return true;
+      linked = out.fallback !== "no-project";
       for (const line of fallbackLines(out.fallback)) ctx.log(line);
     } else if (!ctx.conversation) {
       ctx.log("conversation: fallback (no-config)");
     }
-    const fallback = true;
-    const answer = fallbackAnswer(words);
+    const answer = fallbackAnswer(words, { linked });
+    // with no project the word rules are how kane reads, not a failure to say
+    const fallback = linked;
     const known = ctx.pipeline ? knownNames(ctx.pipeline.cwd, state) : [];
     let decision = decide(answer, { may, policies: config.policies, state, dryRun: !ctx.pipeline, runAccess: config.access.run, known });
     // a moved head (or an explicit "check again") re-runs: kane never answers about the PR from an older run
@@ -328,7 +333,8 @@ async function answerComment(ctx, target) {
       } finally {
         await progress.flush();
       }
-      const reply = out.busy ? BUSY : decision.reply;
+      // the word rules say what they would do; here it is done
+      const reply = out.busy ? BUSY : "Here's what I found.";
       const next = {
         ...answeredUpto(addTurns(prev, association, words, reply), comment.created_at),
         head_sha: head,
@@ -338,7 +344,7 @@ async function answerComment(ctx, target) {
       };
       if (out.deferred) {
         // the result needs the evidence link, so the report step posts it after the upload
-        deferResult(ctx, { ...identity, reply: ranSentence(out, head), fallback }, decision, out);
+        deferResult(ctx, { ...identity, reply: out.zero ? zeroSentence(out.zero) : ranSentence(out, head), fallback: out.zero ? false : fallback }, decision, out);
         ctx.log(`kane: #${ctx.number} comment ${comment.id} → ${decision.action}: tests ran; the report step posts the result`);
         return true;
       }
@@ -366,7 +372,7 @@ async function answerComment(ctx, target) {
     };
     phase = "posting";
     await postResult(ctx, working, resultBody(ctx, comment.user.login, { latest: { asked: words, reply: decision.reply }, picture, state: next, fallback }));
-    const content = decision.refused || decision.reply === COULDNT_READ ? "confused" : "rocket";
+    const content = decision.refused || [COULDNT_READ, NOT_LINKED_ASK].includes(decision.reply) ? "confused" : "rocket";
     await receipt(content);
     ctx.log(`kane: #${ctx.number} comment ${comment.id} → ${decision.action} (${content}) in ${ctx.now() - started} ms`);
     return true;
@@ -568,7 +574,8 @@ export async function report(env, deps) {
   const repo = env.GITHUB_REPOSITORY ?? "";
   const runUrl = env.GITHUB_RUN_ID ? `${env.GITHUB_SERVER_URL || "https://github.com"}/${repo}/actions/runs/${env.GITHUB_RUN_ID}` : repo ? `https://github.com/${repo}/actions` : null;
   const render = () =>
-    renderRunReport({
+    (pend.zero ? renderZero : renderRunReport)({
+      zero: pend.zero,
       rows: pend.rows, results: pend.results, ran: true, mention: pend.mention, evidence, policy: pend.policy, verdict: pend.verdict,
       policyDoc: pend.policyDoc, runError: pend.runError, files: pend.files ?? [], fileless: pend.fileless ?? 0, sha: pend.headTested ?? pend.head,
       durationS: pend.durationS, runUrl, repo, defaultBranch: pend.defaultBranch || "main", runId: env.GITHUB_RUN_ID || null,
@@ -582,7 +589,7 @@ export async function report(env, deps) {
     const links = { ...(evidence.artifactId && evidence.repo ? { evidence: evidenceLink(evidence.repo, evidence.artifactId) } : {}), ...(runUrl ? { job: runUrl } : {}) };
     const answered = await reportToConversation(env, deps, p, pend, links);
     // without the task's turn, the pre-run acknowledgement ("running them…") would be stale: say what ran
-    pend.reply = answered?.answer ?? ranSentence({ results: pend.results, rows: pend.rows, impacted: pend.impacted }, pend.headTested ?? pend.head);
+    pend.reply = answered?.answer ?? (pend.zero ? zeroSentence(pend.zero) : null) ?? ranSentence({ results: pend.results, rows: pend.rows, impacted: pend.impacted }, pend.headTested ?? pend.head);
     pend.blocks = answered?.blocks ?? [];
   }
 
@@ -593,7 +600,7 @@ export async function report(env, deps) {
     const found = readState(await github.listComments(pend.number), pend.botLogin);
     const state = finalState(found?.state ?? emptyState(pend.head), pend);
     const working = pend.workingId ? { id: pend.workingId } : null;
-    bodyOf = (report) => resultBody(ctx, pend.asker, { latest: { asked: pend.asked, reply: pend.reply, blocks: pend.blocks }, picture: pend.picture, state, fallback: pend.fallback, report, verdict: verdictAlert({ rows: pend.rows, results: pend.results, policy: pend.policy, verdict: pend.verdict, policyDoc: pend.policyDoc }) });
+    bodyOf = (report) => resultBody(ctx, pend.asker, { latest: { asked: pend.asked, reply: pend.reply, blocks: pend.blocks }, picture: pend.picture, state, fallback: pend.fallback, report, verdict: pend.zero ? zeroAlert(pend.zero) : verdictAlert({ rows: pend.rows, results: pend.results, policy: pend.policy, verdict: pend.verdict, policyDoc: pend.policyDoc }) });
     posted = await postResult(ctx, working, bodyOf(md));
     await github.addReaction(pend.kind, pend.commentId, pend.runError ? "confused" : "rocket");
     if (pend.eyes != null) await github.deleteReaction(pend.kind, pend.commentId, pend.eyes).catch(() => {});
@@ -617,7 +624,7 @@ export async function report(env, deps) {
   }
   // the checks are completed even when the comment couldn't be posted
   if (pend.checkId) {
-    await github.updateCheckRun(pend.checkId, { status: "completed", conclusion: testsConclusion({ members, error: pend.runError }), output: { title: title || "kane-cli tests", summary: md } });
+    await github.updateCheckRun(pend.checkId, { status: "completed", conclusion: pend.zero && !pend.runError ? zeroConclusion(pend.zero) : testsConclusion({ members, error: pend.runError }), output: { title: title || "kane-cli tests", summary: md } });
   }
   // only a real verdict gets a check: a missing one must never turn the required check red or green
   const applied = hasVerdict(pend.policy, pend.verdict, pend.policyDoc);
@@ -755,6 +762,12 @@ async function main() {
     const env = process.env;
     const github = new GitHub(env.GITHUB_TOKEN, env.GITHUB_REPOSITORY, env.GITHUB_API_URL || undefined);
     return intro(JSON.parse(await readFile(env.GITHUB_EVENT_PATH, "utf8")), env, { github, log });
+  }
+  // only the workflow's own token may upload a picture: the App's can't
+  if (process.env.KANE_PHASE === "pictures") {
+    const env = process.env;
+    const github = new GitHub(env.GITHUB_TOKEN, env.GITHUB_REPOSITORY, env.GITHUB_API_URL || undefined);
+    return addPictures(JSON.parse(await readFile(env.GITHUB_EVENT_PATH, "utf8")), env, { github, log });
   }
   const { env, github, refresher } = await setup(process.env, { log });
   const deps = { github, refresher, now: Date.now, log };

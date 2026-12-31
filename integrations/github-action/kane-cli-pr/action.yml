@@ -13,13 +13,15 @@ inputs:
       pack is uploaded between the two steps. "report": post that result and complete the checks.
       "intro": on a pull_request event, post kane's note on the new PR (what it changes, what to ask);
       needs only github-token. `intro: false` in .github/kane-cli.yml turns it off.
+      "pictures": in a job of its own after the run, add the screenshots of the first thing the PR
+      breaks to kane's comment; needs github-token with contents: write and pull-requests: write.
     required: false
     default: "run"
   auth:
     description: >-
       "secrets": sign in with the username and access-key inputs. "oidc": no secrets; the job trades its
-      GitHub OIDC token at exchange-url for a Kane App token (this repository only) and a short-lived
-      TestMu token. oidc needs `permissions: id-token: write` (plus `issues: write` to report a failed sign-in on the PR) and the Kane GitHub App on the repository.
+      GitHub OIDC token at exchange-url for a GitHub App token (this repository only) and a short-lived
+      TestMu AI token. oidc needs `permissions: id-token: write` (plus `issues: write` to report a failed sign-in on the PR) and the TestMu AI Cloud GitHub App on the repository.
     required: false
     default: "secrets"
   exchange-url:
@@ -27,11 +29,11 @@ inputs:
     required: false
     default: ""
   username:
-    description: "TestMu username (pass from secrets.LT_USERNAME). Required when auth is secrets."
+    description: "TestMu AI username (pass from secrets.LT_USERNAME). Required when auth is secrets."
     required: false
     default: ""
   access-key:
-    description: "TestMu access key (pass from secrets.LT_ACCESS_KEY). Required when auth is secrets."
+    description: "TestMu AI access key (pass from secrets.LT_ACCESS_KEY). Required when auth is secrets."
     required: false
     default: ""
   github-token:
@@ -47,7 +49,7 @@ inputs:
     required: false
     default: ""
   kane-env:
-    description: "The TestMu environment kane-cli signs in to (kane-cli login --env): prod, or stage for TestMu's own staging. It also picks the default conversation-url and exchange-url."
+    description: "The TestMu AI environment kane-cli signs in to (kane-cli login --env): prod, or stage for TestMu AI's own staging. It also picks the default conversation-url and exchange-url."
     required: false
     default: "prod"
   conversation-url:
@@ -82,6 +84,10 @@ inputs:
     description: "report phase: the evidence artifact's id (actions/upload-artifact's artifact-id output); empty when nothing was uploaded."
     required: false
     default: ""
+  pictures-path:
+    description: "pictures phase: the `pictures` folder of the run log the kane job uploaded."
+    required: false
+    default: ""
   node-version:
     description: "Node.js version set up for the action and kane-cli (20 or newer)."
     required: false
@@ -98,6 +104,9 @@ outputs:
   logs-path:
     description: "run phase: kane-cli's raw testrun NDJSON for that turn; empty when nothing ran."
     value: ${{ steps.kane.outputs.logs-path }}
+  pictures:
+    description: "run phase: \"true\" when the run log holds screenshots for the comment (the pictures phase adds them); empty otherwise."
+    value: ${{ steps.kane.outputs.pictures }}
 
 runs:
   using: "composite"
@@ -166,6 +175,7 @@ runs:
         KANE_IMPACT_BASE_URL: ${{ inputs.impact-base-url }}
         KANE_PR_PATH: ${{ inputs.pr-path }}
         KANE_ARTIFACT_ID: ${{ inputs.artifact-id }}
+        KANE_PICTURES_PATH: ${{ inputs.pictures-path }}
         KANE_CLI_USER_AGENT: github-action
         # the ref this action runs at: the comment's icons load from it
         KANE_ASSETS_REF: ${{ github.action_ref }}

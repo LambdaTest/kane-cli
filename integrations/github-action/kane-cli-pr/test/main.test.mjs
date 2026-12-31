@@ -279,6 +279,12 @@ test("no linked project on the default branch → the word rules answer, without
   assert.equal(requests.length, 0);
   assert.ok(logs.includes("conversation: fallback (no-project)"));
   assert.match(kaneComments(github)[0].body, /Here's what kane understands/);
+  assert.ok(!kaneComments(github)[0].body.includes(FALLBACK_NOTE), "nothing was unavailable");
+  const q = human("@kane-cli why did the last run fail?");
+  const s2 = setup({ comments: [q], link: null });
+  await run(issueEvent(q), ENV, s2.deps);
+  assert.match(kaneComments(s2.github)[0].body, /needs a linked Test Manager project/);
+  assert.deepEqual(s2.github.contents("issue", q.id), ["confused"]);
 });
 
 test("a refusal an admin must fix (credentials, an unlisted pack) raises a warning", async () => {

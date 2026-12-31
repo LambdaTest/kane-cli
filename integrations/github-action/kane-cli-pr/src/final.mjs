@@ -76,8 +76,11 @@ export function scorecard({ rows, results, ran, policy, verdict, policyDoc }) {
       cells.push([`${icon(status)} ${word}`, `policy <code>${html(policyIdOf(policy, verdict, policyDoc))}</code>`]);
     }
   } else if (policy?.configured) cells.push(["Not run", "policy"]);
-  return [CARD_OPEN, "<tr>", ...cells.map(([v, l]) => `<td align="center"><b>${v}</b><br><sub>${l}</sub></td>`), "</tr>", "</table>"].join("\n");
+  return card(cells);
 }
+
+/** The box itself, from [number, label] cells. */
+export const card = (cells) => [CARD_OPEN, "<tr>", ...cells.map(([v, l]) => `<td align="center"><b>${v}</b><br><sub>${l}</sub></td>`), "</tr>", "</table>"].join("\n");
 
 /** A report → [its scorecard, the rest]; the scorecard is null when the report doesn't open with one. */
 export function splitCard(report) {
@@ -207,15 +210,12 @@ export function whySection({ rows, results, ran, files = [], fileless = 0, defau
   return lines.join("\n");
 }
 
-export function evidenceSection({ path, repo, artifactId, artifactName, viewerUrl, ran }) {
+export function evidenceSection({ path, repo, artifactId, viewerUrl }) {
   const parts = ["**Evidence**"];
   if (viewerUrl) parts.push(`[Open the evidence viewer](${viewerUrl})`);
   if (!path) parts.push("No evidence pack was produced for this run.");
   else if (!artifactId) parts.push("The evidence pack wasn't uploaded (see the workflow run).");
-  else {
-    parts.push(`[Open the evidence pack](${evidenceLink(repo, artifactId)})`);
-    parts.push(`screenshots, network and console for every step of all ${plural(ran, "test")} · kept 30 days${artifactName ? ` · artifact \`${artifactName}\`` : ""}`);
-  }
+  else parts.push(`[Open the evidence pack](${evidenceLink(repo, artifactId)})`);
   return parts.join(" · ");
 }
 
@@ -331,7 +331,7 @@ export function renderRunReport(d) {
   const hasRequirements = rows.some((r) => (r.use_cases ?? []).length);
   if (hasRequirements) parts.push(whySection(d));
   else if (!rows.length) parts.push([d.empty ?? "The engine named no tests for this change.", filelessNote(d.fileless)].filter(Boolean).join("\n\n"));
-  if (d.ran) parts.push(evidenceSection({ ...(d.evidence ?? {}), ran: tally(rows, d.results).ran }));
+  if (d.ran) parts.push(evidenceSection(d.evidence ?? {}));
   const asks = nextAsks({ rows, results: d.results, ran: d.ran, policy: d.policy });
   if (asks.length) parts.push(tryNext(asks, mention));
   if (d.ran) parts.push(footer({ sha: d.sha, durationS: d.durationS, runUrl: d.runUrl, runId: d.runId }));

@@ -4,7 +4,7 @@ import { mkdtempSync, existsSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createServer } from "node:net";
-import { startApp, stopApp } from "../src/app.mjs";
+import { missingSetup, startApp, stopApp } from "../src/app.mjs";
 
 const freePort = () => new Promise((res) => { const s = createServer().listen(0, "127.0.0.1", () => { const p = s.address().port; s.close(() => res(p)); }); });
 const up = async (url) => { try { await fetch(url); return true; } catch { return false; } };
@@ -167,4 +167,34 @@ test("round 2: a non-loopback app.url is never probed-and-killed locally", async
   } finally {
     kill(pid);
   }
+});
+
+test("what the app lacks to start is named, with where to add it", () => {
+  const dir = mkdtempSync(join(tmpdir(), "kane-app-"));
+  const says = (out, cwd = dir) => missingSetup(out, cwd);
+  const token = says("npm error code E401\nnpm error 401 Unauthorized - GET https://npm.pkg.github.com/download/@acme/ui/1.0.0/abc - unauthenticated");
+  assert.match(token, /`@acme\/ui` from npm\.pkg\.github\.com/);
+  assert.match(token, /NODE_AUTH_TOKEN: \$\{\{ secrets\.NPM_TOKEN \}\}/);
+  assert.match(token, /npm config set \/\/npm\.pkg\.github\.com\/:_authToken "\$NODE_AUTH_TOKEN" &&/);
+  assert.match(says("npm error 404 Not Found - GET https://registry.npmjs.org/@acme%2fui - Not found"), /`@acme\/ui`.*If @acme lives in another registry/);
+  assert.equal(says("npm warn old lockfile 404 Not Found - GET https://registry.npmjs.org/@acme%2fui - Not found\nnpm error code ENOSPC"), null, "a warning isn't the cause");
+  assert.equal(says("npm error 404 Not Found - GET https://registry.npmjs.org/no-such-thing - Not found"), null, "a typo, not a private package");
+
+  assert.match(says("Error: ENOENT: no such file or directory, open '/w/pr/.env'"), /settings file `\.env`, which isn't in the repository\. Write it/);
+  assert.match(says("cp: cannot stat 'stage.env': No such file or directory"), /settings file `stage\.env`/);
+  assert.match(says("cp: stage.env: No such file or directory"), /settings file `stage\.env`/);
+  const vars = says("Error: Missing required environment variables: DATABASE_URL, API_KEY_ID");
+  assert.match(vars, /`DATABASE_URL`, `API_KEY_ID`, which/); assert.match(vars, /DATABASE_URL: \$\{\{ secrets\.DATABASE_URL \}\}/); assert.doesNotMatch(vars, /cp /);
+  writeFileSync(join(dir, ".env.example"), "A=1\n"); writeFileSync(join(dir, "stage.env"), "A=1\n");
+  assert.match(says("open '.env' ENOENT: no such file or directory, open '.env'"), /`cp \.env\.example \.env &&`/);
+  assert.match(says("DATABASE_URL is not defined"), /`cp \.env\.example \.env &&`/);
+
+  for (const other of ["", "Error: listen EADDRINUSE: address already in use :::3000", "code: 'MODULE_NOT_FOUND', Cannot find module 'x', required by y", "npm error Missing script: \"start\"", "GET https://example.test/ 200"]) assert.equal(says(other), null, other);
+});
+
+test("a failed start says what is missing, from this start only", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "kane-app-"));
+  const start = (cmd) => startApp({ start: cmd, url: "http://127.0.0.1:9", readyPath: "/", cwd: dir, pidFile: join(dir, "app.pid"), timeoutMs: 10_000 });
+  await assert.rejects(start("echo 'DATABASE_URL is required'; for i in 1 2 3 4 5 6 7; do echo line; done; exit 1"), /app exited \(code 1\)[\s\S]*\n\n\*\*What's missing:\*\* `DATABASE_URL`/);
+  await assert.rejects(start("exit 3"), (e) => /printed nothing/.test(e.message) && !/missing/.test(e.message));
 });
