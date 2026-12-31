@@ -42,7 +42,7 @@ Every flag accepted by `kane-cli testmd run`:
 |---|---|---|---|
 | `--headless` | flag | off | Launch Chrome without a visible window. Per-run; no persistent setting. Equivalent to `headless: true` in frontmatter. |
 | `--max-steps <n>` | integer | `50` | Maximum agent reasoning steps per test step. |
-| `--timeout <s>` | integer | none | Hard kill timer per step, in seconds. |
+| `--timeout <s>` | integer | none | Time limit for the whole test, browser start included. A test stopped at the limit exits `3`. |
 | `--url <url>` | string | frontmatter `url:` / config `default_url` | Start URL for the first step. Overrides the frontmatter `url:` key and the configured `default_url`; bare domains are normalized to `https://`. |
 | `--allow-missing-url` | flag | off | Non-TTY only: proceed from the browser's current page instead of failing when the first step has no start URL (`url:` / `--url` are still used if present). |
 | `--cdp-endpoint <url>` | string | none | Reuse an external Chrome over CDP. |
