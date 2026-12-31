@@ -111,18 +111,18 @@ kane reacts with 👀, edits one working comment while it checks impact and runs
 
 ## No tests yet
 
-A repository needs no Test Manager project, requirements or tests to start. When none covers a change, `@kane-cli check impact` does this instead:
+A repository needs no Test Manager project, requirements or tests to start. With `write_tests: true` in `.github/kane-cli.yml`, when none covers a change `@kane-cli check impact` does this instead:
 
 1. Reads the code the PR changes, as it was **before** the PR, and the files that use it. A bug in the PR can't become the expected result
-2. Opens the first pages of the running app (8 at most, by their links, never one that signs out or deletes) and writes up to 3 tests for what a person can see and do there. The PR's title, description and new lines only help choose what to test. A test that doesn't pass without the PR is written once more
+2. Opens the first pages of the running app (8 at most, by following links; it skips links whose words or address suggest signing out, deleting, clearing or cancelling) and writes up to 3 tests for what a person can see and do there. The PR's title, description and new lines only help choose what to test. A test that doesn't pass without the PR is written once more
 3. Runs them on the app without the PR. A test that fails there keeps only the steps that worked, or is left out
-4. Runs the rest with the PR, and a failing one a second time
+4. Runs the rest with the PR, and a failing one a second time. A test that failed twice also has to pass without the PR once more, so data left by the runs isn't taken for a break
 
-The comment shows each test without and with the PR. `kane-cli / tests` fails when something that worked before fails twice with the PR, and is neutral when a test gave no clear answer, a page shows something different, or there was nothing to test (only docs or new files changed). An intended change to what a page does can also show up as broken: read the test before you act on it.
+The comment shows each test without and with the PR. `kane-cli / tests` fails when something that worked before fails twice with the PR, or when the app starts without the PR but not with it. It is neutral when kane couldn't finish, a test gave no clear answer, a page shows something different, or there was nothing to test (only docs or new files changed). An intended change to what a page does can also show up as broken: read the test before you act on it.
 
 For the first thing the PR breaks, the comment also shows the page without and with the PR, cut to the part that differs. The `pictures` job in [examples/kane.yml](examples/kane.yml) adds them after the result is posted. GitHub lets a workflow upload a picture only with `contents: write`, so that job is the only one that has it, and it never checks out or runs the PR's code. Whoever can read the repository can see the pictures, so on a public repository everyone can. Without the job, or when the upload fails, the comment comes without pictures.
 
-It needs `app.start`, because kane has to start both versions. The tests are listed in the comment but not kept, so asking again writes them again and uses credits again. For tests that stay, link a project (step 2 above).
+It is off unless the setting is there; the TestMu AI Cloud GitHub App's setup pull request adds it. It needs `app.start`, because kane has to start both versions. The tests are listed in the comment but not kept, so asking again writes them again and uses credits again. For tests that stay, link a project (step 2 above).
 
 ## What `@kane-cli` understands
 
@@ -200,6 +200,7 @@ kane reads this file from the default branch on every comment, so a pull request
 | `policies` | `{}` | Named policies a request can pick: `name: path` |
 | `policy` | none | The policy file every run is judged against. Applied only when the installed kane-cli has `testrun run --policy` |
 | `intro` | `true` | `true`: kane leaves a note on each new PR (opened, reopened, or marked ready for review) with what it changes, the linked project and policy, and what to ask. Built from the PR and these files, with no sign-in and no credits. `false`: no note |
+| `write_tests` | `false` | `true`: when no test covers a change, kane [writes some](#no-tests-yet). It sends code to TestMu AI and uses credits |
 | `auto_continue` | `true` | `true`: an impact check runs the impacted tests straight away. `false`: kane lists them and waits for `go ahead` |
 | `heal` | `true` | `true` lets adaptive heal re-record a step that no longer matches the page; a healed test is marked 🩹 in the comment. `false` passes `--no-adaptive-heal`, so the gate reports what it saw |
 | `parallel` | `1` | Tests run at once on the runner (1 to 8), one Chrome each |
@@ -235,7 +236,7 @@ The examples use `ubuntu-latest`: the app under test is built and started on the
 - **Secrets stay out of the app.** kane-cli signs in from flags into a per-job home directory that is removed when the job ends; the PR's app gets a separate home and an environment without `LT_*`, `GITHUB_TOKEN`, `ACTIONS_*` or the runner's output files. It does see what you pass under `env:` on the step yourself.
 - kane's conversation receives the comment, the asker's login and association, the repository, PR number and head commit, and the linked project's id, authenticated with your TestMu AI credentials. It reads the PR's description, changed files and diff, test results and the list of tests only when its tools ask for them; those tools run inside the action, on the runner, and check `access` themselves, so the conversation can never run a test the asker may not run.
 
-- When kane writes tests, it sends to TestMu AI, with your TestMu AI credentials: the changed code and files that use it as they are before the PR (72,000 characters at most), the PR's title, description and new lines, and the text of the app's first pages. Text that differs on those pages is shown in the comment. Set `auto_continue: false` to be asked first.
+- When kane writes tests, it sends to TestMu AI, with your TestMu AI credentials: the changed code and files that use it as they are before the PR, the PR's title, description and new lines, the text and form field values of the app's first pages (never a password field's), and, when a test is written again, what happened when it ran. Large files are cut or left out. Text that differs on those pages is shown in the comment. None of this happens unless `write_tests: true` is set. Set `auto_continue: false` to be asked first.
 
 ## Development
 

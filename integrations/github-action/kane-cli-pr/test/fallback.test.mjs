@@ -38,6 +38,8 @@ test("test this PR runs the tests", () => {
 });
 
 test("a question about the last run, or an ask not to run, starts nothing", () => {
+  assert.equal(fallbackAnswer("run the cancel order tests").action, "run");
+  assert.equal(fallbackAnswer("test results?").action, "answer");
   for (const w of ["why did the last run fail?", "what did you run?", "don't run anything yet", "don’t run it", "please do not rerun", "stop the run"]) assert.equal(fallbackAnswer(w).action, "answer", w);
   assert.equal(fallbackAnswer("what is the impact?").action, "impact");
   assert.equal(fallbackAnswer("why did it fail?", { linked: false }).reply, NOT_LINKED_ASK);

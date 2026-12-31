@@ -135,7 +135,7 @@ export function makeTools(t) {
         missing = ids.filter((id) => !known(id));
         if (missing.length && !t.projectLinked) return err(`not in the checkout: ${missing.join(", ")}; the repository links no project to pull them from`);
         if (missing.length && !args.use_case) return err(`not in the checkout: ${missing.join(", ")}; name their use case in use_case to pull them from the project`);
-      } else if (args.selection === "failed" && !(t.state.results ?? []).some((r) => FAILED.has(r.verdict) && r.path)) {
+      } else if (args.selection === "failed" && !(t.state.results ?? []).some((r) => FAILED.has(r.verdict))) {
         return err("nothing failed in the last run on this PR");
       }
       const useCase = missing.length ? String(args.use_case).trim() : null;

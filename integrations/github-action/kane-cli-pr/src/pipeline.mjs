@@ -15,7 +15,7 @@ import { waitForOtherRuns, psList, WAITING, OVERLAP_POLL_MS, OVERLAP_TIMEOUT_MS 
 import { resultOf } from "./report.mjs";
 import { renderRunReport } from "./final.mjs";
 import { withCases } from "./cases.mjs";
-import { NothingToTest, zeroPicture, zeroSetup } from "./zero.mjs";
+import { NothingToTest, WRITE_TESTS_OFF, zeroPicture, zeroSetup } from "./zero.mjs";
 
 export const TESTS_CHECK = "kane-cli / tests";
 export const POLICY_CHECK = "kane-cli / policy";
@@ -254,12 +254,23 @@ const sha7 = (s) => (s ? String(s).slice(0, 7) : "this PR");
 /** What the author says the PR does: its title and the start of its description. */
 export const claimOf = (pull) => [pull.title, String(pull.body ?? "").replace(/<!--[\s\S]*?-->/g, "")].filter(Boolean).join(". ").replace(/\s+/g, " ").trim().slice(0, 800);
 
+/** One kane-cli test run at a time on this machine (a self-hosted runner may run other kane-cli sessions). */
+const waitForTurn = (ctx, t) =>
+  waitForOtherRuns({
+    list: ctx.processList ?? psList,
+    pollMs: ctx.overlapPollMs ?? OVERLAP_POLL_MS,
+    timeoutMs: ctx.overlapTimeoutMs ?? OVERLAP_TIMEOUT_MS,
+    onWait: () => t.progress([WAITING], { force: true }),
+  });
+
 /** The tests kane writes itself, as this turn's run: the same pending fields, so the check, the evidence and the report step work as for any run. */
 async function zeroTurn(ctx, t, { checkId, headTested, linked }) {
   const p = ctx.pipeline;
+  if (t.config.writeTests && t.config.app) await waitForTurn(ctx, t);
   const done = await zeroSetup(p, ctx, { baseSha: t.pull.base?.sha, claim: claimOf(t.pull), config: t.config, progress: t.progress }).catch((e) => {
     if (e instanceof NothingToTest) return { nothing: e.message };
-    throw e;
+    // the check is red only for what this PR broke; anything else that stopped kane is no answer
+    throw Object.assign(e, { conclusion: e.broke ? "failure" : "neutral" });
   });
   if (done.nothing) {
     const report = renderRunReport({ rows: [], ran: false, files: t.files ?? [], mention: ctx.mention, defaultBranch: t.defaultBranch, empty: `${linked ? "The engine named no tests for this change, so nothing ran." : "There are no tests here for this change, so nothing ran."} ${done.nothing}` });
@@ -334,7 +345,7 @@ export async function pipelineTurn(ctx, t) {
     // no project, or a project with no test for this change: kane writes the tests itself
     if (doImpact && !fromPage && !committedLink) {
       if (wantsRun) return await zeroTurn(ctx, t, { checkId, headTested, linked: false });
-      const empty = `There are no tests here yet. Say \`${ctx.mention} go ahead\` and kane writes a few from the code this PR changes, then runs them without and with the PR.`;
+      const empty = !config.writeTests ? `There are no tests here yet. ${WRITE_TESTS_OFF}` : `There are no tests here yet. Say \`${ctx.mention} go ahead\` and kane writes a few from the code this PR changes, then runs them without and with the PR.`;
       return { impacted: [], rows: [], results: sameHead ? prev.results : null, checkId, headTested, deferred: false, picture: `for ${sha7(head)} · no tests yet`, report: renderRunReport({ rows: [], ran: false, files: t.files ?? [], mention: ctx.mention, defaultBranch: t.defaultBranch, empty }) };
     }
 
@@ -380,7 +391,8 @@ export async function pipelineTurn(ctx, t) {
 
     if (!wantsRun) {
       const results = sameHead ? prev.results : null;
-      return { ...base, deferred: false, results, picture: `for ${sha7(head)} · ${headline({ impacted: rows })}`, report: renderRunReport({ rows, ran: false, files, fileless, mention: ctx.mention, defaultBranch: t.defaultBranch }) };
+      const empty = doImpact && !selection.length && !fileless && config.writeTests ? `No test covers this change. Say \`${ctx.mention} go ahead\` and kane writes a few from the code this PR changes, then runs them without and with the PR.` : undefined;
+      return { ...base, deferred: false, results, picture: `for ${sha7(head)} · ${headline({ impacted: rows })}`, report: renderRunReport({ rows, ran: false, files, fileless, mention: ctx.mention, defaultBranch: t.defaultBranch, empty }) };
     }
     // matches with no file here do have tests, in the project: the note below names them
     if (selection.length === 0 && doImpact && !fileless) return await zeroTurn(ctx, t, { checkId, headTested, linked: true });
@@ -393,13 +405,7 @@ export async function pipelineTurn(ctx, t) {
 
     const policy = await policyFor(p, config, decision.args?.policy ?? null);
     const logsPath = join(p.stateDir, `testrun-${ctx.number}-${Date.now()}.ndjson`);
-    // one kane-cli test run at a time on this machine (a self-hosted runner may run other kane-cli sessions)
-    await waitForOtherRuns({
-      list: ctx.processList ?? psList,
-      pollMs: ctx.overlapPollMs ?? OVERLAP_POLL_MS,
-      timeoutMs: ctx.overlapTimeoutMs ?? OVERLAP_TIMEOUT_MS,
-      onWait: () => t.progress([WAITING], { force: true }),
-    });
+    await waitForTurn(ctx, t);
     let app = null;
     if (config.app) {
       await t.progress([`Starting the PR's app (${config.app.start})…`], { force: true });
@@ -438,7 +444,7 @@ export async function pipelineTurn(ctx, t) {
   } catch (e) {
     if (checkId) {
       const msg = e instanceof PipelineError ? e.message : "kane hit an error before the tests finished.";
-      await ctx.github.updateCheckRun(checkId, { status: "completed", conclusion: "failure", output: { title: "kane couldn't run the tests", summary: msg } }).catch(() => {});
+      await ctx.github.updateCheckRun(checkId, { status: "completed", conclusion: e.conclusion ?? "failure", output: { title: "kane couldn't run the tests", summary: msg } }).catch(() => {});
       clearPending(p);
     }
     throw e;

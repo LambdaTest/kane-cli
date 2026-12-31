@@ -6,17 +6,18 @@ What changed in the kane-cli-pr action. Each version is the tag `kane-cli-pr-v<v
 
 kane works on a pull request with no tests, and no Test Manager project, set up.
 
-- When no test covers a change, kane writes up to 3 from the code the PR touches, runs them without and with the PR, and says what the PR breaks.
+- With the new setting `write_tests: true`, when no test covers a change kane writes up to 3 from the code the PR touches, runs them without and with the PR, and says what the PR breaks.
 - kane opens the app's first pages without and with the PR, and the comment names a page that shows something different. The check is then neutral unless something broke.
-- A test that fails without the PR is written once more. If it still fails it is left out, and a failure with the PR counts only when a second run fails too.
+- A test that fails without the PR is written once more. If it still fails it is left out, and a failure with the PR counts only when a second run fails too and the test still passes without the PR.
 - When the app can't start for want of a private package's token, a settings file or environment variables, the comment names it and says where to add it.
 - A test that needs a value kane doesn't have, such as an account to sign in with, isn't run. The comment names the value, and the check is neutral unless something broke.
 - For the first thing the PR breaks, the comment shows the page without and with the PR. This needs the new `pictures` job from `examples/kane.yml`; it is the only job with `contents: write`, and it never runs the PR's code.
 - `rerun the failed ones` after such a run writes and runs the tests again.
 - With no linked project, `test this PR` works, and a question about the last run no longer starts a new one.
+- With `auto_continue: false`, a question after a new push no longer runs tests.
 - The note on a new PR no longer asks for a linked project.
 - Shorter comments: an answer that ran nothing ends with one Next line, and Try next no longer repeats what kane can do.
-- Needs `app.start` in `.github/kane-cli.yml`. The tests are not kept.
+- `write_tests` is off by default, so nothing changes for a repository that doesn't set it. It needs `app.start` in `.github/kane-cli.yml`. The tests are not kept.
 
 ## 1.1.0
 

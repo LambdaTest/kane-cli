@@ -313,7 +313,7 @@ async function answerComment(ctx, target) {
       const again = AGAIN.test(words) && !/fail/i.test(words);
       if (moved || again) {
         ctx.log(`kane: #${ctx.number} ${moved ? `the head moved since kane's last run (${prev.run_sha.slice(0, 7)})` : "asked to check again"}: impact and tests run again`);
-        decision = { ...decision, action: "impact_then_run", args: { tests: "impacted", policy: decision.args.policy ?? null } };
+        decision = { ...decision, action: again || config.autoContinue ? "impact_then_run" : "impact", args: { tests: "impacted", policy: decision.args.policy ?? null } };
       }
     }
 
@@ -624,7 +624,7 @@ export async function report(env, deps) {
   }
   // the checks are completed even when the comment couldn't be posted
   if (pend.checkId) {
-    await github.updateCheckRun(pend.checkId, { status: "completed", conclusion: pend.zero && !pend.runError ? zeroConclusion(pend.zero) : testsConclusion({ members, error: pend.runError }), output: { title: title || "kane-cli tests", summary: md } });
+    await github.updateCheckRun(pend.checkId, { status: "completed", conclusion: pend.zero ? zeroConclusion(pend.zero) : testsConclusion({ members, error: pend.runError }), output: { title: title || "kane-cli tests", summary: md } });
   }
   // only a real verdict gets a check: a missing one must never turn the required check red or green
   const applied = hasVerdict(pend.policy, pend.verdict, pend.policyDoc);

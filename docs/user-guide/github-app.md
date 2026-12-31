@@ -29,14 +29,14 @@ This page is the integration guide: how the pieces fit, how to set a repository 
 
 When a pull request opens, kane-cli also leaves one note on it: what the pull request changes, the linked project and policy, and what to ask. See [The note on a new pull request](#the-note-on-a-new-pull-request).
 
-The tests are the ones your team designed in Test Manager. When none of them covers the change, or the repository has no tests or project yet, kane-cli writes its own.
+The tests are the ones your team designed in Test Manager. When none of them covers the change, or the repository has no tests or project yet, kane-cli can write its own.
 
 ### When there are no tests for the change
 
-kane-cli writes up to 3 tests from the code the pull request touches, runs them on the app without the pull request and then with it, and says what the pull request breaks. A failure counts only when a second run fails too. The tests are not kept.
+With `write_tests: true` in `.github/kane-cli.yml`, kane-cli writes up to 3 tests from the code the pull request touches, runs them on the app without the pull request and then with it, and says what the pull request breaks. A failure counts only when a second run fails too and the test still passes without the pull request. The tests are not kept.
 
-- **Code is sent to TestMu AI.** To write the tests, kane-cli sends the changed files, the files that use them, the pull request's title and description, and the text of the app's first pages. Set `auto_continue: false` in `.github/kane-cli.yml` to be asked first.
-- **The check is red only for a break.** It is neutral when a test gave no clear answer or needs a value kane-cli doesn't have, such as an account to sign in with.
+- **Code is sent to TestMu AI.** To write the tests, kane-cli sends the changed files, the files that use them, the pull request's title, description and new lines, and the text and form field values of the app's first pages. Set `auto_continue: false` in `.github/kane-cli.yml` to be asked first.
+- **The check is red only for a break:** something that worked before fails, or the app no longer starts. It is neutral when kane-cli couldn't finish, a test gave no clear answer or needs a value kane-cli doesn't have, such as an account to sign in with.
 - **The comment shows the page without and with the pull request** for the first break. This needs the `pictures` job in the workflow. It is the only job with `contents: write`, and it never runs the pull request's code. A workflow added before 1.2.0 doesn't have it: copy the job, and the `outputs` of the `kane` job, from [examples/kane.yml](../../integrations/github-action/kane-cli-pr/examples/kane.yml).
 
 ## Before you start
@@ -237,6 +237,7 @@ policies:
   checkout: .github/kane/checkout-policy.yaml
 policy: .github/kane/checkout-policy.yaml
 auto_continue: true
+write_tests: true
 heal: true
 parallel: 2
 app:
@@ -251,6 +252,7 @@ app:
 ```yaml
 version: 1
 auto_continue: true
+write_tests: true
 app:
   start: docker compose up --build
   url: http://127.0.0.1:8080
@@ -324,6 +326,7 @@ kane-cli reads `.github/kane-cli.yml` from the default branch on every comment, 
 | `access.run` | `[OWNER, MEMBER, COLLABORATOR]` | Who may make kane-cli run tests |
 | `policies` | `{}` | Named policies a comment can pick: `name: path` |
 | `policy` | none | The policy every run is judged against |
+| `write_tests` | `false` | `true` lets kane-cli write tests when none covers a change. It sends code to TestMu AI and uses credits |
 | `auto_continue` | `true` | `true` runs the impacted tests straight after an impact check; `false` lists them and waits for `go ahead` |
 | `heal` | `true` | `false` turns adaptive heal off, so the gate reports what it saw |
 | `parallel` | `1` | Tests run at once on the runner, 1 to 8, one Chrome each |

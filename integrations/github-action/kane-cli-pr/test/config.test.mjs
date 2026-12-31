@@ -11,6 +11,7 @@ test("no file gives the defaults", () => {
     policies: [],
     policyPaths: {},
     autoContinue: true,
+    writeTests: false,
     policy: null,
     heal: true,
     parallel: 1,
@@ -29,6 +30,7 @@ test("a full file is read", () => {
     policies: ["checkout"],
     policyPaths: { checkout: ".github/kane/checkout-policy.yaml" },
     autoContinue: true,
+    writeTests: false,
     policy: null,
     heal: true,
     parallel: 1,
@@ -39,6 +41,11 @@ test("a full file is read", () => {
 test("auto_continue defaults to true and can be turned off", () => {
   assert.equal(parseConfig(null).autoContinue, true);
   assert.equal(parseConfig("auto_continue: false\n").autoContinue, false);
+});
+
+test("write_tests is off until a repository turns it on", () => {
+  assert.equal(parseConfig("write_tests: true\n").writeTests, true);
+  assert.throws(() => parseConfig("write_tests: maybe\n"), ConfigError);
 });
 
 test("the run keys: policy, heal and app; the removed impact.judge is ignored", () => {

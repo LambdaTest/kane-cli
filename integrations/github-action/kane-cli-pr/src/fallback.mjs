@@ -16,7 +16,7 @@ export const NOT_LINKED_ASK = "kane can't answer questions here yet: that needs 
 const NONE = { tests: null, policy: null };
 
 /** Asks about what already happened, or not to do something: never a reason to start tests. */
-const NOT_AN_ORDER = /^(why|what|how) (did|was|were|is|are)\b(?!.*\b(impact|affect|break))|\b(don'?t|do not|stop|cancel)\b/;
+const NOT_AN_ORDER = /^(why|what|how) (did|was|were|is|are)\b(?!.*\b(impact|affect|break))|\b(don'?t|do not)\b|^(please )?(stop|cancel)\b/;
 
 /** An endpoint-shaped answer from plain word rules. `linked`: false when the repository links no project. */
 export function fallbackAnswer(words, { linked = true } = {}) {
@@ -26,7 +26,7 @@ export function fallbackAnswer(words, { linked = true } = {}) {
   }
   const unread = { understood: w.slice(0, 120), reply: linked ? COULDNT_READ : NOT_LINKED_ASK, action: "answer", args: { ...NONE } };
   if (NOT_AN_ORDER.test(w.replace(/’/g, "'"))) return unread;
-  if (/\b(go ahead|re-?run|run)\b|^(please )?test\b/.test(w)) {
+  if (/\b(go ahead|re-?run|run)\b|^(please )?test\b(?!.*\bresults?\b)/.test(w)) {
     const tests = /fail/.test(w) ? "failed" : "impacted";
     return { understood: `run the ${tests} tests`, reply: `I would run the ${tests} tests on this PR.`, action: "run", args: { tests, policy: null } };
   }

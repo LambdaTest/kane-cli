@@ -38,6 +38,11 @@ if (argv[0] === "login") {
   }
   print(text);
   process.exit(exitOf("testrun.exit", 1));
+} else if (read("writes") !== null && argv[0] === "context") {
+  if (argv[1] === "extract") print('{"type":"extract_use_cases","use_cases":[{"id":"uc-1"}]}\n');
+} else if (read("writes") !== null && argv[0] === "design") {
+  mkdirSync(join(cwd, ".testmuai", "tests"), { recursive: true });
+  writeFileSync(join(cwd, ".testmuai", "tests", "z_test.md"), "# Z\n## Step 1\n\nassert it\n");
 } else {
   process.stderr.write(`fake kane-cli: unknown command ${argv.join(" ")}\n`);
   process.exit(2);

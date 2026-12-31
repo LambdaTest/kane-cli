@@ -198,3 +198,9 @@ test("a failed start says what is missing, from this start only", async () => {
   await assert.rejects(start("echo 'DATABASE_URL is required'; for i in 1 2 3 4 5 6 7; do echo line; done; exit 1"), /app exited \(code 1\)[\s\S]*\n\n\*\*What's missing:\*\* `DATABASE_URL`/);
   await assert.rejects(start("exit 3"), (e) => /printed nothing/.test(e.message) && !/missing/.test(e.message));
 });
+
+test("a very long line of errors doesn't stall the search for what is missing", () => {
+  const from = performance.now();
+  assert.equal(missingSetup("ENOENT".repeat(50_000), import.meta.dirname), null);
+  assert.ok(performance.now() - from < 1_000);
+});

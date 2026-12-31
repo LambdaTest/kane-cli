@@ -59,6 +59,10 @@ export function parseConfig(yamlText) {
   const autoContinue = doc.auto_continue ?? true;
   if (typeof autoContinue !== "boolean") throw new ConfigError("auto_continue must be true or false.");
 
+  // default false: it sends code and uses credits, so a repository turns it on (the App's setup PR does)
+  const writeTests = doc.write_tests ?? false;
+  if (typeof writeTests !== "boolean") throw new ConfigError("write_tests must be true or false.");
+
   const policy = doc.policy ?? null;
   if (policy !== null && (typeof policy !== "string" || policy.trim() === "")) throw new ConfigError("policy must be a file path in this repo.");
 
@@ -77,6 +81,7 @@ export function parseConfig(yamlText) {
     policies: Object.keys(policyPaths),
     policyPaths,
     autoContinue,
+    writeTests,
     policy,
     heal,
     parallel,

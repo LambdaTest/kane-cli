@@ -171,7 +171,7 @@ export function missingSetup(output, cwd) {
     const other = scope && host === "registry.npmjs.org" ? ` If ${scope} lives in another registry, use that host instead and add \`npm config set ${scope}:registry https://<that host> &&\` too.` : "";
     return `**What's missing:** a token to download ${name ? `the package \`${name}\`` : "a private package"} from ${host}. Save one that can read it as a repository secret named \`NPM_TOKEN\`, add ${passes("NODE_AUTH_TOKEN", "NPM_TOKEN")} under \`env:\` in ${STEP}, and start \`app.start\` in \`.github/kane-cli.yml\` with \`npm config set //${host}/:_authToken "$NODE_AUTH_TOKEN" &&\`.${other}`;
   }
-  const file = /(?:ENOENT[^\n]*open '|cannot stat '|cp: )(?:[^\n':]*\/)?((?:[\w-]+)?\.env(?:\.[\w-]+)?)\b/.exec(text)?.[1];
+  const file = /(?:ENOENT[^\n]{0,200}open '|cannot stat '|cp: )(?:[^\n':]*\/)?((?:[\w-]+)?\.env(?:\.[\w-]+)?)\b/.exec(text)?.[1];
   const sample = sampleEnv(cwd);
   const copy = sample && sample !== file ? ` If the values in \`${sample}\` are fine for tests, start \`app.start\` in \`.github/kane-cli.yml\` with \`cp ${sample} ${file ?? ".env"} &&\`.` : "";
   if (file) return `**What's missing:** the settings file \`${file}\`, which isn't in the repository.${copy || ` Write it at the start of \`app.start\` in \`.github/kane-cli.yml\`, and pass any secret value under \`env:\` in ${STEP}.`}`;
@@ -227,7 +227,7 @@ export async function startApp({ start, url, readyPath = "/", cwd, pidFile, time
   while (Date.now() < deadline) {
     if (exited) {
       await stop();
-      throw new PipelineError(`The app exited (code ${exited.code ?? exited.signal}) before it was ready at ${target}.${tail()}`);
+      throw Object.assign(new PipelineError(`The app exited (code ${exited.code ?? exited.signal}) before it was ready at ${target}.${tail()}`), { appFailed: true });
     }
     try {
       const res = await fetch(target, { signal: AbortSignal.timeout(2000) });
@@ -243,5 +243,5 @@ export async function startApp({ start, url, readyPath = "/", cwd, pidFile, time
     await sleep(250);
   }
   await stop();
-  throw new PipelineError(`The app wasn't ready at ${target} after ${Math.round(timeoutMs / 1000)} s (last: ${lastSeen}).${tail()}`);
+  throw Object.assign(new PipelineError(`The app wasn't ready at ${target} after ${Math.round(timeoutMs / 1000)} s (last: ${lastSeen}).${tail()}`), { appFailed: true });
 }
