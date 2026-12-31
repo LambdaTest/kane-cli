@@ -1,6 +1,6 @@
 # Kane CLI - TestMu AI (Formerly LambdaTest)
 
-**From requirements to verified results. KaneCLI generates your end-to-end tests (use-cases, acceptance criteria, scenarios, tests), executes them on desktop web, Android and iOS (emulators, simulators and real devices), and proves what they cover. Use it from your terminal, your CI, or your AI coding agent.**
+**From requirements to verified results. [KaneCLI](https://www.testmuai.com/kane-cli/) generates your end-to-end tests (use-cases, acceptance criteria, scenarios, tests), executes them on desktop web, Android and iOS (emulators, simulators and real devices), and proves what they cover. Use it from your terminal, your CI, or your AI coding agent.**
 
 [![npm version](https://img.shields.io/npm/v/@testmuai/kane-cli)](https://www.npmjs.com/package/@testmuai/kane-cli)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
@@ -668,6 +668,7 @@ curl -fsSL https://raw.githubusercontent.com/LambdaTest/kane-cli/main/install.sh
 
 ## Documentation, support, contributing
 
+- **Product page:** [testmuai.com/kane-cli](https://www.testmuai.com/kane-cli/)
 - **Quickstart:** [Kane CLI Quickstart Guide](https://www.testmuai.com/docs/kane-cli-quickstart)
 - **User guide** (humans using the CLI/TUI):
   - [Installation](docs/user-guide/installation.md) · [Getting started](docs/user-guide/getting-started.md) · [Authentication](docs/user-guide/authentication.md)
