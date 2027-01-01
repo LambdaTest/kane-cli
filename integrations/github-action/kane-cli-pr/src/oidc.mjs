@@ -31,8 +31,8 @@ function retryAfterMs(res, now) {
 }
 
 /**
- * auth: oidc. Trades the job's GitHub OIDC token at the Kane exchange for a Kane App token
- * (this repository only) and a short-lived TestMu token. Needs `permissions: id-token: write`.
+ * auth: oidc. Trades the job's GitHub OIDC token at the Kane exchange for a GitHub App token
+ * (this repository only) and a short-lived TestMu AI token. Needs `permissions: id-token: write`.
  * Both tokens are masked before anything else can print them. A network error, 429 or 5xx is
  * retried once, with a fresh OIDC token because the exchange refuses a reused one.
  */
@@ -114,12 +114,10 @@ function oneLineReason(text) {
   return String(text).replace(TOKEN_LIKE, "[redacted]").replace(/\s+/g, " ").trim().slice(0, 300);
 }
 
-/** Refresh when less than this is left on either token. */
-export const REFRESH_MARGIN_MS = 5 * 60 * 1000;
 /** After a failed refresh, wait this long before the next try. */
 export const RETRY_MS = 60 * 1000;
 
-/** When the first of the two tokens expires (ms): the TestMu token, or the App token if it ends sooner. */
+/** When the first of the two tokens expires (ms): the TestMu AI token, or the App token if it ends sooner. */
 export function expiryOf(t, now) {
   const lt = now + Number(t.ltExpiresIn) * 1000;
   return t.githubExpiresAt != null ? Math.min(lt, t.githubExpiresAt) : lt;
@@ -127,12 +125,14 @@ export function expiryOf(t, now) {
 
 /**
  * Keeps the oidc tokens fresh for a long job: ensure() re-exchanges (with a new OIDC token, the exchange
- * refuses a reused one) when less than REFRESH_MARGIN_MS is left, then tells each onRefresh listener.
+ * refuses a reused one) once half their life is gone, then tells each onRefresh listener: a test run can't
+ * change tokens midway, and ten tests take about 15 minutes.
  * A failed refresh is logged and the current tokens stay; they may still be valid for a few minutes.
  */
 export function makeRefresher({ env, tokens, exchange = exchangeTokens, now = Date.now, log = () => {} }) {
   let current = tokens;
-  let expiresAt = expiryOf(tokens, now());
+  const halfOf = (t) => (now() + expiryOf(t, now())) / 2;
+  let refreshAt = halfOf(tokens);
   let retryAt = 0;
   let inflight = null;
   const listeners = [];
@@ -140,7 +140,7 @@ export function makeRefresher({ env, tokens, exchange = exchangeTokens, now = Da
     try {
       const t = await exchange(env);
       current = t;
-      expiresAt = expiryOf(t, now());
+      refreshAt = halfOf(t);
       for (const fn of listeners) fn(t);
       log("kane: refreshed the oidc tokens");
     } catch (e) {
@@ -158,7 +158,7 @@ export function makeRefresher({ env, tokens, exchange = exchangeTokens, now = Da
       listeners.push(fn);
     },
     async ensure() {
-      if (expiresAt - now() >= REFRESH_MARGIN_MS || now() < retryAt) return;
+      if (now() < refreshAt || now() < retryAt) return;
       await (inflight ??= refresh());
     },
   };
@@ -168,7 +168,7 @@ export function makeRefresher({ env, tokens, exchange = exchangeTokens, now = Da
 export const NO_REFRESH = Object.freeze({ tokens: null, onRefresh() {}, async ensure() {} });
 
 /**
- * The env the phases run with in oidc mode: the App token for GitHub, the TestMu token for kane. Replies are
+ * The env the phases run with in oidc mode: the App token for GitHub, the TestMu AI token for kane. Replies are
  * posted with the App token, so the App's own login is the bot login (the input's default is github-actions[bot]).
  */
 export function withTokens(env, t) {
@@ -176,7 +176,7 @@ export function withTokens(env, t) {
 }
 
 /**
- * Signs kane-cli in with the TestMu token alone: a profile under kane-cli's per-job HOME, the
+ * Signs kane-cli in with the TestMu AI token alone: a profile under kane-cli's per-job HOME, the
  * same files `kane-cli login --oauth` writes, minus the refresh token. kane-cli sends it as Bearer.
  */
 export function writeTokenProfile(home, { token, expiresIn, env = "prod", now = Date.now }) {

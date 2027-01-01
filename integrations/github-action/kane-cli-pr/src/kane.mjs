@@ -83,7 +83,7 @@ export function kaneRunner({ cmd, env = process.env, spawnImpl = spawn }) {
 export async function login(kane, { username, accessKey, env }) {
   if (!username || !accessKey) throw new PipelineError("kane can't run tests here: the username or access-key input is empty.");
   const { code } = await kane.exec(["login", "--username", username, "--access-key", accessKey, ...(env ? ["--env", env] : [])]);
-  if (code !== 0) throw new PipelineError("kane couldn't sign in to TestMu with the configured username and access key.");
+  if (code !== 0) throw new PipelineError("kane couldn't sign in to TestMu AI with the configured username and access key.");
 }
 
 /** The message of a kane-cli `error` event in `events`, or null. */

@@ -68,7 +68,7 @@ test("a settings problem is said in the note; a refused post (a fork's token) on
   const bad = github({ config: "parallel: 99\n", link: null });
   await intro({ action: "ready_for_review", pull_request: pull }, { KANE_MENTION: "@kane" }, { github: bad });
   assert.match(bad.posted[0].body, /\| Settings \| \.github\/kane-cli\.yml has a problem: parallel must be/);
-  assert.match(bad.posted[0].body, /no project yet: link one in `\.testmuai\/assurance\.json`/);
+  assert.match(bad.posted[0].body, /no project yet: kane writes tests from the code this PR changes/);
   assert.match(bad.posted[0].body, /`@kane which tests/);
   const logs = [];
   await intro({ action: "opened", pull_request: pull }, {}, { github: github({ refuse: true }), log: (m) => logs.push(m) });

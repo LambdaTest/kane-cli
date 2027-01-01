@@ -6,10 +6,10 @@ import { tmpdir } from "node:os";
 import { isAbsolute, join, relative, resolve } from "node:path";
 import { PipelineError, errorOf } from "./kane.mjs";
 
-const PICK = "Link one for this repository on the LambdaTest integrations page (Kane GitHub App), or commit `.testmuai/assurance.json` with its `projectId` and `projectName`.";
+const PICK = "Link one for this repository on the TestMu AI integrations page (TestMu AI Cloud GitHub App), or commit `.testmuai/assurance.json` with its `projectId` and `projectName`.";
 export const NOT_LINKED = `This repository isn't linked to a Test Manager project kane-cli can use yet. ${PICK}`;
 export const NO_ACCESS = `This repository is linked to a project your account can't open. ${PICK}`;
-export const NO_ACCESS_COMMITTED = "This repository's committed `.testmuai/assurance.json` points to a project your account can't open. Update or remove that file to use the project linked on the LambdaTest integrations page.";
+export const NO_ACCESS_COMMITTED = "This repository's committed `.testmuai/assurance.json` points to a project your account can't open. Update or remove that file to use the project linked on the TestMu AI integrations page.";
 
 /** A no-access refusal says to fix the committed file when the repository commits one: a page link can't help then. */
 export function forCommittedFile(err, committed) {

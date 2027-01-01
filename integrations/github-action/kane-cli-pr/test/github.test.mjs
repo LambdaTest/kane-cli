@@ -64,12 +64,16 @@ test("reactions use the issue or the pulls comment endpoints by kind", async () 
   assert.equal(await gh.addReaction("review", 6, "rocket"), 4);
   await gh.deleteReaction("issue", 5, 4);
   await gh.deleteReaction("review", 6, 4);
+  await gh.addReaction("pull", 7, "eyes");
+  await gh.deleteReaction("pull", 7, 4);
   assert.deepEqual(await gh.listReactions("review", 6), [{ id: 4, content: "eyes" }]);
   assert.deepEqual(seen.map((s) => [s.method, s.path, s.body]), [
     ["POST", "/repos/o/r/issues/comments/5/reactions", { content: "eyes" }],
     ["POST", "/repos/o/r/pulls/comments/6/reactions", { content: "rocket" }],
     ["DELETE", "/repos/o/r/issues/comments/5/reactions/4", null],
     ["DELETE", "/repos/o/r/pulls/comments/6/reactions/4", null],
+    ["POST", "/repos/o/r/issues/7/reactions", { content: "eyes" }],
+    ["DELETE", "/repos/o/r/issues/7/reactions/4", null],
     ["GET", "/repos/o/r/pulls/comments/6/reactions?per_page=100", null],
   ]);
   await assert.rejects(gh.addReaction("commit", 1, "eyes"), /kind/);
@@ -172,7 +176,7 @@ function failedSignIn({ phase = "run", event = null, pending = null } = {}) {
   return env;
 }
 const ASK = { comment: { id: 5, body: "@kane-cli run the tests", user: { login: "maria", type: "User" } }, issue: { number: 7, pull_request: {} }, sender: { login: "maria", type: "User" } };
-const REFUSED = new ExchangeError("the Kane exchange refused this run (403: the Kane App isn't connected to a LambdaTest account for this repository).", { status: 403, reason: "the Kane App isn't connected to a LambdaTest account for this repository." });
+const REFUSED = new ExchangeError("the Kane exchange refused this run (403: TestMu AI Cloud isn't connected to a TestMu AI account for this repository).", { status: 403, reason: "TestMu AI Cloud isn't connected to a TestMu AI account for this repository." });
 
 test("auth oidc: a refused sign-in in the run step is posted once on the PR with the workflow token, then still fails", async () => {
   seen.length = 0;
@@ -184,7 +188,7 @@ test("auth oidc: a refused sign-in in the run step is posted once on the PR with
   await assert.rejects(setup(failedSignIn({ event: ASK }), { exchange, log: (m) => logs.push(m) }), (e) => e === REFUSED);
   assert.equal(seen.length, 1);
   assert.deepEqual([seen[0].method, seen[0].path, seen[0].headers.authorization], ["POST", "/repos/o/r/issues/7/comments", "Bearer workflow-token"]);
-  assert.equal(seen[0].body.body, "@maria kane-cli couldn't sign in: the Kane App isn't connected to a LambdaTest account for this repository (403).\n\nDetails are in the [workflow run](https://github.com/o/r/actions/runs/42).");
+  assert.equal(seen[0].body.body, "@maria kane-cli couldn't sign in: TestMu AI Cloud isn't connected to a TestMu AI account for this repository (403).\n\nDetails are in the [workflow run](https://github.com/o/r/actions/runs/42).");
   assert.doesNotMatch(seen[0].body.body, /workflow-token|ghs_|eyJ/);
   assert.deepEqual(logs, []);
 });
@@ -225,6 +229,20 @@ test("auth oidc: no failure comment when nobody asked (no mention, a bot's comme
       assert.equal(seen.length, 0);
     });
   }
+});
+
+test("auth oidc: a new pull request the exchange refuses is no failed job; an outage, or a comment, still is", async () => {
+  handler = (req, res) => send(res, 201, { id: 1 });
+  const unasked = async (event, name, status) => {
+    seen.length = 0;
+    const env = { ...failedSignIn({ event }), GITHUB_EVENT_NAME: name };
+    const e = await setup(env, { exchange: async () => { throw new ExchangeError("x", { status }); } }).then(() => assert.fail("it signed in"), (x) => x);
+    return [e.unasked, seen.length];
+  };
+  const opened = { action: "opened", pull_request: { number: 7, user: { login: "maria", type: "User" } }, sender: { login: "maria", type: "User" } };
+  assert.deepEqual(await unasked(opened, "pull_request", 403), [true, 0]);
+  assert.deepEqual(await unasked(opened, "pull_request", 503), [true, 0]);
+  assert.deepEqual(await unasked(ASK, "issue_comment", 403), [false, 1]);
 });
 
 test("auth oidc: the report step posts a sign-in failure only for a run it would report", async (t) => {

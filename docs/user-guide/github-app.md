@@ -1,6 +1,6 @@
 # kane-cli on GitHub pull requests
 
-<!-- release: needs kane-cli-pr 1.1.0 (the new comment layout, Test Manager case links, the note on new PRs) -->
+<!-- release: needs kane-cli-pr 1.2.0 (tests written for a pull request that has none, the page without and with the change) -->
 
 kane-cli tests a pull request when someone comments `@kane-cli` on it. kane-cli works out which of your team's existing tests the change affects, starts the pull request's own build on a GitHub runner, runs those tests in Chrome, and answers in the pull request with the results, the sealed evidence pack, a policy verdict and two checks you can require before merge.
 
@@ -8,7 +8,7 @@ This page is the integration guide: how the pieces fit, how to set a repository 
 
 - [How it works](#how-it-works)
 - [Before you start](#before-you-start)
-- [Set up with the Kane GitHub App](#set-up-with-the-kane-github-app)
+- [Set up with the TestMu AI Cloud GitHub App](#set-up-with-the-testmu-ai-cloud-github-app)
 - [Set up without the App](#set-up-without-the-app)
 - [What to write in a comment](#what-to-write-in-a-comment)
 - [Examples](#examples)
@@ -29,25 +29,33 @@ This page is the integration guide: how the pieces fit, how to set a repository 
 
 When a pull request opens, kane-cli also leaves one note on it: what the pull request changes, the linked project and policy, and what to ask. See [The note on a new pull request](#the-note-on-a-new-pull-request).
 
-The tests are the ones your team designed in Test Manager. kane-cli selects and runs them; it does not write new tests on the pull request.
+The tests are the ones your team designed in Test Manager. When none of them covers the change, or the repository has no tests or project yet, kane-cli can write its own.
+
+### When there are no tests for the change
+
+With `write_tests: true` in `.github/kane-cli.yml`, kane-cli writes up to 3 tests from the code the pull request touches, runs them on the app without the pull request and then with it, and says what the pull request breaks. A failure counts only when a second run fails too and the test still passes without the pull request. The tests are not kept.
+
+- **Code is sent to TestMu AI.** To write the tests, kane-cli sends the changed files, the files that use them, the pull request's title, description and new lines, and the text and form field values of the app's first pages. Set `auto_continue: false` in `.github/kane-cli.yml` to be asked first.
+- **The check is red only for a break:** something that worked before fails, or the app no longer starts. It is neutral when kane-cli couldn't finish, a test gave no clear answer or needs a value kane-cli doesn't have, such as an account to sign in with.
+- **The comment shows the page without and with the pull request** for the first break. This needs the `pictures` job in the workflow. It is the only job with `contents: write`, and it never runs the pull request's code. A workflow added before 1.2.0 doesn't have it: copy the job, and the `outputs` of the `kane` job, from [examples/kane.yml](../../integrations/github-action/kane-cli-pr/examples/kane.yml).
 
 ## Before you start
 
 - A TestMu AI account with KaneAI access.
-- A Test Manager project that holds the designed tests for the app. See [Shared projects](./assurance/shared-projects.md) to link a folder to a project, and [The assurance lifecycle](./assurance/overview.md) to design tests from your requirements.
+- Optionally, a Test Manager project that holds the designed tests for the app. See [Shared projects](./assurance/shared-projects.md) to link a folder to a project, and [The assurance lifecycle](./assurance/overview.md) to design tests from your requirements.
 - A command that builds and serves the app on a Linux runner, such as `npm ci && npm run build && npm start`.
 - For the GitHub App route: an owner of the GitHub organization, who approves the install.
 - Kane CLI 0.10.20 or newer on the runner. The default `kane-cli-version: latest` installs it. With an older Kane CLI, the impact check or the test run ends in an error reply on the pull request.
 
-## Set up with the Kane GitHub App
+## Set up with the TestMu AI Cloud GitHub App
 
-This is the recommended route. The repository needs no secrets, and replies and checks come from the Kane App. Setup takes about 3 minutes per organization.
+This is the recommended route. The repository needs no secrets, and replies and checks come from TestMu AI Cloud. Setup takes about 3 minutes per organization.
 
 ### 1. Connect GitHub
 
 Open the Integrations page in your TestMu AI account and choose **Connect GitHub**. Pick the repositories kane-cli should test. An owner of the GitHub organization approves the install.
 
-### 2. Link each repository to a Test Manager project
+### 2. Link each repository to a Test Manager project (optional)
 
 In the repository table on the Integrations page, choose **Link project** for each repository and pick the Test Manager project that holds its tests.
 
@@ -61,7 +69,7 @@ When the pull request checkout has no `.testmuai/assurance.json`, kane-cli write
 
 Choose **Open setup PR**. kane-cli opens a pull request on the repository with the workflow and the kane-cli configuration (`.github/kane-cli.yml`). The setup pull request adds no secrets.
 
-The workflow signs in with `auth: oidc`. Each Kane step trades the job's GitHub OIDC token (`permissions: id-token: write`) at the Kane exchange for a Kane App token scoped to this repository and a TestMu AI token that lasts one hour. A long run exchanges new tokens before the old ones expire.
+The workflow signs in with `auth: oidc`. Each Kane step trades the job's GitHub OIDC token (`permissions: id-token: write`) at the Kane exchange for a GitHub App token scoped to this repository and a TestMu AI token that lasts one hour. A long run exchanges new tokens before the old ones expire.
 
 The relevant part of the workflow looks like this:
 
@@ -93,7 +101,7 @@ permissions:
 
 Both Kane steps need `auth: oidc`, because each one exchanges its own tokens. Merge the setup pull request into the default branch.
 
-### 5. Commit the designed tests
+### 5. Commit the designed tests (optional)
 
 Impact compares the pull request's diff with the requirements your tests verify. Commit the designed tests in `.testmuai/tests/*_test.md`, and commit each test's `output-<name>/` folder beside it so CI replays the recorded steps instead of authoring them again.
 
@@ -111,19 +119,19 @@ kane-cli reacts with 👀, edits one working comment while it checks impact and 
 
 ## Set up without the App
 
-Without the Kane GitHub App, the workflow signs in with a TestMu AI username and access key.
+Without the TestMu AI Cloud GitHub App, the workflow signs in with a TestMu AI username and access key.
 
 1. Add `LT_USERNAME` and `LT_ACCESS_KEY` as repository secrets. The values are on the TestMu AI dashboard under **Settings > Keys**.
 2. Copy [examples/kane.yml](../../integrations/github-action/kane-cli-pr/examples/kane.yml) to `.github/workflows/kane.yml` on the default branch.
 3. Copy [examples/kane-cli.yml](../../integrations/github-action/kane-cli-pr/examples/kane-cli.yml) to `.github/kane-cli.yml` on the default branch, and set `app.start` and `app.url`.
 4. Optionally, copy [examples/checkout-policy.yaml](../../integrations/github-action/kane-cli-pr/examples/checkout-policy.yaml) to `.github/kane/checkout-policy.yaml` and name it in `.github/kane-cli.yml`.
-5. Link the repository folder to a Test Manager project and commit the designed tests, as in step 5 above.
+5. Optionally, link the repository folder to a Test Manager project and commit the designed tests, as in step 5 above.
 
 The action signs Kane CLI in with `kane-cli login --username … --access-key …` in a per-job home directory and removes that login when the job ends.
 
 ## What to write in a comment
 
-Write `@kane-cli` at the start of a line, then ask in your own words. kane-cli answers questions about the pull request and its linked Test Manager project, and starts work with asks like these:
+Write `@kane-cli` at the start of a line, then ask in your own words. kane-cli answers questions about the pull request and its linked Test Manager project, and starts work with asks like these. With no linked project it tests the pull request but can't answer questions:
 
 | Ask | What kane-cli does |
 |---|---|
@@ -171,7 +179,7 @@ To merge
 ▸ Tests · 4 ran · 2 failed
 ▸ Policy checkout-pr · ✕ failed · 1 of 3 blocking gates failed
 ▸ Why these tests · the change touches 2 requirements
-Evidence · Open the evidence pack · screenshots, network and console for every step
+Evidence · Open the evidence pack
 
 Try next
 - @kane-cli rerun the failed ones · after you push a fix
@@ -229,6 +237,7 @@ policies:
   checkout: .github/kane/checkout-policy.yaml
 policy: .github/kane/checkout-policy.yaml
 auto_continue: true
+write_tests: true
 heal: true
 parallel: 2
 app:
@@ -243,6 +252,7 @@ app:
 ```yaml
 version: 1
 auto_continue: true
+write_tests: true
 app:
   start: docker compose up --build
   url: http://127.0.0.1:8080
@@ -316,6 +326,7 @@ kane-cli reads `.github/kane-cli.yml` from the default branch on every comment, 
 | `access.run` | `[OWNER, MEMBER, COLLABORATOR]` | Who may make kane-cli run tests |
 | `policies` | `{}` | Named policies a comment can pick: `name: path` |
 | `policy` | none | The policy every run is judged against |
+| `write_tests` | `false` | `true` lets kane-cli write tests when none covers a change. It sends code to TestMu AI and uses credits |
 | `auto_continue` | `true` | `true` runs the impacted tests straight after an impact check; `false` lists them and waits for `go ahead` |
 | `heal` | `true` | `false` turns adaptive heal off, so the gate reports what it saw |
 | `parallel` | `1` | Tests run at once on the runner, 1 to 8, one Chrome each |
@@ -331,7 +342,7 @@ The workflow inputs (`auth`, `kane-cli-version`, `install-chrome`, `test-manager
 - **The pull request's code runs on the runner.** `app.start` builds and serves the pull request's own code. Only people in `access.run` can make that happen, and kane-cli refuses pull requests from forks. Keep **Run workflows from fork pull requests** off for private repositories, and use an ephemeral runner such as `ubuntu-latest`.
 - **The policy comes from the default branch.** The workflow checks out the default branch by name and reads `.github/kane-cli.yml` and the policy files from there, never from the pull request.
 - **Secrets stay out of the app.** Kane CLI signs in to a per-job home directory that is removed when the job ends. The app gets its own home directory and an environment without `LT_*`, `GITHUB_TOKEN` or `ACTIONS_*` variables.
-- **With the Kane GitHub App, the repository stores no keys.** Each run trades GitHub's OIDC token for short-lived tokens, and the TestMu AI token lasts one hour.
+- **With the TestMu AI Cloud GitHub App, the repository stores no keys.** Each run trades GitHub's OIDC token for short-lived tokens, and the TestMu AI token lasts one hour.
 
 ## Troubleshooting
 
@@ -339,10 +350,11 @@ The workflow inputs (`auth`, `kane-cli-version`, `install-chrome`, `test-manager
 |---|---|
 | No reply after a comment | Check that the comment is new (an edited comment does not trigger), that it contains `@kane-cli`, and that the workflow file is on the default branch |
 | A one-line refusal | The commenter is not in `access.ask` or `access.run` in `.github/kane-cli.yml` |
-| A reply that says kane-cli's reader was unavailable and matched by keywords | The conversation service could not be reached, the credentials are empty, or the repository links no project. Check the job log for a warning and the repository's project link |
+| A reply that says kane-cli's reader was unavailable and matched by keywords | The conversation service could not be reached, or the credentials are empty. Check the job log for a warning |
+| A reply that names something missing, such as a variable or a package token | The app could not start on the runner. Add the value where the reply says |
 | An error reply about impact or the test run | The runner has a Kane CLI older than 0.10.20. Use `kane-cli-version: latest` |
 | The run waits for the app and times out | Raise `app.timeout_seconds`, and check that `app.url` and `app.ready_path` match how the app serves |
-| A reply on the pull request that Kane CLI could not sign in | With `auth: oidc`, the exchange refused the sign-in. Check that the Kane GitHub App is installed on the repository and that the workflow has `id-token: write` |
+| A reply on the pull request that Kane CLI could not sign in | With `auth: oidc`, the exchange refused the sign-in. Check that the TestMu AI Cloud GitHub App is installed on the repository and that the workflow has `id-token: write` |
 | A pull request from a fork gets no run | By design: kane-cli refuses fork pull requests because the workflow runs the pull request's code |
 
 On a self-hosted runner, keep `install-chrome: "true"` or point `KANE_CLI_CHROME_PATH` at Chrome, and make sure the port in `app.url` is free.

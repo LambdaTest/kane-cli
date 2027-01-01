@@ -71,13 +71,10 @@ export function quoteAsk(who, lines) {
   return [`> ${who ? `**@\u200B${who}** · ` : ""}${first}`, ...rest.map((l) => `> ${l}`)].join("\n");
 }
 
-/** What kane can do, said once under Try next. */
-export const CAN_ALSO = "kane can also check impact, run any project test, chart results and explain a policy";
-
 /** Try next: up to 3 [ask, why] pairs, each ask a full copyable `@kane-cli …` line. */
 export function tryNext(asks, mention = "@kane-cli") {
   const items = asks.slice(0, 3).map(([ask, why]) => `- \`${mention} ${ask}\`${why ? ` · ${why}` : ""}`);
-  return ["**Try next**", ...items, "", `<sub>${CAN_ALSO} · \`${mention} help\`</sub>`].join("\n");
+  return ["**Try next**", ...items].join("\n");
 }
 
 /** The one-line Next for short comments. */

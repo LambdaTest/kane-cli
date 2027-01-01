@@ -108,10 +108,10 @@ test("no verdict file (gates unknown) or an errored verdict → no Policy sectio
   }
 });
 
-test("the footer names this workflow run's id, and the evidence line names the artifact", () => {
+test("the footer names this workflow run's id, and the evidence line is only its links", () => {
   const md = full({ ...base, results: FAILING, policy: { configured: false }, runId: "1234567890", evidence: { ...base.evidence, artifactName: "kane-evidence-1234567890-1" } });
   assert.match(md, /<sub>kane-cli · ran on `e9e1bf7` in 2 m 05 s · run 1234567890 · \[run log\]/);
-  assert.ok(md.includes("**Evidence** · [Open the evidence pack](https://evidence.lambdatest.com/?pack=gh-artifact:octo-org/shop/12704118114) · screenshots, network and console for every step of all 4 tests · kept 30 days · artifact `kane-evidence-1234567890-1`"));
+  assert.ok(md.includes("**Evidence** · [Open the evidence pack](https://evidence.lambdatest.com/?pack=gh-artifact:octo-org/shop/12704118114)\n"));
 });
 
 test("snapshot: no evidence pack", () => {
@@ -136,10 +136,11 @@ test("snapshot: 50 tests under 8 requirements, squares capped at 10 then +n, and
   assert.match(md, /46 tests already exist on `main`, so they count as impacted; 5 are new in this PR\./);
 });
 
-test("a non-run answer keeps the header, the quoted ask and @asker + reply, then Try next, without a scorecard or sections", () => {
+test("a non-run answer keeps the header, the quoted ask and @asker + reply, then one Next line, without a scorecard or sections", () => {
   const md = renderComment({ asker: "octocat", latest: { asked: "help", reply: "I can check impact." }, picture: null, state: emptyState() });
   assert.ok(md.startsWith(`${HEADER}\n\n> **@\u200Boctocat** · help\n\n@octocat I can check impact.`));
-  assert.ok(md.includes("**Try next**\n- `@kane-cli check impact` · which tests this change affects\n- `@kane-cli does this break anything?` · run the impacted tests and judge"));
+  assert.ok(md.includes("<sub><b>Next</b> · `@kane-cli check impact` · `@kane-cli help`</sub>"));
+  assert.doesNotMatch(md, /Try next/);
   assert.doesNotMatch(md, /\| impacted|<details>|\[!/);
 });
 

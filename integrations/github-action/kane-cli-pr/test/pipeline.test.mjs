@@ -6,6 +6,7 @@ import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, existsSync, realpa
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createServer } from "node:net";
+import { execFileSync } from "node:child_process";
 import { run, report, stopPhase } from "../src/main.mjs";
 import { FakeGitHub, BOT } from "./fake-github.mjs";
 import { readState, writeState, emptyState, MARKER } from "../src/state.mjs";
@@ -377,6 +378,49 @@ test("checks: kane-cli / tests is in_progress on the PR head at the start, then 
   assert.match(kaneComments(n.github).at(-1).body, /<b>0<\/b><br><sub>impacted<\/sub>[\s\S]*The engine named no tests for this change, so nothing ran\./);
 });
 
+test("no test covers the change and kane has none to write: neutral, with or without a linked project", async () => {
+  const none = '{"type":"impact_result","v":1,"verb":"impact","project_id":"p","units":1,"truncated":false,"tests":[],"use_cases":[],"unmatched":[],"judge":null,"rationale":null,"dropped":[],"next":[]}\n';
+  for (const linked of [true, false]) {
+    const w = world({ cfg: `${config({ policy: false, app: { start: "false", url: "http://127.0.0.1:9" } })}\nwrite_tests: true\n`, kane: { extra: { "impact.ndjson": none } } });
+    if (!linked) rmSync(join(w.pr.dir, ".testmuai", "assurance.json"));
+    await job(w, human("@kane-cli check this"));
+    const check = w.github.check("kane-cli / tests");
+    assert.deepEqual([check.status, check.conclusion], ["completed", "neutral"], `linked: ${linked}`);
+    const body = kaneComments(w.github).at(-1).body;
+    assert.match(body, linked ? /The engine named no tests for this change/ : /There are no tests here for this change/);
+    assert.match(body, /changes no app code that existed before it/);
+    assert.equal(argvOf(w.fake, ["context", "extract"]).length, 0, "no credits spent");
+  }
+});
+
+test("no project and auto_continue false: kane asks before it writes tests", async () => {
+  const w = world({ cfg: `${config({ auto: false, policy: false })}\nwrite_tests: true\n` });
+  rmSync(join(w.pr.dir, ".testmuai", "assurance.json"));
+  await job(w, human("@kane-cli check this"));
+  assert.match(kaneComments(w.github).at(-1).body, /no tests here yet\. Say `@kane-cli go ahead`/);
+  assert.equal(w.github.check("kane-cli / tests"), undefined);
+  assert.equal(argvOf(w.fake, ["context", "extract"]).length, 0);
+});
+
+test("write_tests is off unless set: nothing is written, and the comment says how to turn it on", async () => {
+  for (const auto of [true, false]) {
+    const w = world({ cfg: config({ auto, policy: false, app: { start: "false", url: "http://127.0.0.1:9" } }) });
+    rmSync(join(w.pr.dir, ".testmuai", "assurance.json"));
+    await job(w, human("@kane-cli check this"));
+    assert.match(kaneComments(w.github).at(-1).body, /set `write_tests: true` in `\.github\/kane-cli\.yml`/);
+    assert.equal(argvOf(w.fake, ["context"]).length, 0);
+    assert.equal(w.github.check("kane-cli / tests")?.conclusion, auto ? "neutral" : undefined);
+  }
+});
+
+test("a linked project with no test for the change and auto_continue false: kane asks before it writes", async () => {
+  const none = '{"type":"impact_result","v":1,"verb":"impact","project_id":"p","units":1,"truncated":false,"tests":[],"use_cases":[],"unmatched":[],"judge":null,"rationale":null,"dropped":[],"next":[]}\n';
+  const w = world({ cfg: `${config({ auto: false, policy: false })}\nwrite_tests: true\n`, kane: { extra: { "impact.ndjson": none } } });
+  await job(w, human("@kane-cli check this"));
+  assert.match(kaneComments(w.github).at(-1).body, /No test covers this change\. Say `@kane-cli go ahead`/);
+  assert.equal(argvOf(w.fake, ["context", "extract"]).length, 0);
+});
+
 test("state carries real impacted and results, and the next turn reads them through gh_results", async () => {
   const w = world();
   await job(w, human("@kane-cli check this", { minute: 0 }));
@@ -427,10 +471,10 @@ test("one test run per job: a second run request in the same job's sweep is told
 });
 
 test("a kane-cli error during impact is the turn's result, and the tests check fails", async () => {
-  const err = '{"type":"error","v":1,"verb":"impact","code":"CONNECTION_FAILED","message":"couldn\'t reach TestMu"}\n{"type":"done","v":1,"verb":"impact","exit":2}\n';
+  const err = '{"type":"error","v":1,"verb":"impact","code":"CONNECTION_FAILED","message":"couldn\'t reach TestMu AI"}\n{"type":"done","v":1,"verb":"impact","exit":2}\n';
   const w = world({ kane: { extra: { "impact.ndjson": err, "impact.exit": "2" } } });
   await job(w, human("@kane-cli check this"));
-  assert.match(kaneComments(w.github).at(-1).body, /kane couldn't check impact: couldn't reach TestMu/);
+  assert.match(kaneComments(w.github).at(-1).body, /kane couldn't check impact: couldn't reach TestMu AI/);
   assert.equal(w.github.check("kane-cli / tests").conclusion, "failure");
   assert.deepEqual(w.github.contents("issue", w.github.comments.find((x) => x.body === "@kane-cli check this").id), ["confused"]);
 });
@@ -888,4 +932,78 @@ test("impact refused (no access) with the project from the integrations page: ka
   const body = kaneComments(w.github).at(-1).body;
   assert.ok(body.includes(`\n@octocat ${NO_ACCESS}`), body);
   assert.ok(!body.includes(NO_ACCESS_COMMITTED));
+});
+
+test("what the author says about the PR: title and description, without the template's comments", async () => {
+  const { claimOf } = await import("../src/pipeline.mjs");
+  assert.equal(claimOf({ title: "Reword the button", body: "<!-- fill\nthis in -->Says  Send\nnow" }), "Reword the button. Says Send now");
+  assert.equal(claimOf({ title: "Only a title", body: null }), "Only a title");
+  assert.equal(claimOf({ title: "x", body: "y".repeat(2000) }).length, 800);
+});
+
+/** A repository with no project whose PR changes server.js from `before` to `after`. */
+function noTests({ before, after, port, extra = {}, auto = true, comments = [] }) {
+  const w = world({ cfg: `${config({ auto, policy: false, app: { start: `exec ${process.execPath} server.js`, url: `http://127.0.0.1:${port}/` } })}\nwrite_tests: true\n`, kane: { extra }, comments });
+  const g = (...a) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", ...a], { cwd: w.pr.dir, encoding: "utf8" }).trim();
+  rmSync(join(w.pr.dir, ".testmuai", "assurance.json"));
+  const commit = (text) => { writeFileSync(join(w.pr.dir, "server.js"), text); g("add", "server.js"); g("commit", "-qm", "x"); return g("rev-parse", "HEAD"); };
+  w.github.pull.base.sha = commit(before);
+  w.github.pull.head.sha = commit(after);
+  return w;
+}
+const served = (port, text) => `require("http").createServer((q, r) => r.end("${text}")).listen(${port}, "127.0.0.1");`;
+const passes = '{"type":"testrun_authored_member_end","path":".testmuai/tests/z_test.md","status":"passed"}\n';
+
+test("no tests: the check is red when the PR stops the app from starting, neutral when kane itself couldn't finish", async () => {
+  const broke = noTests({ port: 38931, before: served(38931, "ok"), after: "process.exit(3)", extra: { writes: "", "testrun.ndjson": `${passes}{"type":"testrun_done"}\n`, "testrun.exit": "0" } });
+  await job(broke, human("@kane-cli check this"));
+  assert.equal(broke.github.check("kane-cli / tests").conclusion, "failure");
+  assert.match(kaneComments(broke.github).at(-1).body, /The app starts without this PR, but not with it/);
+  const stopped = noTests({ port: 38932, before: served(38932, "old"), after: served(38932, "new") });
+  await job(stopped, human("@kane-cli check this"));
+  assert.equal(stopped.github.check("kane-cli / tests").conclusion, "neutral");
+});
+
+test("no tests: an error kane-cli reports beside passing tests doesn't turn the check red", async () => {
+  const w = noTests({ port: 38933, before: served(38933, "old"), after: served(38933, "new"), extra: { writes: "", "testrun.ndjson": `${passes}{"type":"error","message":"upload failed"}\n{"type":"testrun_done"}\n`, "testrun.exit": "0" } });
+  await job(w, human("@kane-cli check this"));
+  const check = w.github.check("kane-cli / tests");
+  assert.equal(check.status, "completed");
+  assert.notEqual(check.conclusion, "failure");
+  assert.match(kaneComments(w.github).at(-1).body, /upload failed/);
+});
+
+test("no tests and auto_continue false: a question after a new push writes nothing", async () => {
+  const old = { ...emptyState("0".repeat(40)), run_sha: "0".repeat(40) };
+  const w = noTests({ port: 38934, before: served(38934, "old"), after: served(38934, "new"), auto: false, extra: { writes: "" }, comments: [{ id: 900, user: BOT, body: `${MARKER}\n${writeState(old)}`, created_at: "2026-10-26T10:00:00Z" }] });
+  await job(w, human("@kane-cli why did it fail?"));
+  assert.ok(w.logs.some((l) => /the head moved/.test(l)), "it saw the new push");
+  assert.equal(argvOf(w.fake, ["context", "extract"]).length, 0);
+  assert.match(kaneComments(w.github).at(-1).body, /Say `@kane-cli go ahead`/);
+});
+
+test("rerun the failed ones is accepted for tests kane wrote, which keep no path", async () => {
+  const state = { ...emptyState("0".repeat(40)), results: [{ test: "z", verdict: "failed", path: null }] };
+  const w = world({ comments: [{ id: 901, user: BOT, body: `${MARKER}\n${writeState(state)}`, created_at: "2026-10-26T10:00:00Z" }] });
+  say(w, { tools: [{ name: "gh_run", args: { selection: "failed", ids: null, policy: null, use_case: null } }], answer: "Rerunning." });
+  await job(w, human("@kane-cli rerun the failed one"));
+  assert.equal(w.conversation.results.find((r) => r.name === "gh_run").result.status, "ok");
+});
+
+test("a new pull request runs its tests with no comment: one result that names nobody, and the check", async () => {
+  const w = world();
+  const user = { login: "octocat", type: "User" };
+  const event = { action: "opened", pull_request: { ...w.github.pull, user, author_association: "OWNER", created_at: "2026-10-26T09:00:00Z" }, sender: user, repository: { full_name: REPO } };
+  const env = { ...w.env, GITHUB_EVENT_NAME: "pull_request" };
+  await run(event, env, w.deps);
+  await report({ ...env, KANE_ARTIFACT_ID: "4242" }, w.deps);
+  assert.equal(argvOf(w.fake, ["testrun", "run"]).length, 1);
+  assert.equal(w.github.check("kane-cli / tests").status, "completed");
+  const said = kaneComments(w.github);
+  assert.equal(said.length, 1, "the working comment is gone");
+  assert.match(said[0].body, /> Checked because this pull request was opened/);
+  assert.doesNotMatch(said[0].body, /octocat/);
+  assert.deepEqual(w.github.contents("pull", 1), ["rocket"]);
+  await run(event, env, w.deps);
+  assert.equal(argvOf(w.fake, ["testrun", "run"]).length, 1, "a job run again does nothing");
 });

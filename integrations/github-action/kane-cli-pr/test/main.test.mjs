@@ -279,6 +279,12 @@ test("no linked project on the default branch → the word rules answer, without
   assert.equal(requests.length, 0);
   assert.ok(logs.includes("conversation: fallback (no-project)"));
   assert.match(kaneComments(github)[0].body, /Here's what kane understands/);
+  assert.ok(!kaneComments(github)[0].body.includes(FALLBACK_NOTE), "nothing was unavailable");
+  const q = human("@kane-cli why did the last run fail?");
+  const s2 = setup({ comments: [q], link: null });
+  await run(issueEvent(q), ENV, s2.deps);
+  assert.match(kaneComments(s2.github)[0].body, /needs a linked Test Manager project/);
+  assert.deepEqual(s2.github.contents("issue", q.id), ["confused"]);
 });
 
 test("a refusal an admin must fix (credentials, an unlisted pack) raises a warning", async () => {
@@ -860,4 +866,55 @@ test("a request that only mentions projects later is still kane's", async () => 
   const { requests, deps } = setup({ comments: [c] });
   await run(issueEvent(c), ENV, deps);
   assert.equal(requests.length, 1);
+});
+
+/** A pull_request event for PULL, as GitHub sends it when the PR opens. */
+const openedEvent = (over = {}) => {
+  const pull_request = { ...PULL, user: { login: "octocat", type: "User" }, author_association: "OWNER", created_at: "2026-10-26T09:00:00Z", ...over };
+  return { action: "opened", pull_request, sender: pull_request.user, repository: { full_name: REPO } };
+};
+const OPENED_ENV = { ...ENV, GITHUB_EVENT_NAME: "pull_request" };
+
+test("a new pull request is checked once without a comment; a comment still works after it", async () => {
+  const s = setup();
+  await run(openedEvent(), OPENED_ENV, s.deps);
+  const [c, ...more] = kaneComments(s.github);
+  assert.equal(more.length, 0);
+  assert.match(c.body, /> Checked because this pull request was opened/);
+  assert.doesNotMatch(c.body, /octocat/, "the author asked nothing, so kane names nobody");
+  assert.ok(!c.body.includes(FALLBACK_NOTE));
+  assert.equal(s.requests.length, 0, "no conversation turn");
+  assert.deepEqual(s.github.contents("pull", 1), ["rocket"]);
+
+  await run({ ...openedEvent(), action: "ready_for_review" }, OPENED_ENV, s.deps);
+  assert.equal(kaneComments(s.github).length, 1, "ready for review later: not again");
+
+  const ask = human("@kane-cli what does this do?", { minute: 5 });
+  s.github.comments.push(ask);
+  await run(issueEvent(ask), ENV, s.deps);
+  assert.equal(kaneComments(s.github).length, 2);
+
+  // GitHub keeps one waiting job: this one replaced the comment's, so it answers the comment
+  const waiting = human("@kane-cli and this?", { minute: 9 });
+  s.github.comments.push(waiting);
+  await run({ ...openedEvent(), action: "ready_for_review" }, OPENED_ENV, s.deps);
+  assert.equal(kaneComments(s.github).length, 3);
+});
+
+test("a new pull request kane may not check gets no comment and no reaction", async (t) => {
+  const fork = { ...PULL, head: { sha: SHA, repo: { full_name: "someone/shop" } } };
+  for (const [name, over, opts, said] of [
+    ["a draft", {}, { pull: { ...PULL, draft: true } }, /draft/],
+    ["a fork", {}, { pull: fork }, /fork/],
+    ["a bot's", { user: { login: "renovate[bot]", type: "Bot" } }, {}, null],
+    ["an author outside access.run", { author_association: "CONTRIBUTOR" }, {}, /may not run tests/],
+    ["a broken kane-cli.yml", {}, { config: "version: 1\nmax_tests: 0\n" }, /max_tests/],
+  ]) {
+    await t.test(name, async () => {
+      const s = setup(opts);
+      await run(openedEvent(over), OPENED_ENV, s.deps);
+      assert.deepEqual(s.github.writeCalls, []);
+      if (said) assert.match(s.logs.join("\n"), said);
+    });
+  }
 });

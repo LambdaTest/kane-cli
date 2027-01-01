@@ -47,7 +47,9 @@ jobs:
       group: kane-${{ github.event.issue.number || github.event.pull_request.number }}
       cancel-in-progress: false
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 120 # ten written tests can take an hour
+    outputs:
+      pictures: ${{ steps.kane.outputs.pictures }}
     steps:
       # The default branch, by name: the policy files named in .github/kane-cli.yml are read from
       # here. Without the ref, pull_request_review_comment checks out the PR's merge ref, which
@@ -105,3 +107,26 @@ jobs:
           username: ${{ secrets.LT_USERNAME }}
           access-key: ${{ secrets.LT_ACCESS_KEY }}
           artifact-id: ${{ steps.evidence.outputs.artifact-id }}
+
+  # Adds screenshots of the first thing the PR breaks, without and with the PR, to kane's comment.
+  # GitHub lets a workflow upload a picture only with contents: write, so this is a job of its own:
+  # it never checks out or runs the PR's code. Remove the job to go without pictures.
+  pictures:
+    needs: kane
+    if: needs.kane.outputs.pictures == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: kane-logs-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/kane-logs
+
+      - name: kane-cli pictures
+        uses: LambdaTest/kane-cli/integrations/github-action/kane-cli-pr@kane-cli-pr-v1
+        with:
+          phase: pictures
+          pictures-path: ${{ runner.temp }}/kane-logs/pictures

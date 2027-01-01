@@ -18,6 +18,11 @@ policy: .github/kane/checkout-policy.yaml
 
 # true: an impact check runs the impacted tests straight away. false: kane lists them and asks.
 auto_continue: true
+# true: when no test covers a change, kane writes some and runs them without and with the PR. This sends the
+# changed code to TestMu AI and uses credits. Off when the line is missing.
+write_tests: true
+# The most tests kane writes for one pull request, 1 to 15.
+max_tests: 10
 # true: kane leaves a note on each new PR saying what it changes and what to ask.
 intro: true
 

@@ -16,6 +16,9 @@ export class ConfigError extends Error {
 export const ASSOCIATIONS = ["OWNER", "MEMBER", "COLLABORATOR", "CONTRIBUTOR", "FIRST_TIME_CONTRIBUTOR", "FIRST_TIMER", "MANNEQUIN", "NONE"];
 export const DEFAULT_ACCESS = ["OWNER", "MEMBER", "COLLABORATOR"];
 
+/** The most tests kane writes for one pull request. */
+export const DEFAULT_MAX_TESTS = 10;
+
 const isMap = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
 
 function accessList(access, key) {
@@ -59,6 +62,13 @@ export function parseConfig(yamlText) {
   const autoContinue = doc.auto_continue ?? true;
   if (typeof autoContinue !== "boolean") throw new ConfigError("auto_continue must be true or false.");
 
+  // default false: it sends code and uses credits, so a repository turns it on (the App's setup PR does)
+  const writeTests = doc.write_tests ?? false;
+  if (typeof writeTests !== "boolean") throw new ConfigError("write_tests must be true or false.");
+
+  const maxTests = doc.max_tests ?? DEFAULT_MAX_TESTS;
+  if (!Number.isInteger(maxTests) || maxTests < 1 || maxTests > 15) throw new ConfigError("max_tests must be a whole number from 1 to 15.");
+
   const policy = doc.policy ?? null;
   if (policy !== null && (typeof policy !== "string" || policy.trim() === "")) throw new ConfigError("policy must be a file path in this repo.");
 
@@ -77,6 +87,8 @@ export function parseConfig(yamlText) {
     policies: Object.keys(policyPaths),
     policyPaths,
     autoContinue,
+    writeTests,
+    maxTests,
     policy,
     heal,
     parallel,

@@ -14,7 +14,7 @@ const events = (name) => readFileSync(join(FIXTURES, name), "utf8").split("\n").
 test("parseImpact reads impact_result.tests; an error event becomes the error's message", () => {
   const r = parseImpact(events("impact.ndjson"));
   assert.deepEqual(r.tests.map((t) => t.id), ["t-4", "t-19", "t-9"]);
-  assert.throws(() => parseImpact([{ type: "error", code: "CONNECTION_FAILED", message: "couldn't reach TestMu" }, { type: "done", exit: 2 }]), (e) => e.message === "kane couldn't check impact: couldn't reach TestMu");
+  assert.throws(() => parseImpact([{ type: "error", code: "CONNECTION_FAILED", message: "couldn't reach TestMu AI" }, { type: "done", exit: 2 }]), (e) => e.message === "kane couldn't check impact: couldn't reach TestMu AI");
   assert.throws(() => parseImpact([]), (e) => /no impact_result/.test(e.message));
 });
 

@@ -4,7 +4,7 @@ import { caseRef } from "./cases.mjs";
 import { MARKER, writeState } from "./state.mjs";
 import { HEADER, splitCard } from "./final.mjs";
 import { renderBlocks, unlinkBlocks } from "./conversation/blocks.mjs";
-import { alert, iconize, iconizeAll, nextLine, quoteAsk, tryNext } from "./look.mjs";
+import { alert, iconize, iconizeAll, nextLine, quoteAsk } from "./look.mjs";
 
 export { HEADER };
 
@@ -34,11 +34,8 @@ export const oneLine = (text, max, mention) => {
 /** The ask as a quote reply; `who` is the asker's login, shown with its @ broken. */
 const quote = (who, text, mention) => quoteAsk(who && /^[A-Za-z0-9-]+$/.test(who) ? who : null, safe(text, mention).trim().split(/\r?\n/));
 
-/** Try next under an answer that ran nothing. */
-export const ANSWER_ASKS = [
-  ["check impact", "which tests this change affects"],
-  ["does this break anything?", "run the impacted tests and judge"],
-];
+/** The asks named under an answer that ran nothing. */
+const NEXT = ["check impact", "help"];
 
 /** Said under the reply when the conversation could not answer and the word rules did. */
 export const FALLBACK_NOTE = "<sub>kane's reader was unavailable; matched by keywords.</sub>";
@@ -87,7 +84,7 @@ export function renderComment({ asker, askedBy = asker, latest, picture, state, 
   if (report) parts.push("", rest);
   else {
     if (picture) parts.push("", `**Current picture** · ${safe(picture, mention).trim()}`);
-    parts.push("", tryNext(ANSWER_ASKS, mention));
+    parts.push("", nextLine(NEXT.map((ask) => `\`${mention} ${ask}\``)));
   }
   parts.push("", MARKER, writeState(state));
   return parts.join("\n");

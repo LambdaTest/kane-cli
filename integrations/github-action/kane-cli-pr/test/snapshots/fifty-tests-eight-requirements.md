@@ -149,12 +149,10 @@ This PR changes `a.js`, `b.js`, `c.js`, `d.js` +2 more. kane matched that change
 46 tests already exist on `main`, so they count as impacted; 5 are new in this PR.
 </details>
 
-**Evidence** · [Open the evidence pack](https://evidence.lambdatest.com/?pack=gh-artifact:octo-org/shop/12704118114) · screenshots, network and console for every step of all 46 tests · kept 30 days
+**Evidence** · [Open the evidence pack](https://evidence.lambdatest.com/?pack=gh-artifact:octo-org/shop/12704118114)
 
 **Try next**
 - `@kane-cli rerun the failed ones` · after you push a fix
 - `@kane-cli why did “Test 1” fail?` · kane reads the evidence
-
-<sub>kane can also check impact, run any project test, chart results and explain a policy · `@kane-cli help`</sub>
 
 <sub>kane-cli · ran on `e9e1bf7` in 2 m 05 s · [run log](https://github.com/octo-org/shop/actions/runs/1)</sub>

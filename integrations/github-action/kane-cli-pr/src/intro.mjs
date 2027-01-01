@@ -39,7 +39,7 @@ export function renderIntro({ pull, files = [], config, configError = null, proj
   parts.push(`**This PR** · ${plural(files.length, "file")} changed · +${adds} −${dels} · into ${code(pull?.base?.ref ?? "main")}`);
   if (shown.length) parts.push(`<sub>${shown.join(" · ")}${more > 0 ? ` · ${more} more` : ""}</sub>`);
   parts.push("", "| Set up | |", "|---|---|");
-  parts.push(`| Tests from | ${project ? `the ${code(project)} project` : `no project yet: link one in ${code(PROJECT_FILE)}`} |`);
+  parts.push(`| Tests from | ${project ? `the ${code(project)} project` : "no project yet: kane writes tests from the code this PR changes"} |`);
   if (config) {
     parts.push(`| Policy | ${config.policy ? `${code(config.policy)} judges every run` : "none: runs pass or fail on their tests alone"} |`);
     parts.push(`| After impact | ${config.autoContinue ? "the impacted tests run straight away" : "kane lists the impacted tests and asks before running"} |`);
