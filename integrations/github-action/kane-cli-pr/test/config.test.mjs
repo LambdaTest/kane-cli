@@ -12,6 +12,7 @@ test("no file gives the defaults", () => {
     policyPaths: {},
     autoContinue: true,
     writeTests: false,
+    maxTests: 10,
     policy: null,
     heal: true,
     parallel: 1,
@@ -31,6 +32,7 @@ test("a full file is read", () => {
     policyPaths: { checkout: ".github/kane/checkout-policy.yaml" },
     autoContinue: true,
     writeTests: false,
+    maxTests: 10,
     policy: null,
     heal: true,
     parallel: 1,
@@ -46,6 +48,11 @@ test("auto_continue defaults to true and can be turned off", () => {
 test("write_tests is off until a repository turns it on", () => {
   assert.equal(parseConfig("write_tests: true\n").writeTests, true);
   assert.throws(() => parseConfig("write_tests: maybe\n"), ConfigError);
+});
+
+test("max_tests is 10 unless set, and a whole number from 1 to 15", () => {
+  assert.deepEqual([1, 15].map((n) => parseConfig(`max_tests: ${n}\n`).maxTests), [1, 15]);
+  for (const bad of ["0", "16", "2.5", "\"3\"", "many"]) assert.throws(() => parseConfig(`max_tests: ${bad}\n`), /max_tests must be a whole number from 1 to 15/, bad);
 });
 
 test("the run keys: policy, heal and app; the removed impact.judge is ignored", () => {

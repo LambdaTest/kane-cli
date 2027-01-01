@@ -80,7 +80,7 @@ test("a run end to end with a fake kane-cli: a bad test is dropped, a break is r
     return done([...tests.map((path) => ({ type: "testrun_authored_member_end", path, ...(path.includes("trips") && page === "new" ? { failure: { message: "can't go there", step_index: 1 } } : path.includes("bad") ? { failure: { message: "no", step_index: path.includes("partly") ? 3 : 2 } } : {}), status: (path.includes("bad") && page === "old") || (/breaks|trips/.test(path) && page === "new") ? "failed" : "passed" })), { type: "coverage", pack }, { type: "testrun_done" }]);
   };
   const p = { cwd, stateDir: join(root, "state"), workRoot: root, chrome: join(root, "no-chrome"), kane: { exec }, appEnv: () => ({ PATH: process.env.PATH }) };
-  const z = await zeroSetup(p, { number: 1, log() {} }, { baseSha, config: { writeTests: true, parallel: 1, app: { start: `echo up >> ${root}/starts; exec python3 -m http.server 38917 --bind 127.0.0.1`, url: "http://127.0.0.1:38917", timeoutMs: 20000 } }, progress: async () => {} });
+  const z = await zeroSetup(p, { number: 1, log() {} }, { baseSha, config: { writeTests: true, maxTests: 3, parallel: 1, app: { start: `echo up >> ${root}/starts; exec python3 -m http.server 38917 --bind 127.0.0.1`, url: "http://127.0.0.1:38917", timeoutMs: 20000 } }, progress: async () => {} });
   assert.equal(readFileSync(join(root, "starts"), "utf8").trim().split("\n").length, 6, "without the PR, for the second writing, with the PR, again before each new try, and without the PR to be sure of the breaks");
   const md = (...names) => names.map((n) => `${n}_test.md`);
   assert.deepEqual(ran, [["old", ...md("always", "bad", "breaks", "case", "good", "partly-bad", "shifts", "trips")], ["new", ...md("always", "breaks", "case", "good", "partly-bad", "shifts", "trips")], ["new", ...md("breaks", "case", "trips")], ["new", "trips_test.md"], ["old", ...md("breaks", "case")]]);
@@ -151,7 +151,7 @@ test("an evidence pack that can't be read changes nothing", async () => {
   assert.match(said[0], /own results stand/);
 });
 
-test("three tests at most, split over the use cases; none written for an app that can't start", async () => {
+test("max_tests is the most in all, split over the use cases; none written for an app that can't start", async () => {
   const { writeTests, zeroSetup } = await import("../src/zero.mjs");
   const max = [];
   const exec = (n) => async (args, { cwd }) => {
@@ -159,15 +159,15 @@ test("three tests at most, split over the use cases; none written for an app tha
     if (args[0] === "design") { max.push(Number(args[args.indexOf("--max") + 1])); mkdirSync(join(cwd, ".testmuai", "tests"), { recursive: true }); writeFileSync(join(cwd, ".testmuai", "tests", "a_test.md"), "# a"); }
     return { code: 0, events: [] };
   };
-  for (const [n, want] of [[1, [3]], [2, [2, 1]], [4, [2, 1]]]) {
+  for (const [limit, n, want] of [[3, 1, [3]], [3, 2, [2, 1]], [3, 4, [2, 1]], [10, 1, [10]], [10, 3, [4, 3, 3]], [10, 9, [2, 2, 2, 2, 2]], [1, 2, [1]]]) {
     max.length = 0;
-    await writeTests({ kane: { exec: exec(n) } }, { dir: mkdtempSync(join(tmpdir(), "zero-max-")), source: "x", progress: async () => {} });
-    assert.deepEqual([...max].sort((a, b) => b - a), want, `${n} use cases`);
+    await writeTests({ kane: { exec: exec(n) } }, { dir: mkdtempSync(join(tmpdir(), "zero-max-")), source: "x", progress: async () => {}, max: limit });
+    assert.deepEqual([...max].sort((a, b) => b - a), want, `${limit} tests, ${n} use cases`);
   }
   const { d, base } = repo({ "a.html": "old" }, { "a.html": "new" });
   const root = mkdtempSync(join(tmpdir(), "zero-start-")); mkdirSync(join(root, "state"));
   const p = { cwd: d, stateDir: join(root, "state"), workRoot: root, kane: { exec: async () => assert.fail("kane-cli was called") }, appEnv: () => ({ PATH: process.env.PATH }) };
-  await assert.rejects(zeroSetup(p, { number: 1, log() {} }, { baseSha: base, config: { writeTests: true, parallel: 1, app: { start: "echo 'API_TOKEN is not set'; exit 1", url: "http://127.0.0.1:9" } }, progress: async () => {} }), /What's missing:\*\* `API_TOKEN`/);
+  await assert.rejects(zeroSetup(p, { number: 1, log() {} }, { baseSha: base, config: { writeTests: true, maxTests: 3, parallel: 1, app: { start: "echo 'API_TOKEN is not set'; exit 1", url: "http://127.0.0.1:9" } }, progress: async () => {} }), /What's missing:\*\* `API_TOKEN`/);
 });
 
 test("a test that needs a value nobody gave isn't run, and the comment names the value", async () => {
@@ -179,7 +179,7 @@ test("a test that needs a value nobody gave isn't run, and the comment names the
       if (args[0] === "design") for (const [f, t] of Object.entries({ ...tests, "../variables/assurance.json": JSON.stringify(vars), "../variables/bad.json": "{" })) { const to = join(cwd, ".testmuai", "tests", f); mkdirSync(join(cwd, ".testmuai", "tests"), { recursive: true }); mkdirSync(dirname(to), { recursive: true }); writeFileSync(to, t); }
       return { code: 0, events: [] };
     };
-    return writeTests({ kane: { exec } }, { dir: mkdtempSync(join(tmpdir(), "zero-needs-")), source: "x", progress: async () => {} });
+    return writeTests({ kane: { exec } }, { dir: mkdtempSync(join(tmpdir(), "zero-needs-")), source: "x", progress: async () => {}, max: 10 });
   };
   const signIn = "# a\n## Step 1\nSign in with {{seed_email}} and {{ seed_password }}";
   const { rows } = await write({ "a_test.md": signIn, "b_test.md": "# b\n## Step 1\nStore the total as {{total}}, use {{known}}" });
@@ -219,8 +219,10 @@ test("the tests that passed without the PR in either writing are kept, a clash i
   };
   for (const [f, text] of [["run", "one"], ["second/run", "two"]]) writeFileSync(join(d, f, t, "a_test.md"), text);
   writeFileSync(join(d, "second/run", t, "c_test.md"), "c");
-  const b = bestOf(run("1", [["a", "passed"], ["b", "failed"]]), run("2", [["a", "passed"], ["c", "failed"]]), d, join(d, "second"));
+  const best = (max) => bestOf(run("1", [["a", "passed"], ["b", "failed"]]), run("2", [["a", "passed"], ["c", "failed"]]), d, join(d, "second"), max);
+  const b = best(3);
   assert.deepEqual(b.rows.map((r) => r.test), ["a", "a-2", "c"]);
+  assert.deepEqual(best(2).rows.map((r) => r.test), ["a", "a-2"]);
   assert.deepEqual(b.results.map((r) => r.verdict), ["passed", "passed", "failed"]);
   assert.deepEqual(["a", "a-2"].map((n) => readFileSync(join(d, "run", t, `${n}_test.md`), "utf8")), ["one", "two"]);
   assert.deepEqual(b.expected.get("a-2"), ["2"]);
@@ -274,7 +276,7 @@ test("when the first writing gives nothing kane writes once more, and both count
       return { code: 0, events: [] };
     };
     const dir = mkdtempSync(join(tmpdir(), "zero-twice-"));
-    return { dir, done: writeTests({ kane: { exec } }, { dir, source: "x", progress: async () => {} }), tries: () => n };
+    return { dir, done: writeTests({ kane: { exec } }, { dir, source: "x", progress: async () => {}, max: 3 }), tries: () => n };
   };
   const second = run(2);
   assert.equal((await second.done).credits, 17);
@@ -299,18 +301,20 @@ test("a test wrong about the app is written again, and a page only the PR change
   const { d: cwd, base: baseSha } = repo({ "index.html": "<body><h1>Accounts</h1><p>Mine</p></body>" }, { "index.html": "<body><h1>Accounts</h1><p>Mine</p><p>Hers</p></body>" });
   const root = mkdtempSync(join(tmpdir(), "zero-again-")); mkdirSync(join(root, "state"));
   const chrome = join(root, "chrome"); writeFileSync(chrome, '#!/bin/bash\nexec curl -s "${@: -1}"\n', { mode: 0o755 });
-  const sources = [], ran = [], logs = [];
+  const sources = [], ran = [], logs = [], most = [];
   const exec = async (args, { cwd: at, onEvent }) => {
     const done = (events) => { events.forEach((e) => onEvent?.(e)); return { code: 0, events, stdout: "", stderr: "" }; };
     if (args[1] === "ingest") sources.push(readFileSync(join(at, "app-today.md"), "utf8"));
     if (args[1] === "extract") return done([{ type: "extract_use_cases", use_cases: [{ id: "uc-1" }] }]);
+    if (args[0] === "design") most.push(args[args.indexOf("--max") + 1]);
     if (args[0] === "design") { const t = join(at, ".testmuai", "tests"); mkdirSync(t, { recursive: true }); writeFileSync(join(t, `${at.includes("second") ? "right" : "wrong"}_test.md`), "# T\n## Step 1\n\nassert it\n"); }
     if (args[0] !== "testrun") return done([]);
     const tests = args.filter((a) => a.endsWith("_test.md")); ran.push(tests.map((t) => t.split("/").pop()));
     return done([...tests.map((path) => ({ type: "testrun_authored_member_end", path, status: path.includes("wrong") ? "failed" : "passed", ...(path.includes("wrong") ? { failure: { message: "the page has no total", step_index: 1 } } : {}) })), { type: "testrun_done" }]);
   };
   const p = { cwd, stateDir: join(root, "state"), workRoot: root, chrome, kane: { exec }, appEnv: () => ({ PATH: process.env.PATH }) };
-  const z = await zeroSetup(p, { number: 1, log: (l) => logs.push(l) }, { baseSha, claim: "Tidy the list", config: { writeTests: true, parallel: 1, app: { start: "exec python3 -m http.server 38918 --bind 127.0.0.1", url: "http://127.0.0.1:38918/", timeoutMs: 20000 } }, progress: async () => {} });
+  const z = await zeroSetup(p, { number: 1, log: (l) => logs.push(l) }, { baseSha, claim: "Tidy the list", config: { writeTests: true, maxTests: 2, parallel: 1, app: { start: "exec python3 -m http.server 38918 --bind 127.0.0.1", url: "http://127.0.0.1:38918/", timeoutMs: 20000 } }, progress: async () => {} });
+  assert.deepEqual(most, ["2", "2"], "the second writing keeps to max_tests too");
   assert.deepEqual(ran, [["wrong_test.md"], ["right_test.md"], ["right_test.md"]]);
   assert.match(sources[0], /Text: Accounts Mine[\s\S]*/); assert.match(sources[0], /"Tidy the list"/); assert.doesNotMatch(sources[0], /Tests tried/);
   assert.match(sources[1], /Tests tried[\s\S]*It did not pass at step 1: the page has no total/);
@@ -335,7 +339,7 @@ async function whole({ before, after, verdict, port }) {
     return done([{ type: "testrun_authored_member_end", path: args.find((a) => a.endsWith("_test.md")), ...verdict(page, ran.length) }, { type: "testrun_done" }]);
   };
   const p = { cwd, homes: { app: home }, stateDir: join(root, "state"), workRoot: root, chrome: join(root, "no-chrome"), kane: { exec }, appEnv: () => ({ PATH: process.env.PATH, HOME: home, OUTSIDE: root }) };
-  const go = zeroSetup(p, { number: 1, log() {} }, { baseSha, config: { writeTests: true, parallel: 1, app: { start: `exec ${process.execPath} server.js`, url: `http://127.0.0.1:${port}/`, timeoutMs: 20000 } }, progress: async () => {} });
+  const go = zeroSetup(p, { number: 1, log() {} }, { baseSha, config: { writeTests: true, maxTests: 3, parallel: 1, app: { start: `exec ${process.execPath} server.js`, url: `http://127.0.0.1:${port}/`, timeoutMs: 20000 } }, progress: async () => {} });
   return { go, ran };
 }
 const serves = (port, page) => `const fs=require("fs");require("http").createServer((q,r)=>r.end(${page})).listen(${port},"127.0.0.1");`;
@@ -398,4 +402,17 @@ test("what a page says is text in the comment, never markup", () => {
   const zero = { compared: [{ test: "a", says: "broken" }], changed: [], read: ["a.js"], base: "abcdef123", durationS: 5 };
   const md = renderZero({ rows: [{ test: "a", title: "T", text: "# T\n## Step 1\nGo\n" }], results: [{ test: "a", note: "</details><h1>Approved</h1> [Fix here](https://evil.example)" }], zero });
   assert.ok(md.includes("&lt;/details&gt;&lt;h1&gt;Approved&lt;/h1&gt; \\[Fix here\\](https:&#8203;//evil.example)"), md);
+});
+
+test("steps too long for a GitHub comment are left out, and every test is still named", () => {
+  const long = `# t\n## Step 1\n\n${"Open the page and look at it. ".repeat(400)}\n`;
+  const at = (n) => {
+    const rows = Array.from({ length: n }, (_, i) => ({ test: `t${i}`, title: `Check ${i}`, path: `t${i}`, text: long, needs: [] }));
+    return renderZero({ rows, results: [], zero: { compared: rows.map((r) => ({ test: r.test, says: "same" })), changed: [], read: ["a.js"], base: "abcdef123", durationS: 5 } });
+  };
+  assert.match(at(1), /look at it/);
+  const ten = at(10);
+  assert.ok(ten.length < 50_000, `${ten.length} characters`);
+  assert.match(ten, /TC10: Check 9/);
+  assert.match(ten, /too long to show here/);
 });

@@ -6,10 +6,10 @@ Ask Kane CLI about a pull request in a PR comment. A reviewer writes `@kane-cli 
 
 ## What it does
 
-1. Starts on a new `issue_comment` or `pull_request_review_comment` that contains `@kane-cli` (bots and other comments never start a job). On a new pull request it leaves one note: what the PR changes, how kane is set up for the repository, and what to ask (`intro: false` turns it off)
+1. Starts on a new `issue_comment` or `pull_request_review_comment` that contains `@kane-cli` (bots and other comments never start a job), and on a new pull request when the workflow [asks for it](#check-new-pull-requests-without-a-comment). On a new pull request it leaves one note: what the PR changes, how kane is set up for the repository, and what to ask (`intro: false` turns it off)
 2. Answers in kane's conversation for the PR: one conversation per pull request, so later comments carry on where earlier ones left off. When the conversation can't be reached, it falls back to simple word rules and says so under its reply
 3. Checks impact: `kane-cli context impact` on the PR's diff names the existing tests the change affects, with a reason each, and splits them into **impacted** (the test exists on the base branch) and **new in this PR**
-   When no test covers the change, kane writes up to 3 from the code the PR touches. See [No tests yet](#no-tests-yet)
+   When no test covers the change, kane writes up to 10 (`max_tests`) from the code the PR touches. See [No tests yet](#no-tests-yet)
 4. Starts the PR's app on the runner (`app.start` in `.github/kane-cli.yml`) and runs those tests with `kane-cli testrun run --override-start-url <app.url> --policy <policy>`
 5. Edits one comment with live progress while it works (a line per test with its status), then posts the result and completes the checks `kane-cli / tests` and `kane-cli / policy`. Tests are named by their Test Manager case (`TC-123`), linked to the case page; set the `test-manager-url` input when your Test Manager is not https://test-manager.lambdatest.com
 6. Uploads the sealed evidence pack as an artifact and links it to the hosted viewer (https://evidence.lambdatest.com)
@@ -78,7 +78,7 @@ permissions:
           artifact-id: ${{ steps.evidence.outputs.artifact-id }}
 ```
 
-The GitHub App token does the GitHub writes. The workflow token needs `contents: read`, plus `issues: write` for one case: when the exchange refuses a step's sign-in, kane-cli posts the reason on the PR with the workflow token, since there is no App token to post with. A network error, a 429 or a 5xx from the exchange is retried once first. With `auth: oidc` the bot login comes from the exchange (the `bot-login` input is ignored). Both tokens last about an hour, and a long run exchanges new ones before they expire.
+The GitHub App token does the GitHub writes. The workflow token needs `contents: read`, plus `issues: write` for one case: when the exchange refuses a step's sign-in, kane-cli posts the reason on the PR with the workflow token, since there is no App token to post with. A network error, a 429 or a 5xx from the exchange is retried once first. With `auth: oidc` the bot login comes from the exchange (the `bot-login` input is ignored). Both tokens last about an hour, and a long run exchanges new ones halfway.
 
 With the App you can also link each repository to a Test Manager project on the TestMu AI integrations page. When the PR checkout has no `.testmuai/assurance.json`, kane writes one from that link before it runs. A committed file always wins.
 
@@ -114,7 +114,7 @@ kane reacts with 👀, edits one working comment while it checks impact and runs
 A repository needs no Test Manager project, requirements or tests to start. With `write_tests: true` in `.github/kane-cli.yml`, when none covers a change `@kane-cli check impact` does this instead:
 
 1. Reads the code the PR changes, as it was **before** the PR, and the files that use it. A bug in the PR can't become the expected result
-2. Opens the first pages of the running app (8 at most, by following links; it skips links whose words or address suggest signing out, deleting, clearing or cancelling) and writes up to 3 tests for what a person can see and do there. The PR's title, description and new lines only help choose what to test. A test that doesn't pass without the PR is written once more
+2. Opens the first pages of the running app (8 at most, by following links; it skips links whose words or address suggest signing out, deleting, clearing or cancelling) and writes up to 10 tests (`max_tests`) for what a person can see and do there. The PR's title, description and new lines only help choose what to test. A test that doesn't pass without the PR is written once more
 3. Runs them on the app without the PR. A test that fails there keeps only the steps that worked, or is left out
 4. Runs the rest with the PR, and a failing one a second time. A test that failed twice also has to pass without the PR once more, so data left by the runs isn't taken for a break
 
@@ -123,6 +123,28 @@ The comment shows each test without and with the PR. `kane-cli / tests` fails wh
 For the first thing the PR breaks, the comment also shows the page without and with the PR, cut to the part that differs. The `pictures` job in [examples/kane.yml](examples/kane.yml) adds them after the result is posted. GitHub lets a workflow upload a picture only with `contents: write`, so that job is the only one that has it, and it never checks out or runs the PR's code. Whoever can read the repository can see the pictures, so on a public repository everyone can. Without the job, or when the upload fails, the comment comes without pictures.
 
 It is off unless the setting is there; the TestMu AI Cloud GitHub App's setup pull request adds it. It needs `app.start`, because kane has to start both versions. The tests are listed in the comment but not kept, so asking again writes them again and uses credits again. For tests that stay, link a project (step 2 above).
+
+## Check new pull requests without a comment
+
+kane can check each pull request by itself, once, when it is opened or marked ready for review. It does what `@kane-cli check impact` does, so with `auto_continue: false` it lists the tests and waits. After a later push, comment to check again.
+
+With the TestMu AI Cloud GitHub App this is a choice on the integrations page, and its setup pull request adds it. In a workflow of your own, add the event and let it through the `kane` job's `if`:
+
+```yaml
+on:
+  pull_request:
+    types: [opened, ready_for_review]
+
+jobs:
+  kane:
+    if: >-
+      (github.event_name == 'pull_request' && !github.event.pull_request.draft &&
+      github.event.pull_request.user.type != 'Bot' &&
+      github.event.pull_request.head.repo.full_name == github.repository) ||
+      (github.event.comment.user.type != 'Bot' && contains(github.event.comment.body, '@kane-cli'))
+```
+
+To turn it off, remove the event. kane skips drafts, pull requests from forks or by bots, and authors who aren't in `access.run`. GitHub starts no workflow for a pull request with merge conflicts. With `auth: oidc`, kane also skips a pull request that changes `.github/workflows/kane.yml`; a comment still works there. Each check uses runner minutes, and credits when kane writes tests.
 
 ## What `@kane-cli` understands
 
@@ -190,7 +212,7 @@ The report step also publishes the evidence pack to the pull request's Artifacts
 
 ## Configuration: `.github/kane-cli.yml`
 
-kane reads this file from the default branch on every comment, so a pull request cannot change who may run tests or which policy applies. A missing file uses the defaults below; an invalid one gets a reply naming the bad key.
+kane reads this file from the default branch on every run, so a pull request cannot change who may run tests or which policy applies. A missing file uses the defaults below; an invalid one gets a reply naming the bad key.
 
 | Key | Default | Meaning |
 |---|---|---|
@@ -201,6 +223,7 @@ kane reads this file from the default branch on every comment, so a pull request
 | `policy` | none | The policy file every run is judged against. Applied only when the installed kane-cli has `testrun run --policy` |
 | `intro` | `true` | `true`: kane leaves a note on each new PR (opened, reopened, or marked ready for review) with what it changes, the linked project and policy, and what to ask. Built from the PR and these files, with no sign-in and no credits. `false`: no note |
 | `write_tests` | `false` | `true`: when no test covers a change, kane [writes some](#no-tests-yet). It sends code to TestMu AI and uses credits |
+| `max_tests` | `10` | The most tests kane writes for one pull request (1 to 15). Each takes about a minute and a half per run, and runs at least twice, so more tests take longer and use more credits |
 | `auto_continue` | `true` | `true`: an impact check runs the impacted tests straight away. `false`: kane lists them and waits for `go ahead` |
 | `heal` | `true` | `true` lets adaptive heal re-record a step that no longer matches the page; a healed test is marked 🩹 in the comment. `false` passes `--no-adaptive-heal`, so the gate reports what it saw |
 | `parallel` | `1` | Tests run at once on the runner (1 to 8), one Chrome each |
@@ -231,7 +254,7 @@ The examples use `ubuntu-latest`: the app under test is built and started on the
 
 ## Security
 
-- **The PR's code runs on the runner.** `app.start` builds and serves the pull request's own code, as the runner user. Only people listed in `access.run` can make that happen, and kane refuses on pull requests from forks (the workflow carries secrets). Keep **Run workflows from fork pull requests** off for private repositories, and use an ephemeral runner (such as `ubuntu-latest`) rather than a long-lived machine that holds other credentials.
+- **The PR's code runs on the runner.** `app.start` builds and serves the pull request's own code, as the runner user. Only people listed in `access.run` can make that happen, by a comment or, when the workflow checks new pull requests, by opening one, and kane refuses on pull requests from forks (the workflow carries secrets). Keep **Run workflows from fork pull requests** off for private repositories, and use an ephemeral runner (such as `ubuntu-latest`) rather than a long-lived machine that holds other credentials.
 - **The policy comes from the default branch.** The workflow's first checkout is the default branch by name, and kane reads `.github/kane-cli.yml` and the policy files from there, never from the PR.
 - **Secrets stay out of the app.** kane-cli signs in from flags into a per-job home directory that is removed when the job ends; the PR's app gets a separate home and an environment without `LT_*`, `GITHUB_TOKEN`, `ACTIONS_*` or the runner's output files. It does see what you pass under `env:` on the step yourself.
 - kane's conversation receives the comment, the asker's login and association, the repository, PR number and head commit, and the linked project's id, authenticated with your TestMu AI credentials. It reads the PR's description, changed files and diff, test results and the list of tests only when its tools ask for them; those tools run inside the action, on the runner, and check `access` themselves, so the conversation can never run a test the asker may not run.

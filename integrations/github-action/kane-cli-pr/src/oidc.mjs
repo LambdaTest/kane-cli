@@ -114,8 +114,6 @@ function oneLineReason(text) {
   return String(text).replace(TOKEN_LIKE, "[redacted]").replace(/\s+/g, " ").trim().slice(0, 300);
 }
 
-/** Refresh when less than this is left on either token. */
-export const REFRESH_MARGIN_MS = 5 * 60 * 1000;
 /** After a failed refresh, wait this long before the next try. */
 export const RETRY_MS = 60 * 1000;
 
@@ -127,12 +125,14 @@ export function expiryOf(t, now) {
 
 /**
  * Keeps the oidc tokens fresh for a long job: ensure() re-exchanges (with a new OIDC token, the exchange
- * refuses a reused one) when less than REFRESH_MARGIN_MS is left, then tells each onRefresh listener.
+ * refuses a reused one) once half their life is gone, then tells each onRefresh listener: a test run can't
+ * change tokens midway, and ten tests take about 15 minutes.
  * A failed refresh is logged and the current tokens stay; they may still be valid for a few minutes.
  */
 export function makeRefresher({ env, tokens, exchange = exchangeTokens, now = Date.now, log = () => {} }) {
   let current = tokens;
-  let expiresAt = expiryOf(tokens, now());
+  const halfOf = (t) => (now() + expiryOf(t, now())) / 2;
+  let refreshAt = halfOf(tokens);
   let retryAt = 0;
   let inflight = null;
   const listeners = [];
@@ -140,7 +140,7 @@ export function makeRefresher({ env, tokens, exchange = exchangeTokens, now = Da
     try {
       const t = await exchange(env);
       current = t;
-      expiresAt = expiryOf(t, now());
+      refreshAt = halfOf(t);
       for (const fn of listeners) fn(t);
       log("kane: refreshed the oidc tokens");
     } catch (e) {
@@ -158,7 +158,7 @@ export function makeRefresher({ env, tokens, exchange = exchangeTokens, now = Da
       listeners.push(fn);
     },
     async ensure() {
-      if (expiresAt - now() >= REFRESH_MARGIN_MS || now() < retryAt) return;
+      if (now() < refreshAt || now() < retryAt) return;
       await (inflight ??= refresh());
     },
   };

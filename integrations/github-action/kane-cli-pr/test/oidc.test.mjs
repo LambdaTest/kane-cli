@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { exchangeTokens, withTokens, projectOf, writeTokenProfile, makeRefresher, expiryOf, signInProblem, ExchangeError, OIDC_AUDIENCE, REFRESH_MARGIN_MS, RETRY_MS } from "../src/oidc.mjs";
+import { exchangeTokens, withTokens, projectOf, writeTokenProfile, makeRefresher, expiryOf, signInProblem, ExchangeError, OIDC_AUDIENCE, RETRY_MS } from "../src/oidc.mjs";
 import { makePipeline } from "../src/pipeline.mjs";
 
 const ENV = {
@@ -195,13 +195,12 @@ function refresherAt({ fail = false } = {}) {
   return { r, exchanged, logs, setNow: (v) => (t = v) };
 }
 
-test("refresher: re-exchanges only when less than 5 minutes are left", async (t) => {
+test("refresher: re-exchanges once half the tokens' life is gone", async (t) => {
   const hour = 3600_000;
   for (const [name, at, want] of [
     ["fresh", 0, 0],
-    ["10 minutes left", hour - 10 * 60_000, 0],
-    ["exactly 5 minutes left", hour - REFRESH_MARGIN_MS, 0],
-    ["just under 5 minutes left", hour - REFRESH_MARGIN_MS + 1, 1],
+    ["just over half left", hour / 2 - 1, 0],
+    ["half left", hour / 2, 1],
     ["expired", hour + 1, 1],
   ]) {
     await t.test(name, async () => {

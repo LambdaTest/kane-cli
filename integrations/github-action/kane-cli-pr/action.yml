@@ -8,7 +8,7 @@ branding:
 inputs:
   phase:
     description: >-
-      "run": answer the comment (and sweep missed ones); impact and tests run here. A turn that ran
+      "run": answer the comment (and sweep missed ones), or check a new PR on a pull_request event; impact and tests run here. A turn that ran
       tests leaves its result for "report", because the comment carries the evidence link and the
       pack is uploaded between the two steps. "report": post that result and complete the checks.
       "intro": on a pull_request event, post kane's note on the new PR (what it changes, what to ask);

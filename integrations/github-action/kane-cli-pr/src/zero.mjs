@@ -13,15 +13,15 @@ import { card, duration, evidenceLink } from "./final.mjs";
 import { alert, icon } from "./look.mjs";
 import { placeFor, savePictures } from "./pictures.mjs";
 
-// caps that bound the cost of one comment (sizes in characters)
-const MAX_USE_CASES = 2;
-const MAX_TESTS = 3; // in all
+// caps that bound the cost of one comment (sizes in characters); max_tests in kane-cli.yml caps the tests
 const MAX_SOURCE = 60_000;
 const WHOLE_FILE = 8_000;
 const MAX_LINES = 6_000;
 // files, so a huge PR or repository costs seconds
 const MAX_LOOKED_UP = 300;
 const MAX_CHANGED_READ = 20;
+// GitHub refuses a comment over 65,536 characters, and the steps are most of it
+const MAX_STEPS_SHOWN = 40_000;
 
 /** There is nothing to write tests from or for. Not a failure: the message is the answer, and the check is neutral. */
 export class NothingToTest extends Error {}
@@ -212,7 +212,7 @@ export function needsOf(text, dir) {
   return Object.entries(listed).filter(([name, v]) => used.has(name) && v && !v.value).map(([name, v]) => ({ name, description: String(v.description ?? ""), secret: v.secret === true }));
 }
 
-/** Writes the tests in `dir`/run/.testmuai/tests, once more when none of them could run. Resolves {rows, credits}. */
+/** Writes `max` tests at most in `dir`/run/.testmuai/tests, once more when none of them could run. Resolves {rows, credits}. */
 export async function writeTests(p, o) {
   try {
     return await writeOnce(p, o);
@@ -225,7 +225,7 @@ export async function writeTests(p, o) {
   }
 }
 
-async function writeOnce(p, { dir, source, progress }) {
+async function writeOnce(p, { dir, source, progress, max }) {
   const store = join(dir, "store");
   mkdirSync(store, { recursive: true });
   writeFileSync(join(store, "app-today.md"), source);
@@ -233,7 +233,7 @@ async function writeOnce(p, { dir, source, progress }) {
   await kaneStep(p, ["context", "ingest", "app-today.md", "--local", "--mode", "ci"], store, "read the changed code");
   const x = await kaneStep(p, ["context", "extract", "--mode", "override", "--json"], store, "work out what the changed code does");
   let credits = creditsOf(x.events);
-  const useCases = (x.events.findLast((e) => e.type === "extract_use_cases")?.use_cases ?? []).slice(0, MAX_USE_CASES).map((u) => ({ id: String(u.logical_id ?? u.id), title: u.title ?? null }));
+  const useCases = (x.events.findLast((e) => e.type === "extract_use_cases")?.use_cases ?? []).slice(0, Math.ceil(max / 2)).map((u) => ({ id: String(u.logical_id ?? u.id), title: u.title ?? null }));
   if (!useCases.length) throw Object.assign(new NothingToTest("kane found nothing a person can see or do in the code this PR changes, so it wrote no tests."), { credits });
   await progress([`Writing tests for: ${useCases.map((u) => u.title ?? u.id).join("; ")}…`]);
   const tests = join(dir, "run", ".testmuai", "tests");
@@ -242,7 +242,7 @@ async function writeOnce(p, { dir, source, progress }) {
     // one copy of the folder each: two designs can't share a store
     const own = join(dir, u.id);
     cpSync(store, own, { recursive: true });
-    const d = await kaneStep(p, ["design", "tests", "--use-case", u.id, "--max", String(Math.ceil((MAX_TESTS - i) / useCases.length)), "--allow-unreviewed", "--mode", "override", "--json"], own, "write the tests");
+    const d = await kaneStep(p, ["design", "tests", "--use-case", u.id, "--max", String(Math.ceil((max - i) / useCases.length)), "--allow-unreviewed", "--mode", "override", "--json"], own, "write the tests");
     return { u, own, credits: creditsOf(d.events) };
   }));
   const rows = [];
@@ -405,11 +405,11 @@ function triedText({ rows, results, members }) {
   }).join("\n\n");
 }
 
-/** The tests that pass without the PR from both writings, then the rest of the second, three in all. */
-export function bestOf(first, second, dir, secondDir) {
+/** The tests that pass without the PR from both writings, then the rest of the second, `max` in all. */
+export function bestOf(first, second, dir, secondDir, max) {
   const ok = (run) => run.rows.map((r, i) => ({ r, result: run.results[i], run })).filter((x) => x.result.verdict === "passed");
   const rest = second.rows.map((r, i) => ({ r, result: second.results[i], run: second })).filter((x) => x.result.verdict !== "passed");
-  const pick = [...ok(first), ...ok(second), ...rest].slice(0, MAX_TESTS);
+  const pick = [...ok(first), ...ok(second), ...rest].slice(0, max);
   const out = { ...first, rows: [], results: [], members: new Map(), off: new Map(), expected: new Map(), dirs: new Map() };
   for (const { r, result, run } of pick) {
     const test = run === second && out.rows.concat(first.rows).some((x) => x.test === r.test) ? `${r.test}-2` : r.test;
@@ -454,7 +454,7 @@ export async function zeroSetup(p, ctx, { baseSha, config, claim = "", progress:
       seenAgain = await look();
       told.pages = pagesText(seen);
       ctx.log(`kane: zero-setup: read ${told.pages.length} characters from the running app`);
-      const w = await writeTests(p, { dir, source: sourceOf(told), progress });
+      const w = await writeTests(p, { dir, source: sourceOf(told), progress, max: config.maxTests });
       credits = w.credits;
       return w.rows;
     };
@@ -462,15 +462,17 @@ export async function zeroSetup(p, ctx, { baseSha, config, claim = "", progress:
     // a test that fails on the version it describes is wrong: one more writing, told what happened
     if (before.results.some((r) => r.verdict !== "passed")) {
       const again = join(dir, "second");
+      // as many as went wrong, but enough to choose from
+      const max = Math.min(config.maxTests, Math.max(3, before.results.filter((r) => r.verdict !== "passed").length));
       const rewrite = async () => {
-        const w = await writeTests(p, { dir: again, source: sourceOf({ ...told, tried: triedText(before) }), progress });
+        const w = await writeTests(p, { dir: again, source: sourceOf({ ...told, tried: triedText(before) }), progress, max });
         credits += w.credits;
         return w.rows;
       };
       try {
         const second = await runOn(p, ctx, { ...common, dir: again, rows: rewrite, version: "before", appDir: baseDir });
         ctx.log(`kane: zero-setup: wrote again: ${second.results.filter((r) => r.verdict === "passed").length} of ${second.rows.length} now pass without the PR`);
-        before = bestOf(before, second, dir, again);
+        before = bestOf(before, second, dir, again, config.maxTests);
       } catch (e) {
         credits += e.credits ?? 0;
         ctx.log(`kane: zero-setup: the second writing gave nothing: ${e.message}`);
@@ -597,7 +599,10 @@ export function renderZero(d) {
   if (z.unread?.length) parts.push(`${icon("warning")} Not checked, too much code to read in one go: ${codes(z.unread)}`);
   const { path, repo, artifactId, artifactName, viewerUrl } = d.evidence ?? {};
   const kept = artifactId && artifactName ? ` Evidence is kept 30 days as artifact \`${artifactName}\`.` : "";
-  parts.push([`<details><summary><b>The ${plural(d.rows.length, "test")} kane wrote</b></summary>`, "<br>", "", ...d.rows.flatMap((r, i) => [`${mark(r.test)} **TC${i + 1}: ${titled(r)}**`, "", stepsTable(r.text), ""]), `<sub>Not kept. Written from ${codes(z.read)} as of \`${z.base.slice(0, 7)}\`, before this PR.${kept}</sub>`, "", "</details>"].join("\n"));
+  const written = (steps) => d.rows.flatMap((r, i) => [`${mark(r.test)} **TC${i + 1}: ${titled(r)}**`, "", ...(steps ? [stepsTable(r.text), ""] : [])]);
+  const withSteps = written(true);
+  const tests = withSteps.join("\n").length > MAX_STEPS_SHOWN ? [...written(false), "The steps are too long to show here. They are in the run's `kane-logs` artifact.", ""] : withSteps;
+  parts.push([`<details><summary><b>The ${plural(d.rows.length, "test")} kane wrote</b></summary>`, "<br>", "", ...tests, `<sub>Not kept. Written from ${codes(z.read)} as of \`${z.base.slice(0, 7)}\`, before this PR.${kept}</sub>`, "", "</details>"].join("\n"));
   const links = [viewerUrl ? `[Evidence viewer](${viewerUrl})` : null, path && artifactId ? `[Evidence pack](${evidenceLink(repo, artifactId)})` : "no evidence pack", d.runUrl ? `[Run log](${d.runUrl})` : null];
   parts.push(`<sub>${[...links, `\`${String(d.sha ?? "").slice(0, 7)}\``, duration(z.durationS)].filter(Boolean).join(" · ")}</sub>`);
   return parts.join("\n\n");

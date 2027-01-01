@@ -989,3 +989,21 @@ test("rerun the failed ones is accepted for tests kane wrote, which keep no path
   await job(w, human("@kane-cli rerun the failed one"));
   assert.equal(w.conversation.results.find((r) => r.name === "gh_run").result.status, "ok");
 });
+
+test("a new pull request runs its tests with no comment: one result that names nobody, and the check", async () => {
+  const w = world();
+  const user = { login: "octocat", type: "User" };
+  const event = { action: "opened", pull_request: { ...w.github.pull, user, author_association: "OWNER", created_at: "2026-10-26T09:00:00Z" }, sender: user, repository: { full_name: REPO } };
+  const env = { ...w.env, GITHUB_EVENT_NAME: "pull_request" };
+  await run(event, env, w.deps);
+  await report({ ...env, KANE_ARTIFACT_ID: "4242" }, w.deps);
+  assert.equal(argvOf(w.fake, ["testrun", "run"]).length, 1);
+  assert.equal(w.github.check("kane-cli / tests").status, "completed");
+  const said = kaneComments(w.github);
+  assert.equal(said.length, 1, "the working comment is gone");
+  assert.match(said[0].body, /> Checked because this pull request was opened/);
+  assert.doesNotMatch(said[0].body, /octocat/);
+  assert.deepEqual(w.github.contents("pull", 1), ["rocket"]);
+  await run(event, env, w.deps);
+  assert.equal(argvOf(w.fake, ["testrun", "run"]).length, 1, "a job run again does nothing");
+});

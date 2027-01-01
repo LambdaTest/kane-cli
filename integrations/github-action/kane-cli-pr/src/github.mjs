@@ -54,9 +54,11 @@ export class GitHub {
     return out;
   }
 
+  /** kind "pull" is the pull request itself, by its number. */
   reactionsPath(kind, commentId) {
+    if (kind === "pull") return `/repos/${this.repo}/issues/${commentId}/reactions`;
     const k = KINDS[kind];
-    if (!k) throw new Error(`unknown comment kind ${JSON.stringify(kind)}; use "issue" or "review"`);
+    if (!k) throw new Error(`unknown comment kind ${JSON.stringify(kind)}; use "issue", "review" or "pull"`);
     return `/repos/${this.repo}/${k}/comments/${commentId}/reactions`;
   }
 

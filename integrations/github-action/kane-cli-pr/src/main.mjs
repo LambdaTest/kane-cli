@@ -41,6 +41,10 @@ export const NOT_A_PR = "kane works on pull requests.";
 /** The result posted when a turn fails after kane picked it up (the error itself stays in the log). */
 export const FAILED = "kane hit an error and couldn't finish this. Ask again to retry.";
 export const FORK = "kane doesn't answer on pull requests from forks: the workflow carries secrets.";
+/** A new pull request nobody commented on is checked as if its author had asked for this. */
+const OPENED_ASK = "check impact";
+/** What the comment quotes instead: the author typed nothing. */
+export const OPENED = "Checked because this pull request was opened";
 const askRefusal = (ask) => `Only ${ask.join(", ")} can ask kane here.`;
 
 const isBot = (user) => user?.type === "Bot" || /\[bot\]$/.test(user?.login ?? "");
@@ -224,7 +228,10 @@ function deferResult(ctx, pending, decision, out) {
 /** Answers one mention comment. False when kane had already reacted to it (answered before). */
 async function answerComment(ctx, target) {
   const { github, mention } = ctx;
-  const { comment, kind, words } = target;
+  const { comment, kind, words, asked = words } = target;
+  const opened = kind === "pull";
+  // nobody typed an ask on a new pull request, so the result names and notifies nobody
+  const asker = opened ? null : comment.user?.login ?? null;
   const started = ctx.now();
 
   const reactions = await github.listReactions(kind, comment.id);
@@ -245,7 +252,7 @@ async function answerComment(ctx, target) {
   };
   const head = pull.head.sha ?? null;
   // who asked: named in the quoted ask of the working comment and every progress edit
-  ctx.askedBy = comment.user?.login ?? null;
+  ctx.askedBy = asker;
   let prev = emptyState(head);
   // An error result carries `prev` forward, so it is only posted once the real state was read.
   let stateRead = false;
@@ -262,7 +269,7 @@ async function answerComment(ctx, target) {
     // An obvious thanks gets only 👍, so it never gets a comment. Anything else gets this
     // request's own working comment, carrying the newest state forward.
     if (!thanks) {
-      working = await github.createComment(ctx.number, renderWorking({ asked: words, askedBy: ctx.askedBy, state: prev, mention }));
+      working = await github.createComment(ctx.number, renderWorking({ asked, askedBy: ctx.askedBy, state: prev, mention }));
     }
 
     const diff = await ctx.diff();
@@ -270,13 +277,13 @@ async function answerComment(ctx, target) {
     // who and what a run's result is for: the early pending file (a cancelled run) and the full one
     const identity = {
       number: ctx.number, botLogin: ctx.botLogin, notify: ctx.notify, mention: ctx.mention,
-      kind, commentId: comment.id, eyes, workingId: working?.id ?? null, asker: comment.user.login,
-      association, asked: words, createdAt: comment.created_at, head, defaultBranch: pull.base?.repo?.default_branch ?? undefined,
+      kind, commentId: comment.id, eyes, workingId: working?.id ?? null, asker,
+      association, asked, createdAt: comment.created_at, head, defaultBranch: pull.base?.repo?.default_branch ?? undefined,
     };
 
     // the PR's conversation answers when it can; the word rules below when it can't
     let linked = true;
-    if (ctx.conversation && !thanks) {
+    if (ctx.conversation && !thanks && !opened) {
       const io = {
         BUSY,
         progressWriter,
@@ -304,7 +311,7 @@ async function answerComment(ctx, target) {
     }
     const answer = fallbackAnswer(words, { linked });
     // with no project the word rules are how kane reads, not a failure to say
-    const fallback = linked;
+    const fallback = linked && !opened;
     const known = ctx.pipeline ? knownNames(ctx.pipeline.cwd, state) : [];
     let decision = decide(answer, { may, policies: config.policies, state, dryRun: !ctx.pipeline, runAccess: config.access.run, known });
     // a moved head (or an explicit "check again") re-runs: kane never answers about the PR from an older run
@@ -326,7 +333,7 @@ async function answerComment(ctx, target) {
     }
 
     if (ctx.pipeline && !decision.refused && PIPELINE_ACTIONS.has(decision.action)) {
-      const progress = progressWriter(ctx, working, words, prev);
+      const progress = progressWriter(ctx, working, asked, prev);
       let out;
       try {
         out = await pipelineTurn(ctx, { decision, prev, head, pull, config, mayRun: may.includes("run"), pending: { ...identity, reply: decision.reply, fallback }, progress, files, defaultBranch: pull.base?.repo?.default_branch ?? undefined });
@@ -336,7 +343,7 @@ async function answerComment(ctx, target) {
       // the word rules say what they would do; here it is done
       const reply = out.busy ? BUSY : "Here's what I found.";
       const next = {
-        ...answeredUpto(addTurns(prev, association, words, reply), comment.created_at),
+        ...answeredUpto(addTurns(prev, association, asked, reply), comment.created_at),
         head_sha: head,
         last_action: out.busy ? prev.last_action : decision.action,
         pending_question: null,
@@ -349,7 +356,7 @@ async function answerComment(ctx, target) {
         return true;
       }
       phase = "posting";
-      await postResult(ctx, working, resultBody(ctx, comment.user.login, { latest: { asked: words, reply }, picture: next.picture, state: next, fallback, report: out.busy ? null : out.report }));
+      await postResult(ctx, working, resultBody(ctx, asker, { latest: { asked, reply }, picture: next.picture, state: next, fallback, report: out.busy ? null : out.report }));
       await receipt(out.busy ? "confused" : "rocket");
       ctx.log(`kane: #${ctx.number} comment ${comment.id} → ${decision.action}${out.busy ? " (busy)" : ""} in ${ctx.now() - started} ms`);
       return true;
@@ -364,14 +371,14 @@ async function answerComment(ctx, target) {
         ? (typeof prev.picture === "string" ? prev.picture : null)
         : null;
     const next = {
-      ...answeredUpto(addTurns(prev, association, words, decision.reply), comment.created_at),
+      ...answeredUpto(addTurns(prev, association, asked, decision.reply), comment.created_at),
       head_sha: head,
       last_action: decision.action,
       pending_question: decision.action === "clarify" ? decision.reply : null,
       picture,
     };
     phase = "posting";
-    await postResult(ctx, working, resultBody(ctx, comment.user.login, { latest: { asked: words, reply: decision.reply }, picture, state: next, fallback }));
+    await postResult(ctx, working, resultBody(ctx, asker, { latest: { asked, reply: decision.reply }, picture, state: next, fallback }));
     const content = decision.refused || [COULDNT_READ, NOT_LINKED_ASK].includes(decision.reply) ? "confused" : "rocket";
     await receipt(content);
     ctx.log(`kane: #${ctx.number} comment ${comment.id} → ${decision.action} (${content}) in ${ctx.now() - started} ms`);
@@ -386,7 +393,7 @@ async function answerComment(ctx, target) {
         const state = answeredUpto(e?.conversation ? { ...prev, ...e.conversation } : prev, comment.created_at);
         // kane's own words for what stopped it (a PipelineError) are shown; anything else stays in the log
         const reply = e instanceof PipelineError ? e.message : FAILED;
-        await postResult(ctx, working, resultBody(ctx, comment.user.login, { latest: { asked: words, reply }, picture: null, state }));
+        await postResult(ctx, working, resultBody(ctx, asker, { latest: { asked, reply }, picture: null, state }));
       } catch (e2) {
         ctx.log(`kane: #${ctx.number} couldn't post the error result for comment ${comment.id}: ${e2.message}`);
       }
@@ -446,19 +453,20 @@ async function sweep(ctx, trigger, triggerKind, bound) {
 }
 
 /**
- * Handles one issue_comment / pull_request_review_comment event.
+ * Handles one issue_comment / pull_request_review_comment event, or a pull_request event for a new one.
  * env: GITHUB_EVENT_NAME, KANE_CONVERSATION_URL, LT_USERNAME, LT_ACCESS_KEY, KANE_LT_TOKEN, KANE_MENTION, KANE_BOT_LOGIN.
  * deps: {github, conversation (a client; default from env), now, log, notifyOnResult (default NOTIFY_ON_RESULT)}.
  */
 export async function run(event, env, deps) {
   const { github, now = Date.now, log = () => {}, notifyOnResult = NOTIFY_ON_RESULT } = deps;
-  const comment = event?.comment;
+  const opened = env.GITHUB_EVENT_NAME === "pull_request" ? event?.pull_request : null;
+  const comment = opened ? { id: opened.number, user: opened.user, author_association: opened.author_association, created_at: opened.created_at } : event?.comment;
   const botLogin = env.KANE_BOT_LOGIN?.trim() || KANE_LOGIN;
   const isKane = (user) => isBot(user) || user?.login === botLogin;
   if (!comment || isKane(comment.user) || isKane(event.sender)) return;
 
   const review = env.GITHUB_EVENT_NAME === "pull_request_review_comment";
-  const number = review ? event.pull_request?.number : event.issue?.number;
+  const number = review || opened ? event.pull_request?.number : event.issue?.number;
   if (number == null) return;
   const mention = mentionOf(env);
   const ctx = {
@@ -476,7 +484,7 @@ export async function run(event, env, deps) {
     botLogin,
     notify: notifyOnResult,
     isKane,
-    isPR: review || Boolean(event.issue?.pull_request),
+    isPR: review || Boolean(opened ?? event.issue?.pull_request),
     repo: env.GITHUB_REPOSITORY ?? "",
     conversation: deps.conversation !== undefined ? deps.conversation : conversationClient(env, { refresher: deps.refresher }),
     // The default branch's link file (never the PR's own copy), else the project the exchange named. A file
@@ -502,6 +510,12 @@ export async function run(event, env, deps) {
     }),
   };
 
+  if (opened) {
+    // after a check a comment has a job of its own waiting; a run with nothing to do may have replaced that job
+    if (!(await answerOpened(ctx, comment))) await sweep(ctx, comment, "pull", await sweepBound(ctx, comment));
+    return;
+  }
+
   const kind = review ? "review" : "issue";
   // Read before this run answers anything, so answering the trigger can't raise the bound past older misses.
   const bound = ctx.isPR ? await sweepBound(ctx, comment) : NaN;
@@ -516,6 +530,23 @@ export async function run(event, env, deps) {
     });
   }
   if (ctx.isPR) await sweep(ctx, comment, kind, bound);
+}
+
+/**
+ * Checks a new pull request without a comment, once: kane's reaction on the pull request marks it as done.
+ * Nobody asked, so what would refuse a comment is only logged. False when it checked nothing.
+ */
+async function answerOpened(ctx, comment) {
+  const { pull, config, configError } = await ctx.prContext();
+  const fork = pull.head?.repo?.full_name !== pull.base?.repo?.full_name;
+  const skip = pull.draft ? "it is a draft" : fork ? "it comes from a fork" : configError ?? ((await accessFor(ctx, comment, config))?.includes("run") ? null : "its author may not run tests here");
+  if (skip) {
+    ctx.log(`::notice::kane didn't check the new pull request: ${skip}`);
+    return false;
+  }
+  const checked = await answerComment(ctx, { comment, kind: "pull", line: null, words: OPENED_ASK, asked: OPENED });
+  if (!checked) ctx.log(`kane: #${ctx.number} was already checked when it opened; comment ${ctx.mention} to check it again`);
+  return checked;
 }
 
 /** Where the run step leaves a deferred result for the report step. */
@@ -710,8 +741,9 @@ export async function setup(env, { exchange = exchangeTokens, now = Date.now, lo
   try {
     tokens = await exchange(env);
   } catch (e) {
-    await postSignInFailure(env, e, log);
-    throw e;
+    // a new pull request kane can't sign in for (it changes kane.yml, the App was disconnected) isn't a failed job: nobody asked
+    const told = await postSignInFailure(env, e, log);
+    throw Object.assign(e, { unasked: !told && env.GITHUB_EVENT_NAME === "pull_request" });
   }
   const refresher = makeRefresher({ env, tokens, exchange, now, log });
   const github = new GitHub(tokens.githubToken, env.GITHUB_REPOSITORY, env.GITHUB_API_URL || undefined, { beforeRequest: () => refresher.ensure() });
@@ -739,11 +771,11 @@ async function signInWaiter(env) {
   return number == null ? null : { number, asker: comment.user?.login };
 }
 
-/** The sign-in failure, posted with the workflow's own token (the App token never came); a failed post only warns. */
+/** The sign-in failure, posted with the workflow's own token (the App token never came); a failed post only warns. False when nobody waits for it. */
 async function postSignInFailure(env, error, log) {
   try {
     const waiter = await signInWaiter(env);
-    if (!waiter) return;
+    if (!waiter) return false;
     const runUrl = env.GITHUB_RUN_ID ? `${env.GITHUB_SERVER_URL || "https://github.com"}/${env.GITHUB_REPOSITORY}/actions/runs/${env.GITHUB_RUN_ID}` : null;
     const body = [
       `${waiter.asker ? `@${waiter.asker} ` : ""}kane-cli couldn't sign in: ${signInProblem(error)}`,
@@ -753,6 +785,7 @@ async function postSignInFailure(env, error, log) {
   } catch (e) {
     log(`::warning::kane-cli couldn't post the sign-in failure on the PR (the workflow token needs issues: write): ${e.message}`);
   }
+  return true;
 }
 
 async function main() {
@@ -780,6 +813,7 @@ async function main() {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   main().catch((e) => {
+    if (e.unasked) return console.log(`::warning::kane didn't check the new pull request: ${signInProblem(e)}`);
     console.error(`::error::${e.message}`);
     process.exitCode = 1;
   });
